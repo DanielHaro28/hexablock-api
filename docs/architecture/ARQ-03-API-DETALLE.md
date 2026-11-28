@@ -78,7 +78,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `auth` | `RegisterUserUseCase` | `RegisterInput` → `AuthResult` (JWT) | `IUserRepository`, `IPasswordHasher`, `ITokenIssuer` | `POST /v1/auth/register` |
 | `auth` | `LoginUseCase` | `Credentials` → `AuthResult` | `IUserRepository`, `IPasswordHasher`, `ITokenIssuer` | `POST /v1/auth/login` |
 | `progress` | `GetProgressUseCase` | `{ userId }` → progreso de las 4 variantes | `IProgressRepository` | `GET /v1/me/progress` |
-| `progress` | `SyncProgressUseCase` | `{ userId, gameId, sections }` → progreso consolidado (D-27) | `IProgressRepository`, `IBestAttemptRepository`, `ILevelCatalog`, `ITransactionRunner` | `PUT /v1/me/progress/{gameId}` |
+| `progress` | `SyncProgressUseCase` | `{ userId, gameId, body }` → valor consolidado de lo enviado (D-27); el cuerpo se valida en el caso de uso con `progressUpdate` y la forma de la variante | `IProgressSchemaChecker`, `ILevelCatalog` (de `levels`), `ITransactionRunner` (su unidad de trabajo bloquea la fila y guarda el progreso y los mejores intentos), `IClock` | `PUT /v1/me/progress/{gameId}` |
 | `leaderboard` | `GetLeaderboardUseCase` | `LeaderboardQuery` (+ `userId?`) → página + posición propia | `IBestAttemptReader` | `GET /v1/leaderboard/{gameId}` |
 | `levels` | `ListLevelsUseCase` | `{ gameId, topology, cursor?, limit }` → página de niveles cambiados + `nextCursor` (D-48) | `ILevelRepository` | `GET /v1/levels` |
 | `levels` | `UpsertLevelUseCase` (admin) | `LevelDefinition` → nivel guardado | `ILevelRepository` | `POST /v1/levels`, `PUT /v1/levels/{id}` |
@@ -93,7 +93,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
 | `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) |
 
-**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaLevelRepository`, `PrismaTransactionRunner`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
+**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
 
 ## 4. Aspectos AOP (D-42)
 
