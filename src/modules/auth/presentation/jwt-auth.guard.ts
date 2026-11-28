@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UnauthorizedError } from '../../../common/domain/domain-error.js';
-import { IS_PUBLIC_KEY } from '../../../common/presentation/public.js';
+import { IS_PUBLIC_KEY, READS_OPTIONAL_USER_KEY } from '../../../common/presentation/public.js';
 import type { ITokenVerifier } from '../application/token-verifier.js';
 import { TOKEN_VERIFIER } from '../auth.tokens.js';
 import type { AuthenticatedRequest } from './current-user.decorator.js';
@@ -27,9 +27,12 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic === true) return true;
-
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (isPublic === true) {
+      if (this.readsOptionalUser(context)) await this.authenticateIfPossible(request);
+      return true;
+    }
+
     const header = request.headers.authorization;
     if (header === undefined) throw new UnauthorizedError();
 
@@ -38,5 +41,29 @@ export class JwtAuthGuard implements CanActivate {
 
     request.user = await this.verifier.verify(token);
     return true;
+  }
+
+  private readsOptionalUser(context: ExecutionContext): boolean {
+    return (
+      this.reflector.getAllAndOverride<boolean | undefined>(READS_OPTIONAL_USER_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
+  }
+
+  /**
+   * On a public route that reads the caller, a valid token sets the user and anything else leaves the request
+   * anonymous. Only the verifier's "not valid" is swallowed; any other failure still fails the request.
+   */
+  private async authenticateIfPossible(request: AuthenticatedRequest): Promise<void> {
+    const header = request.headers.authorization;
+    const token = header === undefined ? undefined : BEARER.exec(header)?.[1];
+    if (token === undefined) return;
+    try {
+      request.user = await this.verifier.verify(token);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedError)) throw error;
+    }
   }
 }
