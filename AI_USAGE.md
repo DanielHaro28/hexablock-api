@@ -614,6 +614,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar |
 | Lecciones | (1) La forma de cada sección para la variante de la ruta no se puede comprobar con `progressUpdate` solo (acepta las tres formas): se compone `{gameId de la ruta, sections del cuerpo}` y se valida contra `gameProgress`, que ya trae esa regla por variante en el contrato. (2) Comprobación de mutación sobre cinco controles: responder todo lo guardado, no comprobar la existencia del nivel, no comprobar la plausibilidad y aceptar un nivel de otra variante hicieron fallar 3, 4, 4 y 1 pruebas; aceptar la topología `any` en cualquier variante sobrevivió y se agregó una prueba (la API no debe confiar en que el catálogo solo tiene filas válidas). (3) Una fila de `progress` que todavía no existe no se puede bloquear con `FOR UPDATE`: la parte 4 la crea con `ON CONFLICT DO NOTHING` antes de bloquearla, para que dos primeras sincronizaciones a la vez no choquen. (4) Los resultados de Hexa Sort con topología `any` se aceptan en la sección de cualquier figura (RN-COM-75) |
 
+### IA-109 · API-03 (parte 4): ruta `PUT /v1/me/progress/{gameId}` — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 28-11-2026 |
+| Herramienta | Claude Code con Claude Opus 5.5 (`claude-opus-5-5`), con los permisos y hooks de `.claude/` |
+| Prompt | Paráfrasis fiel: "Vamos a avanzar con el orden recomendado; respeta la arquitectura limpia, las buenas prácticas y todas las instrucciones y el plan del proyecto; revisa los PR prioritarios y sigue adelante hasta terminar, actualizado con lo último que se hizo" |
+| Resultado | Issue #10 (API-03), cuarta y última parte apilada (D-137): `SyncProgressParams` (el `gameId` de la ruta, lista cerrada → 400), `PUT /v1/me/progress/{gameId}` en `ProgressController` (el usuario sale del token y el cuerpo se pasa sin confiar en él al caso de uso), y la composición en `ProgressModule` (esquema, transacción, reloj y política de plausibilidad) y en `LevelsModule` (exporta el puerto `ILevelCatalog`). Prueba e2e `test/e2e/progress-sync.spec.ts` (33 casos, cada respuesta validada contra `openapi.yaml`): E-COM-2 a través de la API en los dos órdenes, repetir el envío y enviar solo el nivel que cambió; el flujo de las cuatro variantes con lectura posterior; las filas de `best_attempts`; resultados imposibles (RN-COM-108) sin guardar nada; cuerpos y rutas inválidos; SEC-API-01; y 8 sincronizaciones simultáneas sin perder niveles. Trazabilidad de RF-72 y RF-93 completa |
+| Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
+| Lecciones | (1) Las pruebas se escribieron primero y fallaron por la razón esperada (404). (2) La IA clasificó mal dos casos como `implausible-result`: cuatro estrellas y un id `fit-…` en Hexa Sort. El esquema del contrato ya los rechaza (`maximum` de las estrellas y el patrón del id por variante), así que responden `validation-failed` antes de llegar a la plausibilidad; se movieron al grupo de validación, y la prueba de "un resultado imposible rechaza todo el envío" pasó a usar un nivel no publicado y a comprobar el `code`. (3) El módulo `progress` solo conoce el puerto del catálogo de niveles: `LevelsModule` exporta el token, no el adaptador de Prisma |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
