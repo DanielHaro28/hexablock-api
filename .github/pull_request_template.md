@@ -19,6 +19,11 @@
 - [ ] `AI_USAGE.md` updated if AI was used in this PR.
 - [ ] If AI wrote code or tests in this PR, a team member reviewed and adjusted the tests, and `AI_USAGE.md` says what changed (D-59).
 
+## Real hours
+
+<!-- Optional (D-169): hours you spent on this PR, counting the AI session and the test review, as a number such as 3.5. hexablock-app/tool/hours_report.dart adds them up per Issue. -->
+- Real hours:
+
 ## Sensitive changes
 
 - [ ] This PR changes agent, CI or deploy configuration (`CLAUDE.md`, `.claude/`, `.github/workflows/`, `deploy/`) or security docs → I told the team.
