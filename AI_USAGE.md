@@ -16,6 +16,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 |---|---|---|---|
 | **Claude** (claude.ai, conversación con herramientas de agente: archivos, terminal, git) | **Claude Opus 5.5** (`claude-opus-5-5`) desde el 12-11-2026. Conversaciones anteriores: ⚠️ completar el modelo | Planificación: propone opciones con ventajas y desventajas, redacta los documentos de `docs/`, verifica los ejemplos de reglas con código, revisa la coherencia entre documentos y sube los cambios por rama y PR | DanielHaro28 |
 | **Claude Code** | ⚠️ completar al empezar a usarlo (versión de la CLI y modelo) | Herramienta principal de implementación (ADR-001 §2.6), con los permisos de `.claude/settings.json`; en el backend, sin acceso a credenciales de AWS ni a la clave SSH de EC2 (SEC-AGT-03) | Todo el equipo |
+| **Antigravity** (Google) | Gemini 4 Neon (High), usada en app #142 y #147. ⚠️ completar la versión | Segunda herramienta de agente, con las condiciones de `docs/ai/APPROVED-TOOLS.md` (D-159) | DanielHaro28 |
 
 ## 2. Cómo aplicamos las buenas prácticas (§7.3)
 
@@ -525,6 +526,50 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | Issue #8 (API-01): `PasswordPolicy` (15 a 128 caracteres contados como puntos de código, lista de contraseñas comunes de 327 entradas), `RegisterUserUseCase` con los puertos `IUserRepository`, `IPasswordHasher` e `ITokenIssuer`, `Argon2PasswordHasher` (argon2id, 19 MiB), `JwtTokenIssuer` (HS256, 24 h, solo `sub` y `role`), `PrismaUserRepository` (los índices únicos `citext` deciden qué está repetido, también con peticiones simultáneas), `AuthController` con `RegisterDto` y el cableado de `auth` y `users`; pruebas unitarias, de integración (PostgreSQL) y e2e contra `openapi.yaml`; dependencias `argon2` 0.45.2 y `@nestjs/jwt` 12.0.5, verificadas en npmjs.com (SEC-AGT-04) |
 | Modificaciones del equipo | ⚠️ completar |
 | Lecciones | (1) La lista de contraseñas comunes de la NCSC tiene entradas que son volcados hexadecimales de otro texto (`$HEX[...]`): se filtraron. (2) Con el mínimo de 15 caracteres casi todas las contraseñas comunes ya salen como `too-short`, y solo 327 de las 100 000 de la lista tienen 15 o más; ampliar la cobertura (por ejemplo, rechazar una palabra común repetida) es una decisión del equipo. (3) Comprobación de mutación: quitar `toLowerCase()` del correo hizo fallar 2 pruebas y desactivar la política de contraseñas hizo fallar 8. (4) Las pruebas de integración y e2e de registro necesitan PostgreSQL, así que `npm run test:e2e` ya no corre sin `DATABASE_URL`. (5) Las imágenes `alpine` de Docker necesitan la versión *musl* de `argon2`: el paquete la trae, pero la imagen Docker no se pudo construir en esta máquina, así que sigue sin probarse |
+
+### IA-95 · Aprobación de Antigravity como segunda herramienta de agente (D-159) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 25-11-2026 |
+| Herramienta | Claude Code (extensión de VS Code) con Claude Opus 5.5 (`claude-opus-5-5`) |
+| Prompt | En la revisión de los PR de PRG-03 (app #142 y #147), Claude señaló que se habían hecho con Antigravity, que no estaba aprobada (D-86, D-87), y propuso tres opciones: aprobarla, registrar una excepción o rehacer los PR. El usuario respondió "1A, 2A, 3A, 4C, 5 lo que creas recomendado y sube las ramas y actualiza los repos" |
+| Resultado | Rama `docs/approve-antigravity` en los dos repos (`/paired-change`). D-159 en `DECISIONES.md` de cada repo. Documentos compartidos, copiados byte a byte: `docs/ai/APPROVED-TOOLS.md` (fila de Antigravity con sus cuatro condiciones; Claude Code sigue como principal y única con configuración), ADR-001 §2.6 (revisión 2.3) y SECURITY-BASELINE §6. Fila de Antigravity en la §1 de este archivo |
+| Modificaciones del equipo | El usuario eligió la opción A, la recomendada era B (excepción puntual). Las cuatro condiciones las redactó Claude a partir de los controles que Antigravity no recibe de `.claude/` (SEC-AGT-02, 03, 05); ⚠️ el equipo las confirma al revisar el PR (CODEOWNERS) |
+| Lecciones | Una herramienta que no lee `.claude/` deja sin efecto los permisos y los *hooks* de agente; lo único que aplica igual son los *hooks* de git y el CI. Por eso la aprobación lleva condiciones de uso y no solo la fila de la lista |
+
+### IA-101 · Despliegue y audio en los documentos compartidos (D-121, D-122 y D-150) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 26-11-2026 |
+| Herramienta | Claude Code (extensión de VS Code) con Claude Opus 5.5 (`claude-opus-5-5`) |
+| Prompt | La misma revisión de los pendientes de la app: "B con paired-change" (D-121), "A en el mismo paired-change" (D-122), "A" (D-150) y "A, arma los PR" |
+| Resultado | Sin Issue propio (decisiones; se implementan en TEC-10, api #16, y NAV-02, app #25). SECURITY-BASELINE: SEC-WEB-01 suma la clave del CI restringida al script de despliegue con el usuario `deploy` (D-121), y SEC-WEB-03 y el Environment `production` suman la huella del servidor en `EC2_KNOWN_HOSTS` (D-122). ADR-001 §2.1: el audio usa `audioplayers` (D-150), revisión 2.4. D-121, D-122, D-128 (las horas reales en el PR, en los dos repos) y D-150 en el `DECISIONES.md` de la API, con el mismo texto que en la app. Dos PR enlazados, uno por repo |
+| Modificaciones del equipo | El usuario eligió B en D-121 (un usuario `deploy` con `sudo` solo para el script, en vez de restringir la clave de `ubuntu`) y pidió que el control quedara en SECURITY-BASELINE con `/paired-change` y no solo en `DEPLOY.md`. Pidió que D-122 fuera en el mismo cambio, y confirmó después que D-128 aplica también a la API |
+| Lecciones | La descripción original de D-122 decía que sin verificar la huella el CI le entregaba la clave a un servidor falso; en SSH la clave privada nunca viaja (RFC 4252 §7), y el riesgo real es hablar con un impostor |
+
+### IA-102 · Horas reales en cada PR (T-11, D-128) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 26-11-2026 |
+| Herramienta | Claude Code (extensión de VS Code) con Claude Opus 5.5 (`claude-opus-5-5`) |
+| Prompt | La misma revisión de los pendientes: "Elijo D" (D-128), "D128 Sip" (también en la API) y "Sí, arranca con D-128, y mergea los PR que esten listos" |
+| Resultado | Issues app #161 y api #65 (T-11). En los dos repos: la sección `## Real hours` de la plantilla de PR, el workflow `.github/workflows/pr-body.yml` (falla sin la línea `- Real hours: <n>`; corre también al editar la descripción, la lee por `env`, tiene su propio `concurrency` y no corre en los PR de Dependabot), y `/implement-story` y `/ai-usage`, que piden el número a la persona. En la app: `tool/hours_report.dart`, que suma las horas de los PR integrados de los dos repos por Issue, a partir de `Closes`/`Refs #n`, y las compara con `PLAN-ENTREGA.md` §5; el plan (§2, §4 y T-11 en M1), `README.md` y ESTRATEGIA-PRUEBAS §9. La expresión del workflow se probó con 9 descripciones de ejemplo (con CRLF, sin número, con texto, solo dentro de un comentario) y el reporte, contra los PR reales de M1 |
+| Modificaciones del equipo | El usuario eligió D entre cuatro opciones y confirmó que aplica a los dos repos. La revisión obligatoria del *ruleset* y el campo **Horas reales** del tablero los hace él a mano. Las horas de este PR las anota él |
+| Lecciones | GitHub guarda la descripción de un PR con CRLF, así que la comprobación quita `\r` antes de buscar la línea; sin eso, una descripción bien llena fallaba. La primera versión del workflow tenía un nombre de paso con `: ` sin comillas, que YAML lee como un mapa: GitHub no lo corrió y no avisó en el PR (solo marcó una ejecución fallida en el *push*). Se detectó porque el check `real-hours` no aparecía, y se validó después con el paquete `yaml` de Dart |
+
+### IA-105 · Dos decisiones abiertas que salieron de las revisiones (D-167 y D-168) y horas reales opcionales y fuera del CI (D-169) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 27-11-2026 |
+| Herramienta | Claude Code (extensión de VS Code) con Claude Opus 5.5 (`claude-opus-5-5`) |
+| Prompt | "si haces codigo o arreglas cosas estas chequeando con los skills de arqui y seguridad…" "las nuevas solo anotalas y despues vemos" y, sobre las horas reales, "Las tareas a mano de D-128" (no se van a hacer) y "si lo de validar horas ya no es obligatorio, pues quitalo del ci y descarta" |
+| Resultado | `architecture-reviewer` y `security-reviewer` revisaron los PR #160 a #164 y api #64 y #66. Dos de sus hallazgos son decisiones del equipo y quedan abiertas en `PENDIENTES.md`, cada una con sus opciones y una recomendación: D-167 (qué recibe el jugador si su nivel ya no está al empezar) y D-168 (si se validan las horas reales). Los demás hallazgos quedaron anotados en los Issues que los van a resolver. D-169, en los dos repos: se borra `pr-body.yml`, la línea `- Real hours:` de la plantilla queda opcional, `/implement-story` y `/ai-usage` solo ofrecen anotarla, no se crea el campo del tablero y no se completan las horas de M1; `tool/hours_report.dart` sigue. D-168 se descartó porque, sin el *check*, no hay nada que validar. `PLAN-ENTREGA.md`, `ESTRATEGIA-PRUEBAS.md` y `README.md` al día |
+| Modificaciones del equipo | El usuario pidió solo anotar D-167 y D-168, sin decidir todavía, y eligió no hacer las tareas a mano de D-128 entre tres alcances (solo el arreglo del reporte, las tareas a mano o todo D-128) y después pidió sacar el *check* del CI y descartar D-168 |
+| Lecciones | Correr solo los scripts del CI no reemplaza a los revisores: desde ahora, los dos revisores corren antes de abrir cada PR |
 
 ## 4. Evaluación crítica
 
