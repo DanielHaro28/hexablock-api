@@ -63,7 +63,7 @@ NestJS conecta los puertos con sus implementaciones por inyección de dependenci
 | `common` | Filtro global de errores, pipe de validación, interceptor de accesos HTTP, throttler, configuración validada; aspectos AOP sobre los casos de uso en `common/application/aspects/` (D-42) | RF-91, SEC-API-04, 08, SEC-WEB-06 |
 | `prisma` | `PrismaService` (conexión) | — |
 
-**Dependencias entre módulos:** `progress` y `leaderboard` comparten los **mejores intentos** (`leaderboard` solo los lee). `levels` es independiente. Ningún módulo importa el `infrastructure/` de otro.
+**Dependencias entre módulos:** `progress` y `leaderboard` comparten los **mejores intentos** (`leaderboard` solo los lee). `levels` no depende de los otros; `progress` y `leaderboard` leen su catálogo de niveles publicados por el puerto `ILevelCatalog`. Ningún módulo importa el `infrastructure/` de otro.
 
 ```mermaid
 flowchart LR
@@ -73,9 +73,10 @@ flowchart LR
     LB -. lee mejores intentos .-> PROG
     LVL[levels] --> AUTH
     PROG --> LVL
+    LB --> LVL
 ```
 
-`progress` consulta `levels` para verificar que el nivel de un resultado existe (RN-COM-108).
+`progress` consulta `levels` para verificar que el nivel de un resultado existe (RN-COM-108), y `leaderboard`, para responder 404 cuando se pide el ranking de un nivel que no está publicado para esa variante y figura.
 
 ## 4. Estructura del repositorio
 
