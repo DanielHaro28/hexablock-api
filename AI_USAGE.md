@@ -681,6 +681,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) La caché de 30 s solo puede guardar lo que es igual para todos: si guardara la respuesta con `me`, un usuario vería la posición de otro, así que la página y la posición propia son dos pasos (ARQ-03-API §4 ya lo pedía). (2) La clave de la caché incluye `offset` y `limit`, que el cliente elige: sin un tope de entradas, alguien podría llenar la memoria pidiendo páginas distintas, así que `CacheAspect` olvida las más viejas. (3) Para responder el 404 del contrato, `leaderboard` necesita el catálogo de `levels`, una dependencia que no estaba en el diagrama de ARQ-01-API; se usa solo el puerto, como en `progress` |
 
+### IA-111 · API-04 (parte 2): lectura del ranking en PostgreSQL — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 28-11-2026 |
+| Herramienta | Claude Code con Claude Opus 5.5 (`claude-opus-5-5`), con los permisos y hooks de `.claude/` |
+| Prompt | El mismo pedido de IA-109 (avanzar en el orden recomendado respetando la arquitectura y las reglas del proyecto, hasta terminar la parte de la API) |
+| Resultado | Issue #11 (API-04), segunda de tres partes apiladas (D-137): `PrismaBestAttemptReader`, el adaptador de `IBestAttemptReader`. Construye el `ORDER BY` de `ROW_NUMBER()` con los criterios de la política del dominio, con `achieved_at` y `user_id` como desempate; el ranking global de Fit y Sort agrupa por jugador (niveles completados y suma de estrellas). De `users` solo lee `display_name`. Prueba de integración con PostgreSQL: E-COM-3, el mismo orden que `compare` del dominio con empates en todos los criterios, ranking global, filtro por variante, figura y nivel, páginas, posición propia y que ninguna fila trae el correo |
+| Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
+| Lecciones | (1) Comprobación de mutación: al invertir el desempate por `user_id` en el SQL, la prueba "la base ordena como el dominio" solo falló en 1 de 3 rankings, porque con 12 jugadores ninguna combinación de valores se repetía en Fit y Sort. Con 24 jugadores falla en los 3. Invertir el desempate por fecha también la hace fallar. (2) Lo único que entra al SQL sin ser un parámetro son los nombres de columna, y salen de una lista fija del adaptador, nunca de la petición (SEC-WEB-05). (3) `ROW_NUMBER()` devuelve `bigint`, que Prisma entrega como `BigInt`; se convierte a `int` en la consulta |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
