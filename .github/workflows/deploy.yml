@@ -1,0 +1,145 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: '40-character lowercase commit SHA to redeploy without rebuilding (rollback)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && inputs.sha == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: meta
+        name: Prepare image metadata
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="sha-${COMMIT_SHA,,}"
+          if [[ ! "$tag" =~ ^sha-[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid commit SHA"
+            exit 1
+          fi
+          image="ghcr.io/${REPOSITORY,,}"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: [build-and-push]
+    if: ${{ !cancelled() && (needs.build-and-push.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sha != '' && needs.build-and-push.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - id: resolve-tag
+        name: Validate target image tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          BUILT_TAG: ${{ needs.build-and-push.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$INPUT_SHA" ]]; then
+            tag="sha-${INPUT_SHA}"
+          else
+            tag="${BUILT_TAG}"
+          fi
+          if [[ ! "$tag" =~ ^sha-[0-9a-f]{40}$ ]]; then
+            echo "::error::Target tag must match ^sha-[0-9a-f]{40}$"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to EC2 over SSH
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ vars.EC2_KNOWN_HOSTS }}
+          TAG: ${{ steps.resolve-tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${EC2_HOST:-}" || -z "${EC2_SSH_KEY:-}" || -z "${EC2_KNOWN_HOSTS:-}" ]]; then
+            echo "::error::Missing EC2_HOST, EC2_SSH_KEY or EC2_KNOWN_HOSTS"
+            exit 1
+          fi
+
+          SSH_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SSH_DIR"' EXIT
+          chmod 700 "$SSH_DIR"
+
+          printf '%s\n' "$EC2_SSH_KEY" > "$SSH_DIR/id_ed25519"
+          chmod 600 "$SSH_DIR/id_ed25519"
+
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > "$SSH_DIR/known_hosts"
+          chmod 644 "$SSH_DIR/known_hosts"
+
+          ssh -i "$SSH_DIR/id_ed25519" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
+            -o ConnectTimeout=15 \
+            "deploy@${EC2_HOST}" "$TAG"
+
+      - name: Smoke test /health over HTTPS
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          set -euo pipefail
+          url="https://${EC2_HOST}/health"
+          for attempt in $(seq 1 12); do
+            if response="$(curl --silent --show-error --max-time 10 --proto =https --tlsv1.2 --write-out '\n%{http_code}' "$url")"; then
+              code="${response##*$'\n'}"
+              body="${response%$'\n'*}"
+              if [[ "$code" == "200" ]] && node -e "const b = JSON.parse(process.argv[1]); if (b.status !== 'ok') process.exit(1);" "$body"; then
+                echo "Health smoke test passed on attempt ${attempt}"
+                exit 0
+              fi
+            fi
+            sleep 5
+          done
+          echo "::error::Health smoke test failed for ${url}"
+          exit 1
