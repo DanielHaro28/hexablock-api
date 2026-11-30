@@ -18,6 +18,11 @@ export interface PublishSummary {
  * that is stored with the same or a higher version is left as it is: the app keeps the highest version
  * (RN-COM-72), and an administrator may have published a newer one. Levels are never deleted (RN-COM-73, 74).
  * Running it again changes nothing.
+ *
+ * It is not one transaction: if the database fails half way, some levels are published and the next start
+ * publishes the rest. It runs before the API starts, so no administrator can publish at the same time through
+ * this container; if another one is still running and publishes the same level in between, the repository
+ * answers a conflict and the start fails, and the next start finds the level stored.
  */
 export class PublishBundledLevelsUseCase implements UseCase<void, PublishSummary> {
   constructor(

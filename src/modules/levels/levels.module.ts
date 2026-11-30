@@ -18,8 +18,7 @@ import { LevelsController } from './presentation/levels.controller.js';
 
 /**
  * Composition root of `levels` (layer 4): the ports are wired to their Prisma adapters, and the use cases to the
- * ports. The catalog is exported for the sync of `progress`, which only sees its port; the repository and the schema
- * checker, for the seed of the bundled levels (D-61).
+ * ports. The catalog is exported for the sync of `progress`, which only sees its port.
  */
 @Module({
   controllers: [LevelsController],
@@ -43,6 +42,6 @@ import { LevelsController } from './presentation/levels.controller.js';
         new UpsertLevelUseCase(new LevelValidator(schema), levels),
     },
   ],
-  exports: [LEVEL_REPOSITORY, LEVEL_CATALOG, LEVEL_SCHEMA_CHECKER],
+  exports: [LEVEL_REPOSITORY, LEVEL_CATALOG],
 })
 export class LevelsModule {}

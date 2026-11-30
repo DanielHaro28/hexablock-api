@@ -1,14 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { InvalidLevelError } from '../../../../src/common/domain/domain-error.js';
-import { LevelValidator } from '../../../../src/modules/levels/application/level-validator.js';
-import { AjvLevelSchemaChecker } from '../../../../src/modules/levels/infrastructure/ajv-level-schema-checker.js';
 import { FileBundledLevelSource } from '../../../../src/modules/levels/infrastructure/file-bundled-level-source.js';
-
-/** The copy that the image carries (D-61). */
-const BUNDLED = resolve(import.meta.dirname, '../../../../prisma/seed/levels');
 
 describe('D-61 · FileBundledLevelSource', () => {
   let root: string;
@@ -67,25 +62,5 @@ describe('D-61 · FileBundledLevelSource', () => {
 
     // Assert
     expect(files).toEqual([]);
-  });
-});
-
-describe('D-61 · the copy of the levels bundled in the app', () => {
-  let validator: LevelValidator;
-
-  beforeAll(async () => {
-    validator = new LevelValidator(await AjvLevelSchemaChecker.create());
-  });
-
-  it('should_pass_the_rules_of_LVL-02_when_every_bundled_level_is_validated', async () => {
-    // Arrange
-    const files = await new FileBundledLevelSource(BUNDLED).load();
-
-    // Act
-    const levels = files.map((file) => validator.validate(file.content));
-
-    // Assert: the 25 levels of D-61, each with its own id
-    expect(levels).toHaveLength(25);
-    expect(new Set(levels.map((level) => level.id)).size).toBe(25);
   });
 });

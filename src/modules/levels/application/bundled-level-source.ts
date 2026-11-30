@@ -6,6 +6,8 @@ export interface BundledLevelFile {
   readonly content: unknown;
 }
 
+// The errors of the seed never reach HTTP: their pointers are `<path>#<JSON Pointer>` so the log names the file.
+
 /**
  * Port of the copy of the levels bundled in the app (D-61): `prisma/seed/levels/`, identical to
  * `hexablock-app/app/assets/levels/`. The file adapter lives in `infrastructure/`.
