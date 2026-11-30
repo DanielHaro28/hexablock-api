@@ -4,7 +4,7 @@ umask 027
 export LC_ALL=C
 
 # Deployment script executed on EC2 via SSH restricted key (D-121, SEC-WEB-01).
-# Installed as root:root 0755 at /opt/hexablock/deploy.sh.
+# Installed as root:root 0755 at /opt/hexablock/deploy.sh; sudoers keeps SSH_ORIGINAL_COMMAND.
 
 validate_tag() {
   local tag="${1:-}"

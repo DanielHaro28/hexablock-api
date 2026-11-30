@@ -4,7 +4,6 @@ paths:
   - "Dockerfile"
   - "docker-compose*.yml"
   - "ops/**"
-  - "Caddyfile"
 ---
 
 # CI y despliegue
