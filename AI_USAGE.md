@@ -703,7 +703,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) Al retomar la rama, la cobertura mostró que ninguna prueba ejercía la rama del guard que vuelve a lanzar un error del verificador que no es `UnauthorizedError`; sin ella, un cambio que tragara cualquier error dejaría pasar como anónimo un fallo real. Se agregó la prueba unitaria del guard con un *stub* escrito a mano (D-56). (2) Un token vencido en esta ruta no es un 401: el contrato declara `security: [{}, bearerAuth]` y no tiene respuesta 401, así que la petición sigue como anónima. (3) Las revisiones de los subagentes `architecture-reviewer` y `security-reviewer` no encontraron nada bloqueante; por ellas el modo opcional del guard quedó escrito en ARQ-03, la lista de figuras de la consulta sale de `TOPOLOGIES` del dominio y el *stub* del verificador dejó de usar `jest.fn` (D-56) |
 
-### IA-130 · Seed de niveles: publicar al desplegar los niveles incluidos en la app (D-61) — compartido
+### IA-131 · Seed de niveles: publicar al desplegar los niveles incluidos en la app (D-61) — compartido
 
 | Campo | Contenido |
 |---|---|
