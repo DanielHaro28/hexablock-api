@@ -83,6 +83,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `leaderboard` | `GetLeaderboardUseCase` | `LeaderboardQuery` (+ `userId?`) → página + posición propia; 400 si se pide un nivel en Lines o Merge, 404 si el nivel no está publicado para esa variante y figura | `IBestAttemptReader`, `ILevelCatalog` (de `levels`), la página en caché | `GET /v1/leaderboard/{gameId}` |
 | `levels` | `ListLevelsUseCase` | `{ gameId, topology, cursor?, limit }` → página de niveles cambiados + `nextCursor` (D-48) | `ILevelRepository` | `GET /v1/levels` |
 | `levels` | `UpsertLevelUseCase` (admin) | `LevelDefinition` → nivel guardado | `ILevelRepository` | `POST /v1/levels`, `PUT /v1/levels/{id}` |
+| `levels` | `PublishBundledLevelsUseCase` | — → cuántos niveles creó, actualizó o dejó igual (D-61) | `IBundledLevelSource`, `ILevelRepository` | — (lo corre `src/seed.ts` al arrancar el contenedor) |
 | `health` | `CheckHealthUseCase` | — → estado | `IHealthProbe` | `GET /health` |
 
 **Dominio de cada módulo** (sin NestJS ni Prisma, D-22):
@@ -94,7 +95,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
 | `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) |
 
-**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
+**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `FileBundledLevelSource`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
 
 ## 4. Aspectos AOP (D-42)
 

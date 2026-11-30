@@ -85,6 +85,7 @@ hexablock-api/
 ├── src/
 │   ├── main.ts                     # arranque: helmet, CORS, pipes, filtros, Swagger
 │   ├── app.module.ts
+│   ├── seed.ts, seed.module.ts     # publica los niveles incluidos en la app antes de arrancar la API (D-61)
 │   ├── common/                     # filtros, pipes, interceptores, throttler, config
 │   ├── prisma/
 │   └── modules/
