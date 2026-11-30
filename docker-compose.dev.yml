@@ -1,5 +1,5 @@
 # Development stack (ARQ-01-API §4): PostgreSQL, and the API built from the Dockerfile.
-# Production lives in deploy/docker-compose.yml (TEC-10) and is deployed only by CI (SEC-AGT-03).
+# Production lives in ops/docker-compose.yml (TEC-10) and is deployed only by CI (SEC-AGT-03).
 #
 #   cp .env.example .env            # then edit the values
 #   docker compose -f docker-compose.dev.yml up -d postgres   # database only, run the API with `npm run start:dev`

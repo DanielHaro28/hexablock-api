@@ -105,9 +105,10 @@ hexablock-api/
 │   ├── e2e/                        # endpoints con Supertest contra Postgres
 │   ├── support/                    # fakes, stubs y spies (D-56)
 │   └── fixtures/                   # datos de prueba propios del backend
-├── deploy/
+├── ops/
 │   ├── docker-compose.yml          # api + postgres + caddy (producción)
-│   └── Caddyfile
+│   ├── Caddyfile
+│   └── deploy.sh                   # script único de despliegue (D-121)
 ├── Dockerfile                      # multi-stage
 ├── docker-compose.dev.yml          # api + postgres (desarrollo)
 └── docs/
@@ -211,7 +212,7 @@ erDiagram
 | Aspecto | Decisión |
 |---|---|
 | Imagen | `Dockerfile` multi-stage; la imagen final solo tiene el código compilado y las dependencias de producción |
-| Producción | `deploy/docker-compose.yml` en EC2: `caddy` (80/443) → `api` (red interna) → `postgres` (red interna, volumen persistente) |
+| Producción | `ops/docker-compose.yml` en EC2: `caddy` (80/443) → `api` (red interna) → `postgres` (red interna, volumen persistente) |
 | Arranque | `prisma migrate deploy` y después la API; `restart: unless-stopped`; *healthcheck* sobre `/health` |
 | Configuración | Variables de entorno validadas al arrancar (si falta `JWT_SECRET` o `DATABASE_URL`, la API no arranca) |
 | CI/CD | PR: lint + unitarias + e2e con Postgres + contrato. Merge a `main`: imagen → GHCR → EC2 por SSH desde el Environment `production` → prueba de humo de `/health` (TEC-10) |
