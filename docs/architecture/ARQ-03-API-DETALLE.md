@@ -152,7 +152,7 @@ El orden es el mismo que en la app: lo de afuera decide si hace falta ejecutar (
 
 | Necesidad | Mecanismo de NestJS | Control |
 |---|---|---|
-| Autenticación y roles, con denegación por defecto | Guards | SEC-API-02, 05 |
+| Autenticación y roles, con denegación por defecto. Una ruta `@Public()` no pide token; una `@PublicWithOptionalUser()` (el ranking) tampoco, pero si llega un token válido lee al usuario, y uno vencido o alterado la deja anónima en lugar de responder 401, porque el contrato declara `security: [{}, bearerAuth]` sin 401. Solo se ignora el `UnauthorizedError` del verificador | Guards | SEC-API-02, 05 |
 | Validación de entrada con *whitelist* | `ValidationPipe` global | SEC-API-03 |
 | Límite de peticiones | `@nestjs/throttler` | SEC-API-04 |
 | Respuesta de error uniforme | Filtro global de excepciones | RF-91, SEC-API-08 |

@@ -1,6 +1,6 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import { UnauthorizedError } from '../../../../src/common/domain/domain-error.js';
 import { Public, PublicWithOptionalUser } from '../../../../src/common/presentation/public.js';
 import type {
@@ -21,18 +21,24 @@ class Routes {
   health(): void {}
 }
 
-/** Stub of the port: it answers what the test sets, and counts the calls. */
+/** Hand-written stub of the port (D-56): it answers what the test sets, and counts the calls. */
 class StubTokenVerifier implements ITokenVerifier {
-  readonly verify = jest.fn<(token: string) => Promise<AuthenticatedUser>>();
+  calls = 0;
+  private answer: () => Promise<AuthenticatedUser> = () => Promise.resolve(ANA);
 
   answering(user: AuthenticatedUser): this {
-    this.verify.mockResolvedValue(user);
+    this.answer = () => Promise.resolve(user);
     return this;
   }
 
   failingWith(error: Error): this {
-    this.verify.mockRejectedValue(error);
+    this.answer = () => Promise.reject(error);
     return this;
+  }
+
+  verify(): Promise<AuthenticatedUser> {
+    this.calls += 1;
+    return this.answer();
   }
 }
 
@@ -91,7 +97,7 @@ describe('SEC-API-02 · JwtAuthGuard on a public route that reads the caller (RN
     // Assert
     expect(allowed).toBe(true);
     expect(request.user).toBeUndefined();
-    expect(verifier.verify).not.toHaveBeenCalled();
+    expect(verifier.calls).toBe(0);
   });
 
   it('should_fail_the_request_when_the_verifier_fails_for_another_reason', async () => {
@@ -118,6 +124,6 @@ describe('SEC-API-02 · JwtAuthGuard on a public route that reads the caller (RN
     // Assert
     expect(allowed).toBe(true);
     expect(request.user).toBeUndefined();
-    expect(verifier.verify).not.toHaveBeenCalled();
+    expect(verifier.calls).toBe(0);
   });
 });
