@@ -670,6 +670,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) Las pruebas se escribieron primero y fallaron por la razón esperada (404). (2) La IA clasificó mal dos casos como `implausible-result`: cuatro estrellas y un id `fit-…` en Hexa Sort. El esquema del contrato ya los rechaza (`maximum` de las estrellas y el patrón del id por variante), así que responden `validation-failed` antes de llegar a la plausibilidad; se movieron al grupo de validación, y la prueba de "un resultado imposible rechaza todo el envío" pasó a usar un nivel no publicado y a comprobar el `code`. (3) El módulo `progress` solo conoce el puerto del catálogo de niveles: `LevelsModule` exporta el token, no el adaptador de Prisma |
 
+### IA-110 · API-04 (parte 1): políticas de ranking, casos de uso y caché — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 28-11-2026 |
+| Herramienta | Claude Code con Claude Opus 5.5 (`claude-opus-5-5`), con los permisos y hooks de `.claude/` |
+| Prompt | El mismo pedido de IA-109 (avanzar en el orden recomendado respetando la arquitectura y las reglas del proyecto, hasta terminar la parte de la API) |
+| Resultado | Issue #11 (API-04), primera de tres partes apiladas (D-137). Dominio: `IRankingPolicy` con `EndlessRanking`, `FitLevelRanking`, `SortLevelRanking` y `LevelsGlobalRanking`, y `RankingPolicies.for` (RN-COM-100 a 105). El orden es una lista de criterios, para que la base ordene con la misma lista. Aplicación: el puerto de solo lectura `IBestAttemptReader`, `GetLeaderboardPageUseCase` (la página, igual para todos), `GetLeaderboardUseCase` (400 si se pide un nivel en una variante sin niveles, 404 si el nivel no está publicado para esa variante y figura, y la posición propia aparte de la caché) y `CacheAspect` en `common/application/aspects/` (D-42: con caducidad, una sola ejecución para dos pedidos iguales a la vez, sin guardar errores y con tamaño acotado). Pruebas con E-COM-3 y *fakes* escritos a mano |
+| Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
+| Lecciones | (1) La caché de 30 s solo puede guardar lo que es igual para todos: si guardara la respuesta con `me`, un usuario vería la posición de otro, así que la página y la posición propia son dos pasos (ARQ-03-API §4 ya lo pedía). (2) La clave de la caché incluye `offset` y `limit`, que el cliente elige: sin un tope de entradas, alguien podría llenar la memoria pidiendo páginas distintas, así que `CacheAspect` olvida las más viejas. (3) Para responder el 404 del contrato, `leaderboard` necesita el catálogo de `levels`, una dependencia que no estaba en el diagrama de ARQ-01-API; se usa solo el puerto, como en `progress` |
+
 ### IA-144 · Los subagentes revisores corren en Sonnet con esfuerzo alto — compartido
 
 | Campo | Contenido |
