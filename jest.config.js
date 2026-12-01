@@ -46,6 +46,7 @@ export default {
     'src/**/*.ts',
     // Not counted (ESTRATEGIA-PRUEBAS §7): bootstrap, Nest modules and the Prisma connection.
     '!src/main.ts',
+    '!src/seed.ts',
     '!src/**/*.module.ts',
     '!src/prisma/**',
     '!src/**/*.d.ts',
