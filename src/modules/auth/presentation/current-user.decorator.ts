@@ -19,3 +19,9 @@ export const CurrentUser = createParamDecorator(
     return user;
   },
 );
+
+/** The caller on a `@PublicWithOptionalUser()` route: the user of a valid token, or `undefined` if anonymous. */
+export const OptionalCurrentUser = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): AuthenticatedUser | undefined =>
+    context.switchToHttp().getRequest<AuthenticatedRequest>().user,
+);

@@ -692,6 +692,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) Comprobación de mutación: al invertir el desempate por `user_id` en el SQL, la prueba "la base ordena como el dominio" solo falló en 1 de 3 rankings, porque con 12 jugadores ninguna combinación de valores se repetía en Fit y Sort. Con 24 jugadores falla en los 3. Invertir el desempate por fecha también la hace fallar. (2) Lo único que entra al SQL sin ser un parámetro son los nombres de columna, y salen de una lista fija del adaptador, nunca de la petición (SEC-WEB-05). (3) `ROW_NUMBER()` devuelve `bigint`, que Prisma entrega como `BigInt`; se convierte a `int` en la consulta |
 
+### IA-129 · API-04 (parte 3): ruta `GET /v1/leaderboard/{gameId}` — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 30-11-2026 |
+| Herramienta | Claude Code con Claude Opus 5.5 (`claude-opus-5-5`), con los permisos y hooks de `.claude/` |
+| Prompt | El mismo pedido de IA-109, retomado el 30-11 tras una interrupción: "prosigue con las tareas, lo que falte [...] respetar las reglas [...] arquitectura clean, principios SOLID [...] y los patrones de diseño" |
+| Resultado | Issue #11 (API-04), tercera y última parte apilada (D-137): `LeaderboardController` con `LeaderboardParams` y `LeaderboardQueryDto` (el contrato `getLeaderboard`), `@PublicWithOptionalUser()` y `@OptionalCurrentUser()` para leer al usuario de un token válido en una ruta pública, y el cableado de `LeaderboardModule` con `GetLeaderboardPageUseCase` envuelto en `CacheAspect` (30 s, 1000 páginas como tope). Pruebas: `test/e2e/leaderboard.spec.ts` (E-COM-3 por la API, el flujo de las cuatro variantes, la caché, los 400 y los 404, cada respuesta validada contra `openapi.yaml`) y `test/unit/modules/auth/jwt-auth.guard.spec.ts`. ARQ-01, ARQ-03 y la trazabilidad de RF-74 al día |
+| Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
+| Lecciones | (1) Al retomar la rama, la cobertura mostró que ninguna prueba ejercía la rama del guard que vuelve a lanzar un error del verificador que no es `UnauthorizedError`; sin ella, un cambio que tragara cualquier error dejaría pasar como anónimo un fallo real. Se agregó la prueba unitaria del guard con un *stub* escrito a mano (D-56). (2) Un token vencido en esta ruta no es un 401: el contrato declara `security: [{}, bearerAuth]` y no tiene respuesta 401, así que la petición sigue como anónima. (3) Las revisiones de los subagentes `architecture-reviewer` y `security-reviewer` no encontraron nada bloqueante; por ellas el modo opcional del guard quedó escrito en ARQ-03, la lista de figuras de la consulta sale de `TOPOLOGIES` del dominio y el *stub* del verificador dejó de usar `jest.fn` (D-56) |
+
 ### IA-144 · Los subagentes revisores corren en Sonnet con esfuerzo alto — compartido
 
 | Campo | Contenido |

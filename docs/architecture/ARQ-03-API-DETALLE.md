@@ -79,7 +79,8 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `auth` | `LoginUseCase` | `Credentials` → `AuthResult` | `IUserRepository`, `IPasswordHasher`, `ITokenIssuer` | `POST /v1/auth/login` |
 | `progress` | `GetProgressUseCase` | `{ userId }` → progreso de las 4 variantes | `IProgressRepository` | `GET /v1/me/progress` |
 | `progress` | `SyncProgressUseCase` | `{ userId, gameId, body }` → valor consolidado de lo enviado (D-27); el cuerpo se valida en el caso de uso con `progressUpdate` y la forma de la variante | `IProgressSchemaChecker`, `ILevelCatalog` (de `levels`), `ITransactionRunner` (su unidad de trabajo bloquea la fila y guarda el progreso y los mejores intentos), `IClock` | `PUT /v1/me/progress/{gameId}` |
-| `leaderboard` | `GetLeaderboardUseCase` | `LeaderboardQuery` (+ `userId?`) → página + posición propia | `IBestAttemptReader` | `GET /v1/leaderboard/{gameId}` |
+| `leaderboard` | `GetLeaderboardPageUseCase` | `LeaderboardQuery` → página, igual para todos (la que se guarda en caché) | `IBestAttemptReader` | — |
+| `leaderboard` | `GetLeaderboardUseCase` | `LeaderboardQuery` (+ `userId?`) → página + posición propia; 400 si se pide un nivel en Lines o Merge, 404 si el nivel no está publicado para esa variante y figura | `IBestAttemptReader`, `ILevelCatalog` (de `levels`), la página en caché | `GET /v1/leaderboard/{gameId}` |
 | `levels` | `ListLevelsUseCase` | `{ gameId, topology, cursor?, limit }` → página de niveles cambiados + `nextCursor` (D-48) | `ILevelRepository` | `GET /v1/levels` |
 | `levels` | `UpsertLevelUseCase` (admin) | `LevelDefinition` → nivel guardado | `ILevelRepository` | `POST /v1/levels`, `PUT /v1/levels/{id}` |
 | `health` | `CheckHealthUseCase` | — → estado | `IHealthProbe` | `GET /health` |
@@ -93,7 +94,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
 | `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) |
 
-**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
+**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
 
 ## 4. Aspectos AOP (D-42)
 
@@ -103,7 +104,7 @@ Clases decoradoras sobre `UseCase<I, O>`, en `src/common/application/aspects/` (
 |---|---|---|---|
 | `LoggingAspect<I, O>` | Decorator | Registra inicio, fin, duración y resultado con el *correlation id*. **Redacta** `password`, `token` y correos (SEC-WEB-06) | Todos |
 | `MetricsAspect<I, O>` | Decorator | Mide la duración y avisa si supera el presupuesto | `SyncProgress` y `GetLeaderboard` (los más costosos) |
-| `CacheAspect<I, O>` | Proxy de caché | Guarda la respuesta unos segundos por clave de entrada | `GetLeaderboard` (30 s, sin la posición propia, que se calcula aparte) |
+| `CacheAspect<I, O>` | Proxy de caché | Guarda la respuesta unos segundos por clave de entrada, con un tope de entradas | `GetLeaderboardPage` (30 s); la posición propia la calcula aparte `GetLeaderboard` |
 
 ```ts
 // src/common/application/aspects/logging.aspect.ts
@@ -151,7 +152,7 @@ El orden es el mismo que en la app: lo de afuera decide si hace falta ejecutar (
 
 | Necesidad | Mecanismo de NestJS | Control |
 |---|---|---|
-| Autenticación y roles, con denegación por defecto | Guards | SEC-API-02, 05 |
+| Autenticación y roles, con denegación por defecto. Una ruta `@Public()` no pide token; una `@PublicWithOptionalUser()` (el ranking) tampoco, pero si llega un token válido lee al usuario, y uno vencido o alterado la deja anónima en lugar de responder 401, porque el contrato declara `security: [{}, bearerAuth]` sin 401. Solo se ignora el `UnauthorizedError` del verificador | Guards | SEC-API-02, 05 |
 | Validación de entrada con *whitelist* | `ValidationPipe` global | SEC-API-03 |
 | Límite de peticiones | `@nestjs/throttler` | SEC-API-04 |
 | Respuesta de error uniforme | Filtro global de excepciones | RF-91, SEC-API-08 |
