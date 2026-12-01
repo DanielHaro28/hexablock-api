@@ -5,6 +5,9 @@ export type GameId = 'hexa-lines' | 'hexa-fit' | 'hexa-sort' | 'hexa-merge';
 export const HIGH_SCORE_GAMES: readonly GameId[] = ['hexa-lines', 'hexa-merge'];
 export const LEVEL_GAMES: readonly GameId[] = ['hexa-fit', 'hexa-sort'];
 
+/** Every variant: the values a `gameId` of a route may take. */
+export const GAME_IDS: readonly GameId[] = [...HIGH_SCORE_GAMES, ...LEVEL_GAMES];
+
 /** Best result of a variant without levels: the record (`highScoreSection` of the contract). */
 export interface HighScoreBest {
   readonly score: number;

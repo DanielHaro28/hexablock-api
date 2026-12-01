@@ -5,8 +5,10 @@ import { LevelValidator } from './application/level-validator.js';
 import { ListLevelsUseCase } from './application/list-levels.use-case.js';
 import { UpsertLevelUseCase } from './application/upsert-level.use-case.js';
 import { AjvLevelSchemaChecker } from './infrastructure/ajv-level-schema-checker.js';
+import { PrismaLevelCatalog } from './infrastructure/prisma-level-catalog.js';
 import { PrismaLevelRepository } from './infrastructure/prisma-level-repository.js';
 import {
+  LEVEL_CATALOG,
   LEVEL_REPOSITORY,
   LEVEL_SCHEMA_CHECKER,
   LIST_LEVELS,
@@ -14,12 +16,18 @@ import {
 } from './levels.tokens.js';
 import { LevelsController } from './presentation/levels.controller.js';
 
-/** Composition root of `levels` (layer 4): the port is wired to its Prisma adapter, and the use case to the port. */
+/**
+ * Composition root of `levels` (layer 4): the ports are wired to their Prisma adapters, and the use cases to the
+ * ports. The catalog is exported for the sync of `progress`, which only sees its port.
+ */
 @Module({
   controllers: [LevelsController],
   providers: [
     PrismaLevelRepository,
     { provide: LEVEL_REPOSITORY, useExisting: PrismaLevelRepository },
+    // The read of the published levels that the sync of `progress` needs (RN-COM-108)
+    PrismaLevelCatalog,
+    { provide: LEVEL_CATALOG, useExisting: PrismaLevelCatalog },
     {
       provide: LIST_LEVELS,
       inject: [LEVEL_REPOSITORY],
@@ -34,6 +42,6 @@ import { LevelsController } from './presentation/levels.controller.js';
         new UpsertLevelUseCase(new LevelValidator(schema), levels),
     },
   ],
-  exports: [LEVEL_REPOSITORY],
+  exports: [LEVEL_REPOSITORY, LEVEL_CATALOG],
 })
 export class LevelsModule {}
