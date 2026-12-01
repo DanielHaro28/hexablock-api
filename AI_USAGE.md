@@ -714,6 +714,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) El admin inicial que SEC-API-05 pone en el *seed* quedó fuera: no está decidido de dónde salen su correo y su contraseña en producción, y eso lo decide el equipo (regla 5 de `CLAUDE.md`). (2) La comprobación de la copia se probó a mano en los dos sentidos: un byte de más en un nivel y un archivo que falta hacen fallar `check_shared.py`. (3) El PR de la app debe integrarse después del de la API: si entra antes, el CI de `main` de la app falla porque `main` de la API todavía no tiene la copia. (4) El *seed* compilado se corrió dos veces contra una base nueva: 25 creados y luego 25 sin cambios. (5) Las revisiones de los subagentes `architecture-reviewer` y `security-reviewer` no encontraron nada bloqueante. Por ellas se agregó una prueba que arranca el `SeedModule` real (ninguna cubría su inyección ni la ruta de la copia), el cableado pasó a `LevelsSeedModule` para no ampliar lo que exporta `LevelsModule`, la prueba de los 25 niveles quedó en su propio archivo y `check_shared.py` rechaza los enlaces simbólicos en lugar de seguirlos |
 
+### IA-144 · Los subagentes revisores corren en Sonnet con esfuerzo alto — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 30-11-2026 |
+| Herramienta | Claude Code (extensión de VS Code) con Claude Opus 5.5 (`claude-opus-5-5`); subagente `security-reviewer` |
+| Prompt | Literal, en orden: "quiero que los sub agentes que lanzar architecture y seguridad sean sonnet lo que no se si medium o high"; "sonnet en high gasta mas que opus en medium?"; "entonces pon las 2 en high"; "sí, aplícalo en la api sin issue"; y "sí, hazlo en los dos repos" |
+| Resultado | Sin Issue, a pedido del usuario. En los dos repos, el frontmatter de `.claude/agents/architecture-reviewer.md` y `security-reviewer.md` pasa de `model: inherit` a `model: sonnet` con `effort: high`; las herramientas (`Read, Glob, Grep`) y las instrucciones no cambian. Desde este cambio, las revisiones de estos subagentes corren en Sonnet y no en el modelo de la sesión. `security-reviewer` revisó el cambio en cada repo antes del PR: sin bloqueantes; APPROVED-TOOLS aprueba la herramienta, no el modelo |
+| Modificaciones del equipo | Claude recomendó `high` para el revisor de arquitectura y `medium` para el de seguridad; el usuario preguntó por el costo y eligió `high` para los dos. Pidió el mismo cambio en `hexablock-api` y sin Issue. Queda para el equipo, de los revisores: si fijar el modelo de los revisores se registra como decisión |
+| Lecciones | Por precio, Sonnet cuesta la mitad por token que Opus, y el esfuerzo cambia cuántos tokens genera, no su precio; en los revisores casi todo el gasto es la lectura de documentos, que el esfuerzo casi no cambia, así que Sonnet en `high` sale más barato que Opus en `medium` |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
