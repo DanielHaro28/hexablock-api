@@ -71,7 +71,9 @@ jobs:
 
       - name: Forbid unsafe raw SQL (SEC-WEB-05)
         run: |
-          if grep -rnE '\$(query|execute)RawUnsafe\b' src/ --exclude-dir=generated; then
+          matches="$(grep -rnE '\$(query|execute)RawUnsafe\b' src/ | grep -v '^src/prisma/generated/' || true)"
+          if [ -n "$matches" ]; then
+            echo "$matches"
             echo "::error::Unsafe raw SQL is forbidden (SEC-WEB-05). Use Prisma or parameterized queries."
             exit 1
           fi

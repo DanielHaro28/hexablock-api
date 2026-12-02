@@ -49,8 +49,11 @@ function combinedRunText(job: WorkflowJob): string {
 
 describe('RNF-24 · .github/workflows/ci.yml', () => {
   it('should_trigger_on_pull_request_and_push_to_main_with_concurrency_when_ci_workflow_is_parsed', async () => {
-    // Arrange / Act
-    const workflow = await loadYaml<WorkflowDoc>(CI_WORKFLOW);
+    // Arrange
+    const workflowPath = CI_WORKFLOW;
+
+    // Act
+    const workflow = await loadYaml<WorkflowDoc>(workflowPath);
 
     // Assert
     expect(workflow.on).toHaveProperty('pull_request');
@@ -182,9 +185,12 @@ describe('SEC-WEB-02 · dependency audit in CI', () => {
 
 describe('SEC-WEB-03 · .github/workflows/ci.yml pipeline security', () => {
   it('should_declare_minimal_permissions_pin_actions_and_forbid_pull_request_target_when_ci_workflow_is_parsed', async () => {
-    // Arrange / Act
-    const workflow = await loadYaml<WorkflowDoc>(CI_WORKFLOW);
-    const raw = readFileSync(CI_WORKFLOW, 'utf8');
+    // Arrange
+    const workflowPath = CI_WORKFLOW;
+
+    // Act
+    const workflow = await loadYaml<WorkflowDoc>(workflowPath);
+    const raw = readFileSync(workflowPath, 'utf8');
     const allSteps = Object.values(workflow.jobs).flatMap((job) => job.steps);
     const checkoutSteps = allSteps.filter((step) => step.uses?.startsWith('actions/checkout@'));
     const usedActions = allSteps
@@ -216,6 +222,6 @@ describe('SEC-WEB-05 · unsafe raw SQL check in CI', () => {
     // Assert
     expect(lintRuns).toContain('RawUnsafe');
     expect(lintRuns).toContain('src/');
-    expect(lintRuns).toContain('--exclude-dir=generated');
+    expect(lintRuns).toContain('src/prisma/generated/');
   });
 });

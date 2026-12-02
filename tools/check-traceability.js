@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const EXAMPLE_ID_RE = /(?<![A-Za-z0-9-])E-[A-Z]+-(?:\d+|[A-Z][A-Z0-9-]*)(?![A-Za-z0-9-])/g;
 const SECURITY_ID_RE = /(?<![A-Za-z0-9-])SEC-(?:API|WEB)-\d+(?![A-Za-z0-9-])/g;
-const DESCRIBE_CALL_RE = /\bdescribe\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+const DESCRIBE_CALL_RE = /^[ \t]*describe\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/gm;
 const TESTABLE_VERIFICATION_RE = /^(?:unit|e2e|ci)\b/i;
 
 /**

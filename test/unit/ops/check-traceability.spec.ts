@@ -63,19 +63,19 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
   it('should_pass_when_all_documented_examples_and_testable_security_controls_have_describes', () => {
     // Arrange
     const fixture = createFixtureRoot({
-      rulesMarkdown: 'See **E-COM-2** and **E-HF-NIVEL** in the rules.',
+      rulesMarkdown: 'See **E-TST-1** and **E-TST-2** in the rules.',
       securityMarkdown: [
         '| ID | Risk | Control | Priority | Verification |',
         '|---|---|---|---|---|',
-        '| SEC-API-01 | BOLA | JWT user | Must | E2E: checks caller |',
-        '| SEC-WEB-02 | Supply chain | Audit | Must | CI: npm audit fails |',
+        '| SEC-API-91 | BOLA | JWT user | Must | E2E: checks caller |',
+        '| SEC-WEB-91 | Supply chain | Audit | Must | CI: npm audit fails |',
       ].join('\n'),
       specFiles: {
         'unit/example.spec.ts': [
-          "describe('E-COM-2 · consolidation', () => {});",
-          "describe('E-HF-NIVEL · level rules', () => {});",
-          "describe('SEC-API-01 · caller only', () => {});",
-          "describe('SEC-WEB-02 · dependency audit', () => {});",
+          "describe('E-TST-1 · consolidation', () => {});",
+          "describe('E-TST-2 · level rules', () => {});",
+          "describe('SEC-API-91 · caller only', () => {});",
+          "describe('SEC-WEB-91 · dependency audit', () => {});",
         ].join('\n'),
       },
     });
@@ -93,10 +93,10 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
   it('should_fail_when_a_documented_example_has_no_describe_in_tests', () => {
     // Arrange
     const fixture = createFixtureRoot({
-      rulesMarkdown: 'Examples E-COM-2 and E-COM-3.',
+      rulesMarkdown: 'Examples E-TST-1 and E-TST-2.',
       securityMarkdown: '',
       specFiles: {
-        'unit/example.spec.ts': "describe('E-COM-2 · consolidation', () => {});",
+        'unit/example.spec.ts': "describe('E-TST-1 · consolidation', () => {});",
       },
     });
     tempDirs.push(fixture);
@@ -106,7 +106,7 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
 
     // Assert
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('E-COM-3');
+    expect(result.stderr).toContain('E-TST-2');
   });
 
   it('should_fail_when_a_testable_security_control_has_no_describe_in_tests', () => {
@@ -116,11 +116,11 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
       securityMarkdown: [
         '| ID | Risk | Control | Priority | Verification |',
         '|---|---|---|---|---|',
-        '| SEC-API-08 | Misconfig | Problem details | Must | E2E: no stack |',
-        '| SEC-WEB-06 | Logging | Redaction | Must | Unit: redact secrets |',
+        '| SEC-API-92 | Misconfig | Problem details | Must | E2E: no stack |',
+        '| SEC-WEB-92 | Logging | Redaction | Must | Unit: redact secrets |',
       ].join('\n'),
       specFiles: {
-        'unit/sec.spec.ts': "describe('SEC-API-08 · problem details', () => {});",
+        'unit/sec.spec.ts': "describe('SEC-API-92 · problem details', () => {});",
       },
     });
     tempDirs.push(fixture);
@@ -130,7 +130,7 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
 
     // Assert
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('SEC-WEB-06');
+    expect(result.stderr).toContain('SEC-WEB-92');
   });
 
   it('should_ignore_non_automated_security_controls_such_as_pr_review_or_github_settings', () => {
@@ -140,9 +140,9 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
       securityMarkdown: [
         '| ID | Risk | Control | Priority | Verification |',
         '|---|---|---|---|---|',
-        '| SEC-API-07 | SSRF | No outbound URLs | Must | Revisión en PR |',
-        '| SEC-WEB-04 | Secrets | TLS + argon2 | Must | Secret scanning activo |',
-        '| SEC-WEB-08 | Backup | pg_dump | Should | Script de respaldo |',
+        '| SEC-API-93 | SSRF | No outbound URLs | Must | Revisión en PR |',
+        '| SEC-WEB-93 | Secrets | TLS + argon2 | Must | Secret scanning activo |',
+        '| SEC-WEB-94 | Backup | pg_dump | Should | Script de respaldo |',
       ].join('\n'),
       specFiles: {},
     });
@@ -154,6 +154,29 @@ describe('ESTRATEGIA-PRUEBAS §6 · tools/check-traceability.js', () => {
     // Assert
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('Security controls: 0/0 covered');
+  });
+
+  it('should_ignore_describe_calls_inside_string_literals_or_comments_when_scanning_specs', () => {
+    // Arrange
+    const fixture = createFixtureRoot({
+      rulesMarkdown: 'Examples E-TST-1 and E-TST-2.',
+      securityMarkdown: '',
+      specFiles: {
+        'unit/fake-match.spec.ts': [
+          "// describe('E-TST-1 · commented out', () => {});",
+          'const s = "describe(\'E-TST-2 · inside string\', () => {});";',
+        ].join('\n'),
+      },
+    });
+    tempDirs.push(fixture);
+
+    // Act
+    const result = runTraceability(fixture);
+
+    // Assert
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('E-TST-1');
+    expect(result.stderr).toContain('E-TST-2');
   });
 
   it('should_pass_on_the_real_repository_when_checked_end_to_end', () => {
