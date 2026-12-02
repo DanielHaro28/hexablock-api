@@ -714,6 +714,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar (revisión de las pruebas por una persona, D-59) |
 | Lecciones | (1) El admin inicial que SEC-API-05 pone en el *seed* quedó fuera: no está decidido de dónde salen su correo y su contraseña en producción, y eso lo decide el equipo (regla 5 de `CLAUDE.md`). (2) La comprobación de la copia se probó a mano en los dos sentidos: un byte de más en un nivel y un archivo que falta hacen fallar `check_shared.py`. (3) El PR de la app debe integrarse después del de la API: si entra antes, el CI de `main` de la app falla porque `main` de la API todavía no tiene la copia. (4) El *seed* compilado se corrió dos veces contra una base nueva: 25 creados y luego 25 sin cambios. (5) Las revisiones de los subagentes `architecture-reviewer` y `security-reviewer` no encontraron nada bloqueante. Por ellas se agregó una prueba que arranca el `SeedModule` real (ninguna cubría su inyección ni la ruta de la copia), el cableado pasó a `LevelsSeedModule` para no ampliar lo que exporta `LevelsModule`, la prueba de los 25 niveles quedó en su propio archivo y `check_shared.py` rechaza los enlaces simbólicos en lugar de seguirlos |
 
+### IA-137 · TEC-10: despliegue continuo en AWS y monitoreo de salud — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 30-11-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | «implementar la historia TEC-10» y confirmaciones del usuario («1B, 2A mitiga la desventajas, 3 acepto recomendacion, ok») |
+| Resultado | Issue `#16` (TEC-10), rama `feat/tec-10-continuous-deploy` apilada sobre la rama del seed de niveles (Issue `#72`). Archivos nuevos: `ops/docker-compose.yml`, `ops/Caddyfile`, `ops/deploy.sh`, `.github/workflows/deploy.yml`, `.github/workflows/health-check.yml`, `test/unit/ops/deploy-script.spec.ts` y `test/unit/ops/deploy-config.spec.ts`. Actualizaciones: `.claude/rules/ci-deploy.md`, `.github/pull_request_template.md`, `.dockerignore`, `docker-compose.dev.yml`, `README.md`, `docs/architecture/ARQ-01-API-GENERAL.md` y `docs/requirements/05-TRAZABILIDAD.md` |
+| Modificaciones del equipo | El usuario eligió apilar sobre la rama del seed de niveles (opción 1B en lugar de la recomendada 1A desde `main`), unificar los archivos de producción en `ops/` mitigando la desventaja en `.dockerignore` y `docker-compose.dev.yml` (opción 2A), y mantener el PR acotado a TEC-10 dejando `docs/ops/DEPLOY.md` para W-05 (`#23`) y `SECURITY-BASELINE.md` para `/paired-change` (opción 3). El usuario configuró EC2 (`deploy`, `/opt/hexablock`, `/etc/sudoers.d/hexablock-deploy`) y `EC2_KNOWN_HOSTS` en el Environment `Production`, revisó las pruebas unitarias (D-59) y pidió ejecutar la revisión final de `security-reviewer` con el subagente de solo lectura (0 bloqueantes; nota D-159: se puede repetir con `security-reviewer` de Claude Code si el equipo lo requiere) |
+| Lecciones | (1) Para evitar escalación de privilegios en `ops/deploy.sh`, `main()` fija `PATH`, `LC_ALL=C` y rutas absolutas y rechaza argumentos CLI, mientras la lógica de despliegue queda en funciones puras probables al importar el script en las pruebas unitarias. (2) La revisión de seguridad detectó mejoras preventivas antes del commit (`#!/bin/bash`, `LC_ALL=C`, limpieza del archivo temporal `.image-tag` ante error y restringir `build-and-push` en `workflow_dispatch` a `refs/heads/main`) |
+
 ### IA-144 · Los subagentes revisores corren en Sonnet con esfuerzo alto — compartido
 
 | Campo | Contenido |

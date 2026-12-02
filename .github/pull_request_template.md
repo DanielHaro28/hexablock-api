@@ -26,4 +26,4 @@
 
 ## Sensitive changes
 
-- [ ] This PR changes agent, CI or deploy configuration (`CLAUDE.md`, `.claude/`, `.github/workflows/`, `deploy/`) or security docs → I told the team.
+- [ ] This PR changes agent, CI or deploy configuration (`CLAUDE.md`, `.claude/`, `.github/workflows/`, `ops/`) or security docs → I told the team.

@@ -11,6 +11,7 @@ Exact versions used by the team, by CI and in production (R-01). Upgrading any o
 | NestJS | 12.5.0 | `@nestjs/*` packages, pinned by `package-lock.json` (T-04) |
 | Prisma ORM | 7.10.1 (`prisma` and `@prisma/client`) | Prisma ORM 7, not 8 (D-89) |
 | PostgreSQL | 18.7 | `postgres:18.7-alpine` in `docker-compose.yml`, the CI service container and EC2 |
+| Caddy | 2.11.9 | `caddy:2.11.9-alpine` in `ops/docker-compose.yml` (HTTPS reverse proxy, ADR-001 §2.3) |
 
 The app versions (Flutter, Dart) are in the README of [hexablock-app](https://github.com/DanielHaro28/hexablock-app#versions).
 

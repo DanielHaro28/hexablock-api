@@ -1,0 +1,5 @@
+# Reverse proxy with automatic Let's Encrypt HTTPS (ADR-001 §2.3, SEC-WEB-04).
+{$API_DOMAIN:hexablock.duckdns.org} {
+	encode zstd gzip
+	reverse_proxy api:3000
+}
