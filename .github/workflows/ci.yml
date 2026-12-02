@@ -15,8 +15,7 @@ concurrency:
 jobs:
   # Squash merges use the PR title as the commit message on main, so the
   # title is what must follow Conventional Commits (ADR-001 §2.4). Same
-  # commitlint and rules as the local commit-msg hook (D-123). TEC-04 adds
-  # the lint, test and build jobs to this workflow.
+  # commitlint and rules as the local commit-msg hook (D-123).
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -42,3 +41,114 @@ jobs:
             echo "::error::The PR title must follow Conventional Commits, e.g. 'feat(auth): register a user'"
             exit 1
           fi
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Dependencies (lockfile only)
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate Prisma schema and generate client
+        run: |
+          npx --no-install prisma validate
+          npx --no-install prisma generate
+
+      - name: Format check (Prettier)
+        run: npm run format:check
+
+      - name: Static analysis and Clean Architecture rules (ESLint)
+        run: npm run lint -- --max-warnings 0
+
+      - name: Forbid unsafe raw SQL (SEC-WEB-05)
+        run: |
+          if grep -rnE '\$(query|execute)RawUnsafe\b' src/ --exclude-dir=generated; then
+            echo "::error::Unsafe raw SQL is forbidden (SEC-WEB-05). Use Prisma or parameterized queries."
+            exit 1
+          fi
+
+      - name: Dependency vulnerability audit (SEC-WEB-02)
+        run: npm audit --audit-level=high
+
+      - name: Rule examples and security controls traceability (ESTRATEGIA-PRUEBAS §6)
+        run: npm run check:traceability
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: hexablock
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: hexablock_test
+        ports:
+          - '5432:5432'
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -U hexablock -d hexablock_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://hexablock:test-password@localhost:5432/hexablock_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Dependencies (lockfile only)
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma client and apply migrations
+        run: |
+          npx --no-install prisma generate
+          npx --no-install prisma migrate deploy
+
+      - name: Unit, integration and e2e tests with coverage (D-57, D-58)
+        run: npm run test:cov
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Dependencies (lockfile only)
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Prisma client and compile TypeScript
+        run: |
+          npx --no-install prisma generate
+          npm run build
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
