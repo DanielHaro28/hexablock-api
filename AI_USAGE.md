@@ -736,6 +736,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | Claude recomendó `high` para el revisor de arquitectura y `medium` para el de seguridad; el usuario preguntó por el costo y eligió `high` para los dos. Pidió el mismo cambio en `hexablock-api` y sin Issue. Queda para el equipo, de los revisores: si fijar el modelo de los revisores se registra como decisión |
 | Lecciones | Por precio, Sonnet cuesta la mitad por token que Opus, y el esfuerzo cambia cuántos tokens genera, no su precio; en los revisores casi todo el gasto es la lectura de documentos, que el esfuerzo casi no cambia, así que Sonnet en `high` sale más barato que Opus en `medium` |
 
+### IA-157 · TEC-04: integración continua del backend — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 02-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | «Implementar la historia TEC-04», preguntas de verificación sobre la rama local y «Empezemos.» |
+| Resultado | Issue `#14` (TEC-04), rama `ci/tec-04-backend-ci`. Workflow `.github/workflows/ci.yml` ampliado con los jobs `lint`, `test` (PostgreSQL 18.7 en `tmpfs`, migraciones y cobertura de D-58) y `build` (compilación TypeScript e imagen Docker sin `push`); script `tools/check-traceability.js` para `ESTRATEGIA-PRUEBAS` §6; pruebas unitarias en `test/unit/ops/ci-workflow.spec.ts`, `test/unit/ops/check-traceability.spec.ts` y `test/unit/common/presentation/access-log.spec.ts` (SEC-WEB-06); marca SEC-API-10 en `test/unit/modules/levels/ajv-level-schema-checker.spec.ts`; ajustes en `eslint.config.js`, `package.json` y `docs/requirements/05-TRAZABILIDAD.md` |
+| Modificaciones del equipo | El usuario confirmó el plan y trabajar en rama aparte tras aclarar el estado de `main`. ⚠️ completar (revisión de las pruebas por una persona, D-59; revisión de `architecture-reviewer` y `security-reviewer` en Claude Code, D-159) |
+| Lecciones | (1) `postgres:18.7-alpine` almacena datos bajo `/var/lib/postgresql/18/docker`, por lo que el montaje en RAM de CI usa `--tmpfs /var/lib/postgresql`. (2) El cliente generado de Prisma en `src/prisma/generated` contiene `$queryRawUnsafe`, así que la búsqueda de SEC-WEB-05 excluye `generated`. (3) Al añadir `tools/check-traceability.js`, `eslint.config.js` necesita `tools/*.js` en `allowDefaultProject` |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
