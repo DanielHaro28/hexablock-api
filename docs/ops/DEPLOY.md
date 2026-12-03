@@ -162,7 +162,7 @@ Verifica luego que el `sha256sum` impreso por el siguiente despliegue en Actions
    sudo grep -n 'hexablock-deploy' /home/ubuntu/.ssh/authorized_keys || true
    ```
 3. **Crear un par nuevo y registrarlo:**
-   - En AWS **EC2 → Key Pairs**, crear un par **ED25519** nuevo y descargar el `.pem` solo el tiempo indispensable para extraer su clave pública (`ssh-keygen -y -f <nuevo>.pem`) y copiar la clave privada al secreto.
+   - En AWS **EC2 → Key Pairs**, crear un par **ED25519** nuevo y descargar el `.pem` solo el tiempo indispensable para fijar permisos restrictivos (`chmod 600 <nuevo>.pem`), extraer su clave pública (`ssh-keygen -y -f <nuevo>.pem`) y copiar la clave privada al secreto.
    - Agregar la clave pública nueva a `/home/deploy/.ssh/authorized_keys` con la restricción de D-121 y conservando el comentario `hexablock-deploy` para futuras rotaciones (una sola línea, sin saltos):
      ```text
      restrict,command="/opt/hexablock/deploy.sh" ssh-ed25519 <nueva-clave-publica> hexablock-deploy
@@ -217,12 +217,12 @@ $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 sudo chmod 0600 /var/backups/hexablock/*.sql.gz
 ```
 
-Para automatizarlo a diario sin llenar el disco `gp3` de 20 GiB, se puede programar en `/etc/cron.d/hexablock-backup` (`root:root 0644`) con rotación (por ejemplo, conservar los últimos 7 días):
+Para automatizarlo a diario sin llenar el disco `gp3` de 20 GiB, se puede programar en `/etc/cron.d/hexablock-backup` (`root:root 0644`, tras crear `/var/backups/hexablock` con `0700`) activando `pipefail` para no borrar respaldos previos si `pg_dump` falla (por ejemplo, conservar los últimos 7 días):
 
 ```cron
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 4 * * * root umask 077 && docker compose --project-directory /opt/hexablock --env-file /opt/hexablock/.env --env-file /opt/hexablock/.image-tag -f /opt/hexablock/docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' | gzip -9 > "/var/backups/hexablock/hexablock-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).sql.gz" && find /var/backups/hexablock -name '*.sql.gz' -type f -mtime +7 -delete
+0 4 * * * root set -o pipefail && umask 077 && install -d -o root -g root -m 0700 /var/backups/hexablock && docker compose --project-directory /opt/hexablock --env-file /opt/hexablock/.env --env-file /opt/hexablock/.image-tag -f /opt/hexablock/docker-compose.yml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' | gzip -9 > "/var/backups/hexablock/hexablock-$(date -u +\%Y\%m\%dT\%H\%M\%SZ).sql.gz" && find /var/backups/hexablock -name '*.sql.gz' -type f -mtime +7 -delete
 ```
 
 **Prueba de restauración (verificar al menos una vez antes de la defensa, `SEC-WEB-08`):**
