@@ -20,6 +20,8 @@ docs/
 ├── testing/
 │   └── ESTRATEGIA-PRUEBAS.md           pirámide, dobles, PostgreSQL en tmpfs, cobertura, pruebas del código de IA y CI (Paso 6)
 ├── diagrams/                           clases.puml (general) y clases-dominio.puml (PlantUML, D-76); capas.mmd y datos.mmd (Mermaid) + imágenes .png
+├── ops/
+│   └── DEPLOY.md                       checklist de despliegue y operación en EC2 (W-05, SEC-WEB-01)
 ├── security/
 │   └── SECURITY-BASELINE.md               [compartido]
 └── requirements/
@@ -30,8 +32,6 @@ docs/
     ├── 04-HISTORIAS.md                    historias de la API
     └── 05-TRAZABILIDAD.md                 enunciado → RF → HU → RN → pruebas (API)
 ```
-
-Se irá agregando con los siguientes pasos: `ops/` (despliegue en EC2).
 
 Fuera de `docs/`: `CLAUDE.md` y `.claude/` (configuración de Claude Code, paso 8), `docs/ai/APPROVED-TOOLS.md` [compartido] (herramientas de IA aprobadas, D-86), `SECURITY.md` (cómo reportar una vulnerabilidad, D-74), `.github/pull_request_template.md` y `.github/workflows/docs-check.yml`, que corre en cada PR los scripts de `hexablock-app/tools/docs-check/` sobre los dos repos (D-72).
 
