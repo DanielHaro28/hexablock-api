@@ -12,7 +12,7 @@ function example(file: string): Json {
   return JSON.parse(readFileSync(resolve(EXAMPLES, file), 'utf8')) as Json;
 }
 
-describe('RN-COM-71 · AjvLevelSchemaChecker (level.schema.json)', () => {
+describe('RN-COM-71, SEC-API-10 · AjvLevelSchemaChecker (level.schema.json)', () => {
   let checker: AjvLevelSchemaChecker;
 
   beforeAll(async () => {

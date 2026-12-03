@@ -45,7 +45,9 @@
 | RF-92 | TEC-05, TEC-10 | — | — | `test/unit/modules/health/check-health.use-case.spec.ts`, `test/integration/health/prisma-health-probe.spec.ts`, `test/e2e/health-and-docs.spec.ts`, `test/unit/ops/deploy-script.spec.ts`, `test/unit/ops/deploy-config.spec.ts`, `.github/workflows/deploy.yml`, `.github/workflows/health-check.yml` |
 | RF-93 | API-03 | RN-COM-108, SEC-API-06 | — | `test/unit/modules/progress/plausibility-policy.spec.ts`, `test/unit/modules/progress/ajv-progress-schema-checker.spec.ts`, `test/integration/levels/prisma-level-catalog.spec.ts`, `test/e2e/progress-sync.spec.ts` |
 
-**Historias sin RF (solo RNF):** TEC-04 (RNF-24 a 26), TEC-10 (RNF-32, 36).
+**Historias sin RF (solo RNF):**
+- **TEC-04** (RNF-23 a 26; SEC-API-09, 10; SEC-WEB-02, 03, 05, 06): `.github/workflows/ci.yml`, `.github/workflows/docs-check.yml`, `tools/check-traceability.js`, `test/unit/ops/ci-workflow.spec.ts`, `test/unit/ops/check-traceability.spec.ts`, `test/unit/common/presentation/access-log.spec.ts`.
+- **TEC-10** (RNF-32, 36): `ops/docker-compose.yml`, `ops/deploy.sh`, `.github/workflows/deploy.yml`, `.github/workflows/health-check.yml`, `test/unit/ops/deploy-config.spec.ts`, `test/unit/ops/deploy-script.spec.ts`.
 
 **RF solo de la app** (en `hexablock-app`): RF-01 a 64, RF-73 (usa RF-72 del servidor), RF-75, RF-83.
 
@@ -53,10 +55,10 @@
 
 | Ejemplo | Documento | Qué prueba | Prueba |
 |---|---|---|---|
-| E-COM-2 | `02-RN-CUENTA-PROGRESO-RANKING.md` | Consolidación: unión, máximo y mejor intento; repetirla no cambia nada. **Mismos datos que en la app** | |
-| E-COM-3 | `02-RN-CUENTA-PROGRESO-RANKING.md` | Orden del ranking por nivel (Fit y Sort) | |
-| E-HF-NIVEL | `02-RN-NIVELES.md` | Nivel válido aceptado; variaciones que fallan (a) y (d) → 400. La variación que falla (f) **pasa** en el backend (se valida en la app) | |
-| Seguridad | `SECURITY-BASELINE.md` §8 | Las 12 pruebas del backend | |
+| E-COM-2 | `02-RN-CUENTA-PROGRESO-RANKING.md` | Consolidación: unión, máximo y mejor intento; repetirla no cambia nada. **Mismos datos que en la app** | `test/unit/modules/progress/progress-consolidator.spec.ts`, `test/unit/modules/progress/sync-progress.use-case.spec.ts`, `test/e2e/progress-sync.spec.ts` |
+| E-COM-3 | `02-RN-CUENTA-PROGRESO-RANKING.md` | Orden del ranking por nivel (Fit y Sort) | `test/unit/modules/leaderboard/ranking-policies.spec.ts`, `test/integration/leaderboard/prisma-best-attempt-reader.spec.ts`, `test/e2e/leaderboard.spec.ts` |
+| E-HF-NIVEL | `02-RN-NIVELES.md` | Nivel válido aceptado; variaciones que fallan (a) y (d) → 400. La variación que falla (f) **pasa** en el backend (se valida en la app) | `test/unit/modules/levels/fit-level-rules.spec.ts`, `test/unit/modules/levels/level-validator.spec.ts`, `test/e2e/level-admin.spec.ts` |
+| Seguridad | `SECURITY-BASELINE.md` §8 | Las 12 pruebas del backend y controles automatizados (verificados por `tools/check-traceability.js`; en `SEC-WEB-06`, `access-log.spec.ts` cubre el middleware HTTP y queda pendiente `LoggingAspect` de D-42) | `test/e2e/*.spec.ts`, `test/unit/common/presentation/access-log.spec.ts`, `test/unit/ops/ci-workflow.spec.ts`, `test/unit/ops/deploy-config.spec.ts` |
 
 ## 4. Chequeos de cobertura
 
@@ -65,5 +67,5 @@
 | Cada punto de §5.2 tiene al menos un RF | ✅ |
 | Cada RF tiene al menos una historia | ✅ |
 | Cada historia tiene un RF o un RNF | ✅ |
-| Cada ejemplo compartido tiene prueba en ambos repos | ⏳ Pendiente (durante la implementación) |
+| Cada ejemplo compartido tiene prueba en ambos repos | ✅ Verificado en `hexablock-api` por `tools/check-traceability.js` |
 | Decisiones abiertas | Ninguna del backend (D-03 cerrada el 20-11) |
