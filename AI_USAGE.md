@@ -736,6 +736,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | Claude recomendó `high` para el revisor de arquitectura y `medium` para el de seguridad; el usuario preguntó por el costo y eligió `high` para los dos. Pidió el mismo cambio en `hexablock-api` y sin Issue. Queda para el equipo, de los revisores: si fijar el modelo de los revisores se registra como decisión |
 | Lecciones | Por precio, Sonnet cuesta la mitad por token que Opus, y el esfuerzo cambia cuántos tokens genera, no su precio; en los revisores casi todo el gasto es la lectura de documentos, que el esfuerzo casi no cambia, así que Sonnet en `high` sale más barato que Opus en `medium` |
 
+### IA-167 · G-08: documentación de la configuración aplicada de GitHub — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 03-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | Literal: «implementar historia G-08» (y seguimientos «sigue», «sigues tarabajndo?») |
+| Resultado | Issue `#18` (`G-08`), rama `docs/g-08-github-setup`. Documento nuevo `docs/ops/GITHUB-SETUP.md` con la configuración aplicada y verificada vía `gh api` el 03-12-2026 en `hexablock-api` y `hexablock-app` (propiedad y ajustes generales, tablero `HexaBlock Suite`, colaboradores y `CODEOWNERS`, ruleset `protect-main`, Environments y nombres de secretos/variables, controles de seguridad, `dependabot.yml`, inventario de workflows, flujo de PRs/`commitlint` y pasos de reconstrucción/auditoría); actualización de `docs/README.md`. Revisión de seguridad de solo lectura con subagente (0 bloqueantes; ajuste aplicado para precisar que `pr-title` ya puede agregarse a `protect-main` sin esperar a `TEC-04`) y validación de tablas e IDs |
+| Modificaciones del equipo | ⚠️ completar tras la revisión del equipo (queda pendiente también la revisión con `security-reviewer` de Claude Code si el equipo la requiere según D-159, y decidir sobre los dos puntos fuera de este PR: añadir `/.github/` explícito en `.github/CODEOWNERS` de la API y si mencionar `workflow_dispatch` en `SEC-WEB-03`) |
+| Lecciones | (1) Al contrastar la configuración viva vía `gh api` se detectó que en `hexablock-api` el ruleset `protect-main` solo exige `docs` (faltan `pr-title`, ya activo en `main` desde G-07, y los checks de TEC-04), que el Environment `Production` usa `P` mayúscula en GitHub aunque `deploy.yml` indique `production`, que el Environment `release` de `hexablock-app` aún no existe y que los ajustes del repo permiten merge/rebase pero `protect-main` los restringe a `squash`. (2) Al tener `hexablock-app` ~100 ramas remotas, el clonado completo se bloqueó por tiempo; se validaron tablas e IDs con los archivos mínimos vía `gh api` y se comprobó el último ID de `IA-*` en `main` y los PRs abiertos |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
