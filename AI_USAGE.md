@@ -736,6 +736,28 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | Claude recomendó `high` para el revisor de arquitectura y `medium` para el de seguridad; el usuario preguntó por el costo y eligió `high` para los dos. Pidió el mismo cambio en `hexablock-api` y sin Issue. Queda para el equipo, de los revisores: si fijar el modelo de los revisores se registra como decisión |
 | Lecciones | Por precio, Sonnet cuesta la mitad por token que Opus, y el esfuerzo cambia cuántos tokens genera, no su precio; en los revisores casi todo el gasto es la lectura de documentos, que el esfuerzo casi no cambia, así que Sonnet en `high` sale más barato que Opus en `medium` |
 
+### IA-157 · TEC-04: integración continua del backend — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 02-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | «Implementar la historia TEC-04», preguntas de verificación sobre la rama local y «Empezemos.» |
+| Resultado | Issue `#14` (TEC-04), rama `ci/tec-04-backend-ci`. Workflow `.github/workflows/ci.yml` ampliado con los jobs `lint`, `test` (PostgreSQL 18.7 en `tmpfs`, migraciones y cobertura de D-58) y `build` (compilación TypeScript e imagen Docker sin `push`); script `tools/check-traceability.js` para `ESTRATEGIA-PRUEBAS` §6; pruebas unitarias en `test/unit/ops/ci-workflow.spec.ts`, `test/unit/ops/check-traceability.spec.ts` y `test/unit/common/presentation/access-log.spec.ts` (SEC-WEB-06); marca SEC-API-10 en `test/unit/modules/levels/ajv-level-schema-checker.spec.ts`; ajustes en `eslint.config.js`, `package.json` y `docs/requirements/05-TRAZABILIDAD.md` |
+| Modificaciones del equipo | El usuario confirmó el plan y trabajar en rama aparte tras aclarar el estado de `main`, pidió ejecutar las revisiones de arquitectura y seguridad, reportó `2` horas reales, revisó las pruebas unitarias añadidas (D-59) y avisó al equipo del cambio en `.github/workflows/` (SEC-AGT-05). Con base en las revisiones (0 bloqueantes finales; nota D-159: se pueden repetir en Claude Code si el equipo lo requiere), se ancló `DESCRIBE_CALL_RE` al inicio de línea con IDs sintéticos en los *fixtures*, se restringió la exclusión de SEC-WEB-05 a `src/prisma/generated/`, se alineó `tools/*.js` en `package.json`, se separó `// Arrange` / `// Act` y se aclaró el pendiente de `LoggingAspect` (D-42) en `05-TRAZABILIDAD.md` |
+| Lecciones | (1) `postgres:18.7-alpine` almacena datos bajo `/var/lib/postgresql/18/docker`, por lo que el montaje en RAM de CI usa `--tmpfs /var/lib/postgresql`. (2) El cliente generado de Prisma en `src/prisma/generated` contiene `$queryRawUnsafe`, así que la búsqueda de SEC-WEB-05 excluye solo `src/prisma/generated/`. (3) Al añadir `tools/check-traceability.js`, `eslint.config.js` necesita `tools/*.js` en `allowDefaultProject`. (4) Sin anclar al inicio de línea, una regex de trazabilidad captura los literales de sus propios *fixtures* y oculta faltantes reales |
+
+### IA-166 · W-05: checklist de despliegue y operación en EC2 — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 03-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | «Implementar issue W-05», «sigue» y «completa los campos de AI usage yo avise al equipo, tambien pasa el subagente» |
+| Resultado | Issue `#23` (W-05), rama `docs/w-05-deploy-checklist`. Documento nuevo `docs/ops/DEPLOY.md` con la checklist de despliegue y endurecimiento de EC2 (`SEC-WEB-01`), variables de `/opt/hexablock/.env` (`SEC-WEB-04`), flujo de despliegue continuo y monitoreo (TEC-10), *rollback* (D-121), revocación de la clave SSH del CI (D-118, A-02), actualización de `EC2_KNOWN_HOSTS` al recrear la instancia (D-122), reinicios manuales por `/var/run/reboot-required` (D-120), respaldo/restauración de PostgreSQL (`SEC-WEB-08`) y cierre del proyecto (liberación de IP elástica, D-117). Índice `docs/README.md` actualizado |
+| Modificaciones del equipo | El usuario revisó los cambios, avisó al equipo de la actualización documental en `docs/ops/` y pidió ejecutar la revisión final de `security-reviewer` con el subagente de solo lectura (0 bloqueantes; nota D-159: se puede repetir con `security-reviewer` de Claude Code si el equipo lo requiere). Con base en las dos pasadas del revisor se añadieron `chmod 600 <nuevo>.pem` y `ssh-keygen -y` manteniendo el comentario `hexablock-deploy` en la rotación SSH, `set -o pipefail` y retención de 7 días en el cron de `pg_dump` (`SEC-WEB-08`) y el ajuste de redacción en `AI_USAGE.md` |
+| Lecciones | (1) El comentario inicial de W-05 mencionaba `~/.ssh/authorized_keys` (cuando el despliegue usaba `ubuntu`); al alinear el documento con D-121 quedó fijado `/home/deploy/.ssh/authorized_keys` más la comprobación de que `ubuntu` no conserve copia de la clave. (2) En los comandos de `pg_dump` y prueba de restauración se evitó cargar `.env` en la shell del usuario usando `$COMPOSE exec -T postgres sh -c ...` con las variables ya inyectadas en el contenedor, y en el cron es imprescindible `set -o pipefail` para que un fallo de `pg_dump` no permita que `gzip` devuelva éxito y ejecute la purga de respaldos anteriores (`SEC-WEB-08`, `SEC-AGT-09`) |
+
 ### IA-167 · G-08: documentación de la configuración aplicada de GitHub — solo API
 
 | Campo | Contenido |
@@ -784,6 +806,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | La lista de la NCSC incluye volcados hexadecimales de otro texto (`$HEX[...]`) como si fueran contraseñas | Al leer las entradas de 15 o más caracteres (IA-77) | Se filtraron al generar `common-passwords.ts` |
 | El cursor de niveles aceptaba otras escrituras base64url de los mismos bytes (`MTJ` valía igual que `MTI`) | Prueba con ese alias (IA-79) | `decode` compara con la forma exacta que escribe `encode` |
 | La prueba de "la versión debe subir" no probaba la regla del caso de uso: el *fake* del repositorio también la aplicaba y quitarla no hacía fallar nada | Comprobación de mutación sobre el caso de uso (IA-82) | El *fake* no aplica la regla; el adaptador la prueba con PostgreSQL, también con dos peticiones a la vez |
+| `check-traceability.js` buscaba `describe(` en todo el texto de los `.spec.ts` y los *fixtures* de su propia prueba usaban IDs reales (`E-COM-2`, `SEC-API-01`, etc.), creando un falso positivo permanente (IA-157) | Revisión de arquitectura y seguridad antes del PR | Se ancló `DESCRIBE_CALL_RE` al inicio de línea, se cambiaron los *fixtures* a IDs sintéticos (`E-TST-*`, `SEC-*-9*`) y se añadió prueba contra falsos positivos en comentarios y cadenas |
 
 ### 4.3 Reflexión del equipo
 
