@@ -758,6 +758,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | El usuario revisó los cambios, avisó al equipo de la actualización documental en `docs/ops/` y pidió ejecutar la revisión final de `security-reviewer` con el subagente de solo lectura (0 bloqueantes; nota D-159: se puede repetir con `security-reviewer` de Claude Code si el equipo lo requiere). Con base en las dos pasadas del revisor se añadieron `chmod 600 <nuevo>.pem` y `ssh-keygen -y` manteniendo el comentario `hexablock-deploy` en la rotación SSH, `set -o pipefail` y retención de 7 días en el cron de `pg_dump` (`SEC-WEB-08`) y el ajuste de redacción en `AI_USAGE.md` |
 | Lecciones | (1) El comentario inicial de W-05 mencionaba `~/.ssh/authorized_keys` (cuando el despliegue usaba `ubuntu`); al alinear el documento con D-121 quedó fijado `/home/deploy/.ssh/authorized_keys` más la comprobación de que `ubuntu` no conserve copia de la clave. (2) En los comandos de `pg_dump` y prueba de restauración se evitó cargar `.env` en la shell del usuario usando `$COMPOSE exec -T postgres sh -c ...` con las variables ya inyectadas en el contenedor, y en el cron es imprescindible `set -o pipefail` para que un fallo de `pg_dump` no permita que `gzip` devuelva éxito y ejecute la purga de respaldos anteriores (`SEC-WEB-08`, `SEC-AGT-09`) |
 
+### IA-167 · G-08: documentación de la configuración aplicada de GitHub — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 03-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | Literal: «implementar historia G-08» (y seguimientos «sigue», «sigues tarabajndo?») |
+| Resultado | Issue `#18` (`G-08`), rama `docs/g-08-github-setup`. Documento nuevo `docs/ops/GITHUB-SETUP.md` con la configuración aplicada y verificada vía `gh api` el 03-12-2026 en `hexablock-api` y `hexablock-app` (propiedad y ajustes generales, tablero `HexaBlock Suite`, colaboradores y `CODEOWNERS`, ruleset `protect-main`, Environments y nombres de secretos/variables, controles de seguridad, `dependabot.yml`, inventario de workflows, flujo de PRs/`commitlint` y pasos de reconstrucción/auditoría); actualización de `docs/README.md`. Revisión de seguridad de solo lectura con subagente (0 bloqueantes; ajuste aplicado para precisar que `pr-title` ya puede agregarse a `protect-main` sin esperar a `TEC-04`) y validación de tablas e IDs |
+| Modificaciones del equipo | ⚠️ completar tras la revisión del equipo (queda pendiente también la revisión con `security-reviewer` de Claude Code si el equipo la requiere según D-159, y decidir sobre los dos puntos fuera de este PR: añadir `/.github/` explícito en `.github/CODEOWNERS` de la API y si mencionar `workflow_dispatch` en `SEC-WEB-03`) |
+| Lecciones | (1) Al contrastar la configuración viva vía `gh api` se detectó que en `hexablock-api` el ruleset `protect-main` solo exige `docs` (faltan `pr-title`, ya activo en `main` desde G-07, y los checks de TEC-04), que el Environment `Production` usa `P` mayúscula en GitHub aunque `deploy.yml` indique `production`, que el Environment `release` de `hexablock-app` aún no existe y que los ajustes del repo permiten merge/rebase pero `protect-main` los restringe a `squash`. (2) Al tener `hexablock-app` ~100 ramas remotas, el clonado completo se bloqueó por tiempo; se validaron tablas e IDs con los archivos mínimos vía `gh api` y se comprobó el último ID de `IA-*` en `main` y los PRs abiertos |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia

@@ -21,7 +21,8 @@ docs/
 │   └── ESTRATEGIA-PRUEBAS.md           pirámide, dobles, PostgreSQL en tmpfs, cobertura, pruebas del código de IA y CI (Paso 6)
 ├── diagrams/                           clases.puml (general) y clases-dominio.puml (PlantUML, D-76); capas.mmd y datos.mmd (Mermaid) + imágenes .png
 ├── ops/
-│   └── DEPLOY.md                       checklist de despliegue y operación en EC2 (W-05, SEC-WEB-01)
+│   ├── DEPLOY.md                       checklist de despliegue y operación en EC2 (W-05, SEC-WEB-01)
+│   └── GITHUB-SETUP.md                 configuración aplicada de GitHub en ambos repos (G-08)
 ├── security/
 │   └── SECURITY-BASELINE.md               [compartido]
 └── requirements/
