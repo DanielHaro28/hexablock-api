@@ -736,6 +736,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | Claude recomendó `high` para el revisor de arquitectura y `medium` para el de seguridad; el usuario preguntó por el costo y eligió `high` para los dos. Pidió el mismo cambio en `hexablock-api` y sin Issue. Queda para el equipo, de los revisores: si fijar el modelo de los revisores se registra como decisión |
 | Lecciones | Por precio, Sonnet cuesta la mitad por token que Opus, y el esfuerzo cambia cuántos tokens genera, no su precio; en los revisores casi todo el gasto es la lectura de documentos, que el esfuerzo casi no cambia, así que Sonnet en `high` sale más barato que Opus en `medium` |
 
+### IA-166 · W-05: checklist de despliegue y operación en EC2 — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 03-12-2026 |
+| Herramienta | Antigravity (Google) con Gemini 4 Neon (High) |
+| Prompt | «Implementar issue W-05» y «sigue» |
+| Resultado | Issue `#23` (W-05), rama `docs/w-05-deploy-checklist`. Documento nuevo `docs/ops/DEPLOY.md` con la checklist de despliegue y endurecimiento de EC2 (`SEC-WEB-01`), variables de `/opt/hexablock/.env` (`SEC-WEB-04`), flujo de despliegue continuo y monitoreo (TEC-10), *rollback* (D-121), revocación de la clave SSH del CI (D-118, A-02), actualización de `EC2_KNOWN_HOSTS` al recrear la instancia (D-122), reinicios manuales por `/var/run/reboot-required` (D-120), respaldo/restauración de PostgreSQL (`SEC-WEB-08`) y cierre del proyecto (liberación de IP elástica, D-117). Índice `docs/README.md` actualizado |
+| Modificaciones del equipo | ⚠️ completar (revisión del equipo y ejecución de `security-reviewer` en Claude Code antes del PR según D-159; la revisión de solo lectura previa al commit dejó 0 bloqueantes y 3 mejoras aplicadas en rotación SSH, cron/retención de `pg_dump` y redacción) |
+| Lecciones | (1) El comentario inicial de W-05 mencionaba `~/.ssh/authorized_keys` (cuando el despliegue usaba `ubuntu`); al alinear el documento con D-121 quedó fijado `/home/deploy/.ssh/authorized_keys` más la comprobación de que `ubuntu` no conserve copia de la clave. (2) En los comandos de `pg_dump` y prueba de restauración se evitó cargar `.env` en la shell del usuario usando `$COMPOSE exec -T postgres sh -c ...` con las variables ya inyectadas en el contenedor, sin exponer secretos en la guía (`SEC-AGT-09`) |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
