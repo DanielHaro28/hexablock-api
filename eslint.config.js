@@ -65,7 +65,7 @@ export default tseslint.config(
     languageOptions: {
       globals: { ...globals.node },
       parserOptions: {
-        projectService: { allowDefaultProject: ['*.js'] },
+        projectService: { allowDefaultProject: ['*.js', 'tools/*.js'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
