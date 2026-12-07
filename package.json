@@ -25,12 +25,12 @@
     "prisma:validate": "prisma validate"
   },
   "dependencies": {
-    "@apidevtools/json-schema-ref-parser": "16.0.8",
-    "@nestjs/common": "12.5.0",
-    "@nestjs/core": "12.5.0",
+    "@apidevtools/json-schema-ref-parser": "16.1.1",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
     "@nestjs/jwt": "12.0.5",
-    "@nestjs/platform-express": "12.5.0",
-    "@nestjs/swagger": "12.1.2",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/swagger": "12.1.3",
     "@nestjs/throttler": "6.8.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -45,25 +45,25 @@
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
     "@jest/globals": "30.5.2",
     "@nestjs/cli": "12.0.15",
-    "@nestjs/testing": "12.5.0",
+    "@nestjs/testing": "12.6.3",
     "@types/express": "5.0.6",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/supertest": "7.2.1",
-    "eslint": "10.15.0",
-    "eslint-config-prettier": "10.1.8",
-    "globals": "17.14.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
     "jest": "30.5.2",
-    "lefthook": "2.2.2",
-    "prettier": "3.10.1",
+    "lefthook": "2.2.4",
+    "prettier": "3.10.2",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.74.0"
   },
   "overrides": {
     "effect": "3.22.5"
