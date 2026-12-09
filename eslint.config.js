@@ -111,5 +111,20 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // D-231 (ESTRATEGIA-PRUEBAS §5.1): an integration test builds no Prisma adapter; its Testing API does.
+    files: ['test/integration/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        SQL_RAW_UNSAFE,
+        {
+          selector: 'NewExpression[callee.name=/^Prisma/]',
+          message:
+            'An integration test does not build a Prisma adapter: use its Testing API in test/support/api/ (D-231).',
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 );
