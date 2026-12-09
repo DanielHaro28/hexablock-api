@@ -83,7 +83,7 @@ Las pruebas no los construyen: los esconde la Testing API de su área (§5.1).
 
 ### 5.1 Arquitectura de pruebas (D-231)
 
-Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. Las pruebas unitarias se migraron en T-19 (#84) y las de integración en T-20 (#85); las e2e se migran en T-21 (#86).
+Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. Los tres niveles de la pirámide están migrados: las pruebas unitarias en T-19 (#84), las de integración en T-20 (#85) y las e2e en T-21 (#86). Las pruebas nuevas nacen con ella.
 
 **Los tres niveles:**
 
@@ -111,12 +111,13 @@ Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. 
 | Salud | `HealthTestApi` | — |
 | Aspectos (D-42) | `AspectsTestApi` (`LoggingAspect` y `MetricsAspect`), `CacheTestApi` (`CacheAspect`), `LogAdaptersTestApi` (`NestLogger` y `LoggerMetrics`) | — |
 | Integración, sobre PostgreSQL (T-20) | `UserStoreTestApi`, `ProgressStoreTestApi`, `ProgressTransactionsTestApi` (`PrismaTransactionRunner`), `LevelStoreTestApi` (`PrismaLevelRepository` y `PrismaLevelCatalog`), `LevelSeedTestApi` (la publicación de los niveles incluidos y `SeedModule`), `RankingStoreTestApi` (`PrismaBestAttemptReader`), `HealthProbeTestApi`, `DataModelTestApi` (restricciones y *triggers*). Comparten `integration-database.ts`, que vacía la base al empezar cada prueba | Los mismos Mothers |
+| e2e, sobre HTTP (T-21) | `AccountHttpTestApi` (registro, inicio de sesión, el *guard* y los roles), `ProgressHttpTestApi` (leer y sincronizar), `LeaderboardHttpTestApi`, `LevelsHttpTestApi` (la descarga pública y el `POST`/`PUT` del administrador), `PlatformHttpTestApi` (salud, documentación, *throttling* y la tubería: validación, límite del cuerpo, errores y encabezados), `UseCaseLogHttpTestApi` y `AspectWiringTestApi` (D-42). Esconden `createTestApp`, `supertest`, los encabezados, el token y la base, y sus `then…` comprueban el estado, el cuerpo y que la respuesta cumpla el contrato (`test/support/contract.ts`) | Los mismos Mothers |
 
 Los dobles de §4 siguen en `test/support/`.
 
 **Lo que no cambia:** el nombre `should_<resultado>_when_<condición>`, los bloques AAA, un comportamiento por prueba, el ID en el `describe` (§6) y los *fakes* escritos a mano (D-56). No se agregan librerías.
 
-**Cómo lo hace cumplir el CI:** una regla de ESLint por nivel (`no-restricted-syntax`, `eslint.config.js`). En `test/unit/**/*.spec.ts` prohíbe construir un caso de uso (`new …UseCase(`), y en `test/integration/**/*.spec.ts`, un adaptador Prisma (`new Prisma…(`). El resto lo revisa la persona que revisa el PR: que la prueba no toque los dobles, que use los Mothers y que un adaptador con colaboradores pase por su Testing API. T-21 agrega la de las e2e (`supertest` y `createTestApp`).
+**Cómo lo hace cumplir el CI:** una regla de ESLint por nivel (`no-restricted-syntax`, `eslint.config.js`). En `test/unit/**/*.spec.ts` prohíbe construir un caso de uso (`new …UseCase(`); en `test/integration/**/*.spec.ts`, un adaptador Prisma (`new Prisma…(`), y en `test/e2e/**/*.spec.ts` (`no-restricted-imports`), importar `supertest` o `createTestApp`. El resto lo revisa la persona que revisa el PR: que la prueba no toque los dobles, que use los Mothers y que un adaptador con colaboradores pase por su Testing API.
 
 **Prueba de referencia:** `test/unit/modules/progress/sync-progress.use-case.spec.ts`. Así se ve una prueba con los tres niveles:
 
