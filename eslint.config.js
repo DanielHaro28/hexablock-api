@@ -126,5 +126,23 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // D-231 (ESTRATEGIA-PRUEBAS §5.1): an e2e test does not call HTTP itself; its Testing API does.
+    files: ['test/e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['supertest', '**/support/test-app.js'],
+              message:
+                'An e2e test does not call HTTP or build the app: use its Testing API in test/support/api/ (D-231).',
+            },
+          ],
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 );

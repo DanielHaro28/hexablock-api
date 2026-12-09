@@ -1,371 +1,224 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
-import request from 'supertest';
-import { Argon2PasswordHasher } from '../../src/modules/auth/infrastructure/argon2-password-hasher.js';
-import type { PrismaClient } from '../../src/prisma/generated/client.js';
-import { createContractChecker } from '../support/contract.js';
-import { createTestApp } from '../support/test-app.js';
-import { createTestPrisma, truncateAll } from '../support/test-database.js';
-
-const EXAMPLES = resolve(import.meta.dirname, '../../docs/contracts/examples');
-
-type Json = Record<string, unknown>;
-
-/** The level of the shared example E-HF-NIVEL, a fresh copy for each test. */
-function fitLevel(version = 1): Json {
-  const level = JSON.parse(
-    readFileSync(resolve(EXAMPLES, 'E-HF-NIVEL.fit-hex-001.level.json'), 'utf8'),
-  ) as Json;
-  return { ...level, version };
-}
-
-const ADMIN = { email: 'admin@example.com', password: 'an administrator passphrase' };
-const PLAYER = {
-  email: 'ana@example.com',
-  password: 'a long passphrase of mine',
-  displayName: 'AnaP',
-};
-
-interface ProblemBody {
-  code: string;
-  errors?: { pointer: string; code: string }[];
-}
-
-let contract: Awaited<ReturnType<typeof createContractChecker>>;
-let prisma: PrismaClient;
-
-beforeAll(async () => {
-  contract = await createContractChecker();
-  prisma = createTestPrisma();
-});
-
-afterAll(async () => {
-  await prisma.$disconnect();
-});
+import { afterEach, beforeEach, describe, it } from '@jest/globals';
+import { LevelsHttpTestApi } from '../support/api/levels-http.test-api.js';
+import { LevelMother } from '../support/mothers/level.mother.js';
 
 describe('LVL-02 · POST /v1/levels and PUT /v1/levels/{id} (PostgreSQL)', () => {
-  let app: NestExpressApplication;
-  let adminToken: string;
-  let playerToken: string;
-
-  async function tokenOf(credentials: { email: string; password: string }): Promise<string> {
-    const response = await request(app.getHttpServer())
-      .post('/v1/auth/login')
-      .send({ email: credentials.email, password: credentials.password })
-      .expect(200);
-    return (response.body as { accessToken: string }).accessToken;
-  }
-
-  /** `POST /v1/levels` as the given caller, checked against the contract. */
-  async function publish(body: unknown, token?: string) {
-    const call = request(app.getHttpServer()).post('/v1/levels');
-    const response = await (
-      token === undefined ? call : call.set('Authorization', `Bearer ${token}`)
-    ).send(body as object);
-    expect(
-      contract.check('post', '/v1/levels', {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
-    return response;
-  }
-
-  /** `PUT /v1/levels/{id}` as the given caller, checked against the contract. */
-  async function update(id: string, body: unknown, token?: string) {
-    const call = request(app.getHttpServer()).put(`/v1/levels/${id}`);
-    const response = await (
-      token === undefined ? call : call.set('Authorization', `Bearer ${token}`)
-    ).send(body as object);
-    expect(
-      contract.check('put', '/v1/levels/{id}', {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
-    return response;
-  }
-
-  beforeAll(async () => {
-    app = await createTestApp({
-      database: true,
-      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' },
-    });
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
+  let levels: LevelsHttpTestApi;
 
   beforeEach(async () => {
-    await truncateAll(prisma);
-    // The first administrator comes from the seed (SEC-API-05); here it is created the same way, with a hash
-    await prisma.user.create({
-      data: {
-        email: ADMIN.email,
-        displayName: 'Admin',
-        role: 'ADMIN',
-        passwordHash: await new Argon2PasswordHasher().hash(ADMIN.password),
-      },
-    });
-    await request(app.getHttpServer()).post('/v1/auth/register').send(PLAYER).expect(201);
-    adminToken = await tokenOf(ADMIN);
-    playerToken = await tokenOf(PLAYER);
+    levels = await LevelsHttpTestApi.start();
+  });
+
+  afterEach(async () => {
+    await levels.close();
   });
 
   describe('SEC-API-05 · who can publish', () => {
     it('should_answer_403_and_store_nothing_when_the_caller_is_a_player', async () => {
       // Act
-      const response = await publish(fitLevel(), playerToken);
+      await levels.whenAPlayerPublishes(LevelMother.fit());
 
       // Assert
-      expect(response.status).toBe(403);
-      expect((response.body as ProblemBody).code).toBe('forbidden');
-      expect(await prisma.level.count()).toBe(0);
+      levels.thenTheProblemIs(403, 'forbidden');
+      await levels.thenTheStoredLevelsAre(0);
     });
 
     it('should_answer_401_when_there_is_no_token', async () => {
       // Act
-      const response = await publish(fitLevel());
+      await levels.whenSomeonePublishesWithoutAToken(LevelMother.fit());
 
       // Assert
-      expect(response.status).toBe(401);
+      levels.thenTheAnswerIs(401);
     });
 
     it('should_answer_403_when_a_player_tries_to_update_a_level', async () => {
       // Arrange
-      await publish(fitLevel(1), adminToken);
+      levels.givenTheAdministratorPublished(LevelMother.fit({ version: 1 }));
 
       // Act
-      const response = await update('fit-hex-001', fitLevel(2), playerToken);
+      await levels.whenAPlayerUpdates('fit-hex-001', LevelMother.fit({ version: 2 }));
 
       // Assert
-      expect(response.status).toBe(403);
-      expect((await prisma.level.findUniqueOrThrow({ where: { id: 'fit-hex-001' } })).version).toBe(
-        1,
-      );
+      levels.thenTheAnswerIs(403);
+      await levels.thenTheStoredVersionIs('fit-hex-001', 1);
     });
 
     it('should_answer_401_when_there_is_no_token_to_update_a_level', async () => {
       // Act
-      const response = await update('fit-hex-001', fitLevel(2));
+      await levels.whenSomeoneUpdatesWithoutAToken('fit-hex-001', LevelMother.fit({ version: 2 }));
 
       // Assert
-      expect(response.status).toBe(401);
+      levels.thenTheAnswerIs(401);
     });
   });
 
   describe('publishing a new level (POST)', () => {
     it('should_answer_201_with_the_level_and_its_location_when_the_administrator_sends_a_valid_level', async () => {
       // Arrange
-      const level = fitLevel();
+      const level = LevelMother.fit();
 
       // Act
-      const response = await publish(level, adminToken);
+      await levels.whenTheAdministratorPublishes(level);
 
       // Assert
-      expect(response.status).toBe(201);
-      expect(response.body).toEqual(level);
-      expect(response.headers['location']).toBe('/v1/levels/fit-hex-001');
+      levels.thenTheAnswerIs(201);
+      levels.thenTheAnswerIsTheLevel(level);
+      levels.thenTheLocationIs('/v1/levels/fit-hex-001');
     });
 
     it('should_make_the_level_available_in_the_download_when_it_was_published', async () => {
       // Arrange
-      await publish(fitLevel(), adminToken);
+      levels.givenTheAdministratorPublished(LevelMother.fit());
 
       // Act
-      const response = await request(app.getHttpServer()).get(
-        '/v1/levels?gameId=hexa-fit&topology=hex',
-      );
+      await levels.whenTheLevelsAreDownloaded('gameId=hexa-fit&topology=hex');
 
       // Assert
-      expect((response.body as { levels: Json[] }).levels).toEqual([fitLevel()]);
+      levels.thenTheDownloadIs([LevelMother.fit()]);
     });
 
     it('should_answer_409_level_exists_when_the_id_is_already_published', async () => {
       // Arrange
-      await publish(fitLevel(1), adminToken);
+      levels.givenTheAdministratorPublished(LevelMother.fit({ version: 1 }));
 
       // Act
-      const response = await publish(fitLevel(2), adminToken);
+      await levels.whenTheAdministratorPublishes(LevelMother.fit({ version: 2 }));
 
       // Assert
-      expect(response.status).toBe(409);
-      expect((response.body as ProblemBody).code).toBe('level-exists');
+      levels.thenTheProblemIs(409, 'level-exists');
     });
   });
 
   describe('RN-COM-71, 76 · a level that is not valid', () => {
     it('should_answer_400_invalid_level_with_the_field_when_the_level_breaks_the_schema', async () => {
       // Arrange
-      const level = fitLevel();
-      delete level['name'];
+      const level = LevelMother.fitWithout('name');
 
       // Act
-      const response = await publish(level, adminToken);
+      await levels.whenTheAdministratorPublishes(level);
 
       // Assert
-      expect(response.status).toBe(400);
-      expect((response.body as ProblemBody).code).toBe('invalid-level');
-      expect((response.body as ProblemBody).errors).toContainEqual({
-        pointer: '/name',
-        code: 'required',
-      });
-      expect(await prisma.level.count()).toBe(0);
+      levels.thenTheProblemIs(400, 'invalid-level');
+      levels.thenTheErrorsInclude({ pointer: '/name', code: 'required' });
+      await levels.thenTheStoredLevelsAre(0);
     });
 
     it('should_answer_400_with_the_rule_when_the_level_breaks_a_structural_rule (RN-HF-12 a)', async () => {
       // Arrange: piece B with 4 cells, the first variation of E-HF-NIVEL
-      const level = fitLevel();
-      ((level['variant'] as Json)['pieces'] as { shape: unknown[] }[])[1]!.shape.push([1, 1]);
+      const level = LevelMother.fitWithPieceBOfFourCells();
 
       // Act
-      const response = await publish(level, adminToken);
+      await levels.whenTheAdministratorPublishes(level);
 
       // Assert
-      expect(response.status).toBe(400);
-      expect((response.body as ProblemBody).errors).toContainEqual({
-        pointer: '/variant/pieces',
-        code: 'rn-hf-12-a',
-      });
-      expect(await prisma.level.count()).toBe(0);
+      levels.thenTheAnswerIs(400);
+      levels.thenTheErrorsInclude({ pointer: '/variant/pieces', code: 'rn-hf-12-a' });
+      await levels.thenTheStoredLevelsAre(0);
     });
 
     it('should_answer_400_with_the_rule_when_the_solution_leaves_the_figure (RN-HF-12 d)', async () => {
       // Arrange: the second variation of E-HF-NIVEL
-      const level = fitLevel();
-      ((level['variant'] as Json)['solution'] as Record<string, unknown[]>)['A'] = [
-        [2, -1],
-        [2, 0],
-        [3, 0],
-      ];
+      const level = LevelMother.fitWithPieceAOutsideTheFigure();
 
       // Act
-      const response = await publish(level, adminToken);
+      await levels.whenTheAdministratorPublishes(level);
 
       // Assert
-      expect((response.body as ProblemBody).errors).toContainEqual({
-        pointer: '/variant/solution/A/2',
-        code: 'rn-hf-12-d',
-      });
+      levels.thenTheErrorsInclude({ pointer: '/variant/solution/A/2', code: 'rn-hf-12-d' });
     });
 
     it('should_not_repeat_the_values_the_administrator_sent_when_the_level_is_rejected', async () => {
       // Arrange
-      const level = { ...fitLevel(), id: 'SECRET-ID', extra: 'SECRET-EXTRA' };
+      const level = LevelMother.fit({ id: 'SECRET-ID', extra: 'SECRET-EXTRA' });
 
       // Act
-      const response = await publish(level, adminToken);
+      await levels.whenTheAdministratorPublishes(level);
 
       // Assert
-      expect(response.status).toBe(400);
-      expect(response.text).not.toContain('SECRET');
+      levels.thenTheAnswerIs(400);
+      levels.thenTheAnswerNeverShows('SECRET');
     });
 
     it('should_answer_400_when_the_body_is_not_a_level', async () => {
       // Act
-      const response = await publish({}, adminToken);
+      await levels.whenTheAdministratorPublishes({});
 
       // Assert
-      expect(response.status).toBe(400);
-      expect((response.body as ProblemBody).code).toBe('invalid-level');
+      levels.thenTheProblemIs(400, 'invalid-level');
     });
   });
 
   describe('updating a level (PUT)', () => {
-    beforeEach(async () => {
-      await publish(fitLevel(1), adminToken);
+    beforeEach(() => {
+      levels.givenTheAdministratorPublished(LevelMother.fit({ version: 1 }));
     });
 
     it('should_answer_200_with_the_level_and_deliver_it_again_when_the_version_is_higher (RN-COM-77)', async () => {
       // Arrange
-      const first = await request(app.getHttpServer()).get(
-        '/v1/levels?gameId=hexa-fit&topology=hex',
-      );
-      const cursor = (first.body as { nextCursor: string }).nextCursor;
+      levels.givenTheAppDownloaded('gameId=hexa-fit&topology=hex');
 
       // Act
-      const response = await update('fit-hex-001', fitLevel(2), adminToken);
+      await levels.whenTheAdministratorUpdates('fit-hex-001', LevelMother.fit({ version: 2 }));
 
       // Assert
-      expect(response.status).toBe(200);
-      expect(response.body).toEqual(fitLevel(2));
-      const download = await request(app.getHttpServer()).get(
-        `/v1/levels?gameId=hexa-fit&topology=hex&cursor=${cursor}`,
-      );
-      expect((download.body as { levels: Json[] }).levels).toEqual([fitLevel(2)]);
+      levels.thenTheAnswerIs(200);
+      levels.thenTheAnswerIsTheLevel(LevelMother.fit({ version: 2 }));
+      await levels.thenDownloadingAgainDelivers([LevelMother.fit({ version: 2 })]);
     });
 
     it('should_answer_409_stale_version_when_the_version_is_not_higher', async () => {
       // Act
-      const response = await update('fit-hex-001', fitLevel(1), adminToken);
+      await levels.whenTheAdministratorUpdates('fit-hex-001', LevelMother.fit({ version: 1 }));
 
       // Assert
-      expect(response.status).toBe(409);
-      expect((response.body as ProblemBody).code).toBe('stale-version');
+      levels.thenTheProblemIs(409, 'stale-version');
     });
 
     it('should_answer_404_when_no_level_has_the_id_of_the_route', async () => {
       // Arrange
-      const level = { ...fitLevel(2), id: 'fit-hex-002' };
+      const level = LevelMother.fit({ version: 2, id: 'fit-hex-002' });
 
       // Act
-      const response = await update('fit-hex-002', level, adminToken);
+      await levels.whenTheAdministratorUpdates('fit-hex-002', level);
 
       // Assert
-      expect(response.status).toBe(404);
-      expect((response.body as ProblemBody).code).toBe('not-found');
+      levels.thenTheProblemIs(404, 'not-found');
     });
 
     it('should_answer_400_validation_failed_when_the_id_of_the_body_is_not_the_one_of_the_route', async () => {
       // Act
-      const response = await update('fit-hex-002', fitLevel(2), adminToken);
+      await levels.whenTheAdministratorUpdates('fit-hex-002', LevelMother.fit({ version: 2 }));
 
       // Assert
-      expect(response.status).toBe(400);
-      expect((response.body as ProblemBody).code).toBe('validation-failed');
-      expect((response.body as ProblemBody).errors).toEqual([
-        { pointer: '/id', code: 'id-mismatch' },
-      ]);
+      levels.thenTheProblemIs(400, 'validation-failed');
+      levels.thenTheErrorsAre([{ pointer: '/id', code: 'id-mismatch' }]);
     });
 
     it('should_answer_400_invalid_level_when_the_new_version_breaks_a_rule', async () => {
       // Arrange
-      const level = fitLevel(2);
-      (level['variant'] as { starThresholds: { moves: number } }).starThresholds.moves = 1;
+      const level = LevelMother.fitWithIncoherentThresholds({ version: 2 });
 
       // Act
-      const response = await update('fit-hex-001', level, adminToken);
+      await levels.whenTheAdministratorUpdates('fit-hex-001', level);
 
       // Assert
-      expect(response.status).toBe(400);
-      expect((response.body as ProblemBody).errors).toContainEqual({
-        pointer: '/variant/starThresholds/moves',
-        code: 'rn-hf-12-g',
-      });
-      expect((await prisma.level.findUniqueOrThrow({ where: { id: 'fit-hex-001' } })).version).toBe(
-        1,
-      );
+      levels.thenTheAnswerIs(400);
+      levels.thenTheErrorsInclude({ pointer: '/variant/starThresholds/moves', code: 'rn-hf-12-g' });
+      await levels.thenTheStoredVersionIs('fit-hex-001', 1);
     });
   });
 
   describe('RN-COM-73, 74 · levels are never deleted', () => {
     it('should_answer_404_and_keep_the_level_when_an_administrator_tries_to_delete_it', async () => {
       // Arrange
-      await publish(fitLevel(), adminToken);
+      levels.givenTheAdministratorPublished(LevelMother.fit());
 
       // Act
-      const response = await request(app.getHttpServer())
-        .delete('/v1/levels/fit-hex-001')
-        .set('Authorization', `Bearer ${adminToken}`);
+      await levels.whenTheAdministratorDeletes('fit-hex-001');
 
       // Assert
-      expect(response.status).toBe(404);
-      expect(await prisma.level.count()).toBe(1);
+      levels.thenTheAnswerIs(404);
+      await levels.thenTheStoredLevelsAre(1);
     });
   });
 });

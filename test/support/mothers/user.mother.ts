@@ -19,6 +19,15 @@ export class UserMother {
     return { email, password, displayName };
   }
 
+  /** A second account, Luis, with its own email, password and display name. */
+  static otherAccount(): RegisterInput {
+    return {
+      email: 'luis@example.com',
+      password: 'another long passphrase',
+      displayName: 'Luis',
+    };
+  }
+
   /** What a login sends: by default, the right credentials of `account()`. */
   static credentials({
     email = 'ana@example.com',

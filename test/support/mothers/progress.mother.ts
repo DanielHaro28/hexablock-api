@@ -104,6 +104,13 @@ export class ProgressMother {
     return { gameId: 'hexa-sort', sections: { [topology]: { kind: 'levels', levels: attempts } } };
   }
 
+  /** The sections of every part in one progress, with the variant of the first part. */
+  static joined(first: GameProgress, ...rest: readonly GameProgress[]): GameProgress {
+    const sections = { ...first.sections };
+    for (const part of rest) Object.assign(sections, part.sections);
+    return { gameId: first.gameId, sections };
+  }
+
   /** `progress` without one level of its `hex` section. */
   static withoutLevel(progress: GameProgress, levelId: string): GameProgress {
     const hex = progress.sections['hex'] as LevelsSection;
