@@ -8,6 +8,7 @@ import { loadOpenApiDocument } from './common/openapi/openapi-document.js';
 import { accessLogMiddleware } from './common/presentation/access-log.js';
 import { correlationIdMiddleware } from './common/presentation/correlation-id.js';
 import { GlobalExceptionFilter } from './common/presentation/global-exception-filter.js';
+import { RequestContextInterceptor } from './common/presentation/request-context.interceptor.js';
 import { createValidationPipe } from './common/presentation/validation.js';
 
 /** Largest request body (SEC-API-04). Bigger ones are a 413 `payload-too-large`. */
@@ -29,7 +30,8 @@ const apiHelmet = helmet();
 /**
  * Everything that is not a route (layer 4): the same setup for `main.ts` and for the tests, so the tests
  * exercise the real pipeline. Order matters: correlation id, access log, security headers, body limit, then the
- * global filter and pipe, then Swagger. CORS stays off: the mobile app does not need it (SEC-API-08).
+ * global filter, pipe and the interceptor that hands the correlation id to the log of the use cases (D-248), then
+ * Swagger. CORS stays off: the mobile app does not need it (SEC-API-08).
  */
 export async function configureApp(app: NestExpressApplication, config: AppConfig): Promise<void> {
   // Behind Caddy the client IP comes from X-Forwarded-For; without this every client would share one limit.
@@ -44,6 +46,7 @@ export async function configureApp(app: NestExpressApplication, config: AppConfi
 
   app.useGlobalFilters(new GlobalExceptionFilter(config.problemBaseUri));
   app.useGlobalPipes(createValidationPipe());
+  app.useGlobalInterceptors(new RequestContextInterceptor());
 
   SwaggerModule.setup('docs', app, await loadOpenApiDocument(), {
     customSiteTitle: 'HexaBlock API',

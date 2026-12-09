@@ -1,10 +1,12 @@
-import { Logger, type Type } from '@nestjs/common';
+import { Logger, type LoggerService, type Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
+import { LOGGER } from '../../src/common/application/logger.js';
 import type { AppConfig } from '../../src/common/config/app-config.js';
 import { APP_CONFIG } from '../../src/common/config/config.module.js';
+import { NestLogger } from '../../src/common/infrastructure/nest-logger.js';
 import { HEALTH_PROBE } from '../../src/modules/health/health.tokens.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { PrivateProbeController, ProbeController } from './probe.controllers.js';
@@ -29,6 +31,8 @@ export interface TestAppOptions {
   readonly databaseAvailable?: boolean;
   /** Routes that exist only in the test. Default: the probe controllers. */
   readonly controllers?: Type[];
+  /** Where the log of the use cases goes (D-42), to read it in the test. Default: Nest's logger, silenced. */
+  readonly useCaseLog?: LoggerService;
 }
 
 function requireDatabaseUrl(): string {
@@ -65,6 +69,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<NestE
       builder
         .overrideProvider(PrismaService)
         .useValue({ onModuleInit: () => undefined, onModuleDestroy: () => undefined });
+    }
+    if (options.useCaseLog !== undefined) {
+      builder.overrideProvider(LOGGER).useValue(new NestLogger(options.useCaseLog));
     }
     const moduleRef = await builder
       .overrideProvider(HEALTH_PROBE)

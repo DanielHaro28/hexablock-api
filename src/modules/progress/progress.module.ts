@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CLOCK, type IClock } from '../../common/application/clock.js';
 import { SystemClock } from '../../common/infrastructure/system-clock.js';
 import type { ILevelCatalog } from '../levels/application/level-catalog.js';
@@ -34,8 +36,9 @@ import {
     { provide: PROGRESS_REPOSITORY, useExisting: PrismaProgressRepository },
     {
       provide: GET_PROGRESS,
-      inject: [PROGRESS_REPOSITORY],
-      useFactory: (progress: IProgressRepository) => new GetProgressUseCase(progress),
+      inject: [PROGRESS_REPOSITORY, USE_CASE_ASPECTS],
+      useFactory: (progress: IProgressRepository, aspects: UseCaseAspects) =>
+        aspects.logged('GetProgress', new GetProgressUseCase(progress)),
     },
     // The schema is read and compiled once, when the application starts
     { provide: PROGRESS_SCHEMA_CHECKER, useFactory: () => AjvProgressSchemaChecker.create() },
@@ -44,19 +47,23 @@ import {
     { provide: CLOCK, useClass: SystemClock },
     {
       provide: SYNC_PROGRESS,
-      inject: [PROGRESS_SCHEMA_CHECKER, LEVEL_CATALOG, TRANSACTION_RUNNER, CLOCK],
+      inject: [PROGRESS_SCHEMA_CHECKER, LEVEL_CATALOG, TRANSACTION_RUNNER, CLOCK, USE_CASE_ASPECTS],
       useFactory: (
         schema: IProgressSchemaChecker,
         catalog: ILevelCatalog,
         transactions: ITransactionRunner,
         clock: IClock,
+        aspects: UseCaseAspects,
       ) =>
-        new SyncProgressUseCase(
-          schema,
-          new PlausibilityPolicy(DEFAULT_SCORE_CAPS),
-          catalog,
-          transactions,
-          clock,
+        aspects.measured(
+          'SyncProgress',
+          new SyncProgressUseCase(
+            schema,
+            new PlausibilityPolicy(DEFAULT_SCORE_CAPS),
+            catalog,
+            transactions,
+            clock,
+          ),
         ),
     },
   ],

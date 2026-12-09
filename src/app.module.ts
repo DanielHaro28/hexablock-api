@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { AppConfig } from './common/config/app-config.js';
+import { AspectsModule } from './common/config/aspects.module.js';
 import { ConfigModule, APP_CONFIG } from './common/config/config.module.js';
 import { AppThrottlerGuard } from './common/presentation/app-throttler-guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -21,6 +22,7 @@ const ONE_MINUTE_MS = 60_000;
 @Module({
   imports: [
     ConfigModule,
+    AspectsModule,
     PrismaModule,
     // SEC-API-04: a limit on every route and a stricter one on login and register. Both count per IP and per minute.
     ThrottlerModule.forRootAsync({

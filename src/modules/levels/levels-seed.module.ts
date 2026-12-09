@@ -1,5 +1,7 @@
 import { resolve } from 'node:path';
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import type { ILevelRepository } from './application/level-repository.js';
 import type { ILevelSchemaChecker } from './application/level-schema-checker.js';
 import { LevelValidator } from './application/level-validator.js';
@@ -21,13 +23,16 @@ const BUNDLED_LEVELS_DIR = resolve(import.meta.dirname, '../../../prisma/seed/le
     PrismaLevelRepository,
     {
       provide: PUBLISH_BUNDLED_LEVELS,
-      inject: [PrismaLevelRepository],
-      useFactory: async (levels: ILevelRepository) => {
+      inject: [PrismaLevelRepository, USE_CASE_ASPECTS],
+      useFactory: async (levels: ILevelRepository, aspects: UseCaseAspects) => {
         const schema: ILevelSchemaChecker = await AjvLevelSchemaChecker.create();
-        return new PublishBundledLevelsUseCase(
-          new FileBundledLevelSource(BUNDLED_LEVELS_DIR),
-          new LevelValidator(schema),
-          levels,
+        return aspects.logged(
+          'PublishBundledLevels',
+          new PublishBundledLevelsUseCase(
+            new FileBundledLevelSource(BUNDLED_LEVELS_DIR),
+            new LevelValidator(schema),
+            levels,
+          ),
         );
       },
     },

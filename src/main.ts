@@ -17,6 +17,12 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const config = app.get<AppConfig>(APP_CONFIG);
+  // The start line of a use case carries its input, redacted (SEC-WEB-06): only outside production.
+  app.useLogger(
+    config.nodeEnv === 'production'
+      ? ['fatal', 'error', 'warn', 'log']
+      : ['fatal', 'error', 'warn', 'log', 'debug'],
+  );
   await configureApp(app, config);
   await app.listen(config.port);
   new Logger('Bootstrap').log(`API listening on port ${config.port}`);

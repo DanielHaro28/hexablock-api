@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CheckHealthUseCase } from './application/check-health.use-case.js';
 import type { IHealthProbe } from './application/health-probe.js';
 import { CHECK_HEALTH, HEALTH_PROBE } from './health.tokens.js';
@@ -13,8 +15,9 @@ import { HealthController } from './presentation/health.controller.js';
     { provide: HEALTH_PROBE, useExisting: PrismaHealthProbe },
     {
       provide: CHECK_HEALTH,
-      inject: [HEALTH_PROBE],
-      useFactory: (probe: IHealthProbe) => new CheckHealthUseCase(probe),
+      inject: [HEALTH_PROBE, USE_CASE_ASPECTS],
+      useFactory: (probe: IHealthProbe, aspects: UseCaseAspects) =>
+        aspects.logged('CheckHealth', new CheckHealthUseCase(probe)),
     },
   ],
 })
