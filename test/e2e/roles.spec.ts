@@ -1,72 +1,73 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { JwtService } from '@nestjs/jwt';
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import request from 'supertest';
-import { createTestApp } from '../support/test-app.js';
-
-const jwt = new JwtService({ secret: 'a-test-secret-with-more-than-32-bytes-0123456789' });
+import { afterAll, beforeAll, beforeEach, describe, it } from '@jest/globals';
+import { AccountHttpTestApi } from '../support/api/account-http.test-api.js';
+import { UserMother } from '../support/mothers/user.mother.js';
 
 describe('SEC-API-05 · routes for administrators', () => {
-  let app: NestExpressApplication;
-
-  function getAdmin(token?: string) {
-    const call = request(app.getHttpServer()).get('/__private/admin');
-    return token === undefined ? call : call.set('Authorization', `Bearer ${token}`);
-  }
-
-  function tokenOf(role: string): Promise<string> {
-    return jwt.signAsync({ sub: 'user-1', role }, { algorithm: 'HS256', expiresIn: 60 });
-  }
+  let api: AccountHttpTestApi;
 
   beforeAll(async () => {
-    app = await createTestApp({ env: { THROTTLE_LIMIT: '1000' } });
+    api = await AccountHttpTestApi.startWithoutDatabase();
   });
 
   afterAll(async () => {
-    await app.close();
+    await api.close();
+  });
+
+  beforeEach(async () => {
+    await api.reset();
   });
 
   it('should_answer_200_when_the_token_has_the_admin_role', async () => {
+    // Arrange
+    api.givenAValidTokenOf(UserMother.caller({ role: 'ADMIN' }));
+
     // Act
-    const response = await getAdmin(await tokenOf('ADMIN'));
+    await api.whenTheCallerOpensTheAdminRoute();
 
     // Assert
-    expect(response.status).toBe(200);
+    api.thenTheAnswerIs(200);
   });
 
   it('should_answer_403_when_the_token_has_the_user_role', async () => {
+    // Arrange
+    api.givenAValidTokenOf(UserMother.caller({ role: 'USER' }));
+
     // Act
-    const response = await getAdmin(await tokenOf('USER'));
+    await api.whenTheCallerOpensTheAdminRoute();
 
     // Assert
-    expect(response.status).toBe(403);
-    expect((response.body as { code: string }).code).toBe('forbidden');
-    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    api.thenTheAnswerIs(403);
+    api.thenTheProblemCodeIs('forbidden');
+    api.thenTheAnswerIsAProblemDetails();
   });
 
   it('should_answer_401_and_not_403_when_there_is_no_token', async () => {
     // Act
-    const response = await getAdmin();
+    await api.whenTheCallerOpensTheAdminRoute();
 
     // Assert
-    expect(response.status).toBe(401);
+    api.thenTheAnswerIs(401);
   });
 
   it('should_not_say_which_role_is_needed_when_the_answer_is_403', async () => {
+    // Arrange
+    api.givenAValidTokenOf(UserMother.caller({ role: 'USER' }));
+
     // Act
-    const response = await getAdmin(await tokenOf('USER'));
+    await api.whenTheCallerOpensTheAdminRoute();
 
     // Assert
-    expect(response.text).not.toContain('ADMIN');
+    api.thenTheAnswerDoesNotShow('ADMIN');
   });
 
   it('should_let_every_authenticated_role_reach_a_route_without_roles_when_the_route_is_private', async () => {
+    // Arrange
+    api.givenAValidTokenOf(UserMother.caller({ role: 'USER' }));
+
     // Act
-    const response = await request(app.getHttpServer())
-      .get('/__private/me')
-      .set('Authorization', `Bearer ${await tokenOf('USER')}`);
+    await api.whenTheCallerAsksWhoTheyAre();
 
     // Assert
-    expect(response.status).toBe(200);
+    api.thenTheAnswerIs(200);
   });
 });
