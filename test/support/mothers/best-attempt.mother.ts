@@ -26,6 +26,30 @@ export class BestAttemptMother {
   /** The ranking of the records of Hexa Lines on the hexagon board. */
   static readonly linesHex: RankingScope = { gameId: 'hexa-lines', topology: 'hex', levelId: null };
 
+  /** The ranking of the records of Hexa Lines on the square board. */
+  static readonly linesSquare: RankingScope = {
+    gameId: 'hexa-lines',
+    topology: 'square',
+    levelId: null,
+  };
+
+  /** The ranking of the records of Hexa Merge on the hexagon board. */
+  static readonly mergeHex: RankingScope = { gameId: 'hexa-merge', topology: 'hex', levelId: null };
+
+  /** The ranking of the Hexa Fit level `fit-hex-004`. */
+  static readonly fitHex004: RankingScope = {
+    gameId: 'hexa-fit',
+    topology: 'hex',
+    levelId: 'fit-hex-004',
+  };
+
+  /** The ranking of the Hexa Sort level of E-COM-3 (`sort-any-002`, topology `any`) played on the hexagon board. */
+  static readonly sortAny002OnHex: RankingScope = {
+    gameId: 'hexa-sort',
+    topology: 'hex',
+    levelId: 'sort-any-002',
+  };
+
   /** A Hexa Fit level completed with its stars, time and moves (RN-COM-102). */
   static fitLevel({
     stars = 3,

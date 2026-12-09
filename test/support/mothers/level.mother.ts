@@ -37,6 +37,31 @@ export class LevelMother {
     return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
   }
 
+  /** E-HF-NIVEL without one of its fields, against `level.schema.json`. */
+  static fitWithout(field: string, changes: LevelChanges = {}): LevelJson {
+    const level = LevelMother.fit(changes);
+    delete level[field];
+    return level;
+  }
+
+  /** E-HF-NIVEL with piece A placed partly outside the figure: the second variation, against RN-HF-12 (d). */
+  static fitWithPieceAOutsideTheFigure(changes: LevelChanges = {}): LevelJson {
+    const variant = LevelMother.fitVariant();
+    variant.solution['A'] = [
+      [2, -1],
+      [2, 0],
+      [3, 0],
+    ];
+    return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
+  }
+
+  /** E-HF-NIVEL with a three-star move limit below its number of pieces, against RN-HF-12 (g). */
+  static fitWithIncoherentThresholds(changes: LevelChanges = {}): LevelJson {
+    const variant = LevelMother.fitVariant();
+    variant.starThresholds.moves = 1;
+    return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
+  }
+
   /** The Hexa Sort level of topology `any` and no stacks (`sort-any-001`). */
   static sortOfAnyTopology(changes: LevelChanges = {}): LevelJson {
     return LevelMother.changed('sort-any-001.level.json', changes);
