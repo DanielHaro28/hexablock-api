@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { CLOCK, type IClock } from '../application/clock.js';
 import { LOGGER, type ILogger } from '../application/logger.js';
 import { METRICS, type IMetrics } from '../application/metrics.js';
 import { LoggerMetrics } from '../infrastructure/logger-metrics.js';
@@ -13,11 +14,12 @@ export const USE_CASE_ASPECTS = Symbol('USE_CASE_ASPECTS');
 
 /**
  * Layer 4: the ports of the aspects (D-42) wired to their adapters, once for the whole API. It is global, like
- * the configuration, so a module only injects `USE_CASE_ASPECTS`.
+ * the configuration, so a module only injects `USE_CASE_ASPECTS`, and the one `CLOCK` of the API.
  */
 @Global()
 @Module({
   providers: [
+    { provide: CLOCK, useClass: SystemClock },
     { provide: LOGGER, useFactory: (): ILogger => new NestLogger() },
     {
       provide: METRICS,
@@ -26,11 +28,11 @@ export const USE_CASE_ASPECTS = Symbol('USE_CASE_ASPECTS');
     },
     {
       provide: USE_CASE_ASPECTS,
-      inject: [LOGGER, METRICS, APP_CONFIG],
-      useFactory: (logger: ILogger, metrics: IMetrics, config: AppConfig) =>
-        new UseCaseAspects(logger, metrics, new SystemClock(), config.metricsBudgetMs),
+      inject: [LOGGER, METRICS, CLOCK, APP_CONFIG],
+      useFactory: (logger: ILogger, metrics: IMetrics, clock: IClock, config: AppConfig) =>
+        new UseCaseAspects(logger, metrics, clock, config.metricsBudgetMs),
     },
   ],
-  exports: [LOGGER, METRICS, USE_CASE_ASPECTS],
+  exports: [CLOCK, LOGGER, METRICS, USE_CASE_ASPECTS],
 })
 export class AspectsModule {}
