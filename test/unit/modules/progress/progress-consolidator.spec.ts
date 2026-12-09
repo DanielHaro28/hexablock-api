@@ -1,68 +1,66 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from '@jest/globals';
-import type { GameProgress } from '../../../../src/modules/progress/domain/progress.js';
+import type {
+  FitAttempt,
+  GameProgress,
+  LevelsSection,
+  SortAttempt,
+} from '../../../../src/modules/progress/domain/progress.js';
 import { ProgressConsolidator } from '../../../../src/modules/progress/domain/progress-consolidator.js';
-
-const EXAMPLES = resolve(import.meta.dirname, '../../../../docs/contracts/examples');
-
-/** An example of the contract, a fresh copy for each use. */
-function example<T>(file: string): T {
-  return JSON.parse(readFileSync(resolve(EXAMPLES, file), 'utf8')) as T;
-}
-
-const device = () => example<GameProgress>('E-COM-2.device.progress.json');
-const server = () => example<GameProgress>('E-COM-2.server.progress.json');
-const consolidated = () => example<GameProgress>('E-COM-2.consolidated.progress.json');
+import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 const consolidate = (a: GameProgress, b: GameProgress) => ProgressConsolidator.consolidate(a, b);
+
+/** The attempt of one level of the `hex` section of `progress`. */
+const levelOf = <T>(progress: GameProgress, levelId: string) =>
+  (progress.sections['hex'] as LevelsSection).levels[levelId] as T;
 
 describe('E-COM-2 · ProgressConsolidator (RN-COM-83, 84; D-49)', () => {
   it('should_give_the_consolidated_progress_when_the_device_and_the_server_are_combined', () => {
     // Act
-    const result = consolidate(device(), server());
+    const result = consolidate(ProgressMother.device(), ProgressMother.server());
 
     // Assert
-    expect(result).toEqual(consolidated());
+    expect(result).toEqual(ProgressMother.consolidated());
   });
 
   it('should_give_the_same_result_when_the_order_of_the_two_is_the_other', () => {
     // Act
-    const result = consolidate(server(), device());
+    const result = consolidate(ProgressMother.server(), ProgressMother.device());
 
     // Assert
-    expect(result).toEqual(consolidated());
+    expect(result).toEqual(ProgressMother.consolidated());
   });
 
   it('should_give_the_same_result_when_the_consolidated_progress_is_combined_again', () => {
+    // Arrange: a fresh copy for each use, so a change to an argument cannot hide in the expected value
+    const consolidated = () => ProgressMother.consolidated();
+
     // Act + Assert: repeating a sync never changes the result
-    expect(consolidate(consolidated(), device())).toEqual(consolidated());
-    expect(consolidate(consolidated(), server())).toEqual(consolidated());
+    expect(consolidate(consolidated(), ProgressMother.device())).toEqual(consolidated());
+    expect(consolidate(consolidated(), ProgressMother.server())).toEqual(consolidated());
     expect(consolidate(consolidated(), consolidated())).toEqual(consolidated());
   });
 
   it('should_not_lose_progress_when_only_the_level_that_changed_is_sent (D-49)', () => {
     // Arrange: the request has only fit-hex-003, the rest of the device is already in the server
-    const partial: GameProgress = {
-      gameId: 'hexa-fit',
-      sections: example<{ sections: GameProgress['sections'] }>('sync.progress-update.json')
-        .sections,
-    };
+    const partial = ProgressMother.changedLevel();
 
     // Act
-    const result = consolidate(consolidate(server(), partial), device());
+    const result = consolidate(
+      consolidate(ProgressMother.server(), partial),
+      ProgressMother.device(),
+    );
 
     // Assert
-    expect(result).toEqual(consolidated());
+    expect(result).toEqual(ProgressMother.consolidated());
   });
 
   it('should_keep_the_best_attempt_of_each_level_complete_and_not_mix_their_values', () => {
     // Act
-    const result = consolidate(device(), server());
+    const result = consolidate(ProgressMother.device(), ProgressMother.server());
 
     // Assert: fit-hex-001 is the server one as a whole (3 stars, 38 s, 3 moves), not 3 stars with the 30 s
-    const levels = (result.sections['hex'] as { levels: Record<string, unknown> }).levels;
-    expect(levels['fit-hex-001']).toEqual({
+    expect(levelOf(result, 'fit-hex-001')).toEqual({
       stars: 3,
       timeMs: 38000,
       moves: 3,
@@ -72,46 +70,36 @@ describe('E-COM-2 · ProgressConsolidator (RN-COM-83, 84; D-49)', () => {
 
   it('should_not_change_its_arguments_when_it_combines_them', () => {
     // Arrange
-    const a = device();
-    const b = server();
+    const a = ProgressMother.device();
+    const b = ProgressMother.server();
 
     // Act
     consolidate(a, b);
 
     // Assert
-    expect(a).toEqual(device());
-    expect(b).toEqual(server());
+    expect(a).toEqual(ProgressMother.device());
+    expect(b).toEqual(ProgressMother.server());
   });
 
   it('should_not_share_objects_with_its_arguments_when_a_section_is_only_in_one_of_them', () => {
     // Arrange
-    const a = device();
-    const empty: GameProgress = { gameId: 'hexa-fit', sections: {} };
+    const a = ProgressMother.device();
 
     // Act
-    const result = consolidate(a, empty);
-    (result.sections['hex'] as { levels: Record<string, { stars: number }> }).levels[
-      'fit-hex-001'
-    ]!.stars = 99;
+    const result = consolidate(a, ProgressMother.empty('hexa-fit'));
+    levelOf<{ stars: number }>(result, 'fit-hex-001').stars = 99;
 
     // Assert
-    expect(a).toEqual(device());
+    expect(a).toEqual(ProgressMother.device());
   });
 });
 
 describe('RN-COM-83 · each section is combined by its own shape', () => {
-  const lines = (...scores: [number, string][]): GameProgress => ({
-    gameId: 'hexa-lines',
-    sections: {
-      hex: { kind: 'highScore', best: { score: scores[0]![0], achievedAt: scores[0]![1] } },
-    },
-  });
-
   it('should_keep_the_maximum_when_a_record_is_combined', () => {
     // Act
     const result = consolidate(
-      lines([1240, '2026-11-12T18:30:00Z']),
-      lines([900, '2026-11-13T10:00:00Z']),
+      ProgressMother.record({ score: 1240, achievedAt: '2026-11-12T18:30:00Z' }),
+      ProgressMother.record({ score: 900, achievedAt: '2026-11-13T10:00:00Z' }),
     );
 
     // Assert
@@ -123,8 +111,8 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_keep_the_earliest_when_two_records_are_equal (RN-COM-105)', () => {
     // Arrange
-    const early = lines([500, '2026-11-01T10:00:00Z']);
-    const late = lines([500, '2026-11-05T10:00:00Z']);
+    const early = ProgressMother.record({ score: 500, achievedAt: '2026-11-01T10:00:00Z' });
+    const late = ProgressMother.record({ score: 500, achievedAt: '2026-11-05T10:00:00Z' });
 
     // Act + Assert: in any order
     expect(consolidate(early, late).sections['hex']).toEqual(early.sections['hex']);
@@ -133,13 +121,12 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_keep_both_topologies_when_each_progress_has_its_own', () => {
     // Arrange
-    const onlyHex = lines([100, '2026-11-01T10:00:00Z']);
-    const onlySquare: GameProgress = {
-      gameId: 'hexa-lines',
-      sections: {
-        square: { kind: 'highScore', best: { score: 50, achievedAt: '2026-11-02T10:00:00Z' } },
-      },
-    };
+    const onlyHex = ProgressMother.record({ score: 100, achievedAt: '2026-11-01T10:00:00Z' });
+    const onlySquare = ProgressMother.record({
+      topology: 'square',
+      score: 50,
+      achievedAt: '2026-11-02T10:00:00Z',
+    });
 
     // Act
     const result = consolidate(onlyHex, onlySquare);
@@ -150,18 +137,10 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_order_hexa_sort_attempts_by_moves_asc_then_score_desc (RN-COM-103)', () => {
     // Arrange
-    const sort = (moves: number, score: number, achievedAt: string): GameProgress => ({
-      gameId: 'hexa-sort',
-      sections: {
-        hex: { kind: 'levels', levels: { 'sort-hex-001': { moves, score, achievedAt } } },
-      },
-    });
+    const sort = (moves: number, score: number, achievedAt: string) =>
+      ProgressMother.sort({ 'sort-hex-001': { moves, score, achievedAt } });
     const pick = (a: GameProgress, b: GameProgress) =>
-      (
-        consolidate(a, b).sections['hex'] as {
-          levels: Record<string, { moves: number; score: number }>;
-        }
-      ).levels['sort-hex-001'];
+      levelOf<SortAttempt>(consolidate(a, b), 'sort-hex-001');
 
     // Act + Assert: fewer moves wins even with a lower score; the same moves, the higher score
     expect(
@@ -180,20 +159,10 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_order_hexa_fit_attempts_by_stars_then_time_then_moves_then_date (RN-COM-102, 105)', () => {
     // Arrange
-    const fit = (
-      stars: number,
-      timeMs: number,
-      moves: number,
-      achievedAt: string,
-    ): GameProgress => ({
-      gameId: 'hexa-fit',
-      sections: {
-        hex: { kind: 'levels', levels: { 'fit-hex-001': { stars, timeMs, moves, achievedAt } } },
-      },
-    });
+    const fit = (stars: number, timeMs: number, moves: number, achievedAt: string) =>
+      ProgressMother.fit({ 'fit-hex-001': { stars, timeMs, moves, achievedAt } });
     const pick = (a: GameProgress, b: GameProgress) =>
-      (consolidate(a, b).sections['hex'] as { levels: Record<string, { achievedAt: string }> })
-        .levels['fit-hex-001']!.achievedAt;
+      levelOf<FitAttempt>(consolidate(a, b), 'fit-hex-001').achievedAt;
     const t1 = '2026-11-01T10:00:00Z';
     const t2 = '2026-11-02T10:00:00Z';
 
@@ -207,18 +176,8 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_compare_the_instant_and_not_the_text_when_the_dates_have_fractions', () => {
     // Arrange: 10:00:00.500Z is later than 10:00:00Z, though the text of the first sorts before the second
-    const a: GameProgress = {
-      gameId: 'hexa-lines',
-      sections: {
-        hex: { kind: 'highScore', best: { score: 5, achievedAt: '2026-11-01T10:00:00.500Z' } },
-      },
-    };
-    const b: GameProgress = {
-      gameId: 'hexa-lines',
-      sections: {
-        hex: { kind: 'highScore', best: { score: 5, achievedAt: '2026-11-01T10:00:00Z' } },
-      },
-    };
+    const a = ProgressMother.record({ score: 5, achievedAt: '2026-11-01T10:00:00.500Z' });
+    const b = ProgressMother.record({ score: 5, achievedAt: '2026-11-01T10:00:00Z' });
 
     // Act
     const result = consolidate(a, b);
@@ -229,18 +188,11 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_give_the_same_result_in_any_order_when_two_attempts_are_the_same_instant_written_differently', () => {
     // Arrange: equal in every criterion; only the text of the date differs
-    const withFraction: GameProgress = {
-      gameId: 'hexa-lines',
-      sections: {
-        hex: { kind: 'highScore', best: { score: 5, achievedAt: '2026-11-01T10:00:00.000Z' } },
-      },
-    };
-    const without: GameProgress = {
-      gameId: 'hexa-lines',
-      sections: {
-        hex: { kind: 'highScore', best: { score: 5, achievedAt: '2026-11-01T10:00:00Z' } },
-      },
-    };
+    const withFraction = ProgressMother.record({
+      score: 5,
+      achievedAt: '2026-11-01T10:00:00.000Z',
+    });
+    const without = ProgressMother.record({ score: 5, achievedAt: '2026-11-01T10:00:00Z' });
 
     // Act + Assert (RN-COM-84: the order of the arguments never changes the result)
     expect(consolidate(withFraction, without)).toEqual(consolidate(without, withFraction));
@@ -248,6 +200,6 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
 
   it('should_refuse_to_combine_when_the_progress_is_of_different_variants', () => {
     // Act + Assert
-    expect(() => consolidate(device(), { gameId: 'hexa-sort', sections: {} })).toThrow();
+    expect(() => consolidate(ProgressMother.device(), ProgressMother.empty('hexa-sort'))).toThrow();
   });
 });

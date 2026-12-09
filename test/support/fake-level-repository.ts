@@ -3,8 +3,16 @@ import type {
   ILevelRepository,
   LevelChange,
   LevelChangesQuery,
+  LevelDocument,
   ValidatedLevel,
 } from '../../src/modules/levels/application/level-repository.js';
+import type {
+  LevelGameId,
+  LevelTopology,
+} from '../../src/modules/levels/domain/level-topologies.js';
+
+/** A change of the download with the variant and the topology the query filters by. */
+export type StoredLevelChange = LevelChange & { gameId: string; topology: string };
 
 /**
  * Hand-written fake of `ILevelRepository` (D-56): it keeps the changes of the download in memory, records the
@@ -14,9 +22,28 @@ export class InMemoryLevelRepository implements ILevelRepository {
   readonly queries: LevelChangesQuery[] = [];
   readonly published = new Map<string, ValidatedLevel>();
 
-  constructor(
-    private readonly changes: readonly (LevelChange & { gameId: string; topology: string })[] = [],
-  ) {}
+  private readonly changes: StoredLevelChange[] = [];
+
+  constructor(changes: readonly StoredLevelChange[] = []) {
+    this.addChanges(...changes);
+  }
+
+  /** Adds changes to the download, in any order. */
+  addChanges(...changes: readonly StoredLevelChange[]): void {
+    this.changes.push(...changes);
+  }
+
+  /** Keeps a level as published, with the columns `LevelValidator` reads from it. */
+  store(document: LevelDocument): void {
+    this.published.set(document['id'] as string, {
+      id: document['id'] as string,
+      gameId: document['gameId'] as LevelGameId,
+      topology: document['topology'] as LevelTopology,
+      order: document['order'] as number,
+      version: document['version'] as number,
+      document,
+    });
+  }
 
   listChangedAfter(query: LevelChangesQuery): Promise<LevelChange[]> {
     this.queries.push(query);

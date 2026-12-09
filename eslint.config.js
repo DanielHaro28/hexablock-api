@@ -17,6 +17,12 @@ const NEST_PRISMA_AND_LIBRARIES = [
   'express',
 ];
 
+// SEC-WEB-05: only parameterised queries.
+const SQL_RAW_UNSAFE = {
+  selector: 'MemberExpression[property.name=/^\\$(query|execute)RawUnsafe$/]',
+  message: 'Unsafe raw SQL is forbidden (SEC-WEB-05). Use Prisma or $queryRaw with parameters.',
+};
+
 /** `no-restricted-imports` entry that keeps the Clean Architecture dependency rule (ARQ-01-API §2, §8). */
 const restrict = (patterns) => ({
   'no-restricted-imports': ['error', { patterns }],
@@ -78,15 +84,7 @@ export default tseslint.config(
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // SEC-WEB-05: only parameterised queries.
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'MemberExpression[property.name=/^\\$(query|execute)RawUnsafe$/]',
-          message:
-            'Unsafe raw SQL is forbidden (SEC-WEB-05). Use Prisma or $queryRaw with parameters.',
-        },
-      ],
+      'no-restricted-syntax': ['error', SQL_RAW_UNSAFE],
     },
   },
   // Layer rules (the later blocks win over the earlier ones for the same files).
@@ -97,6 +95,21 @@ export default tseslint.config(
     // Tests may use Jest and Nest testing helpers freely.
     files: ['test/**/*.ts', '**/*.spec.ts'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // D-231 (ESTRATEGIA-PRUEBAS §5.1): a unit test builds no use case; its Testing API in test/support/ does.
+    files: ['test/unit/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        SQL_RAW_UNSAFE,
+        {
+          selector: 'NewExpression[callee.name=/UseCase$/]',
+          message:
+            'A unit test does not build a use case: use its Testing API in test/support/api/ (D-231).',
+        },
+      ],
+    },
   },
   eslintConfigPrettier,
 );

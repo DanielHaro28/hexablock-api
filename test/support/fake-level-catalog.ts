@@ -6,8 +6,21 @@ import type {
 /** Hand-written fake of `ILevelCatalog` (D-56): the published levels, by id, in memory. */
 export class InMemoryLevelCatalog implements ILevelCatalog {
   readonly asked: string[][] = [];
+  private readonly entries: Record<string, CatalogEntry>;
 
-  constructor(private readonly entries: Readonly<Record<string, CatalogEntry>>) {}
+  constructor(entries: Readonly<Record<string, CatalogEntry>> = {}) {
+    this.entries = { ...entries };
+  }
+
+  /** Publishes one more level for a variant and a topology. */
+  publish(
+    levelId: string,
+    gameId: CatalogEntry['gameId'],
+    topology: CatalogEntry['topology'],
+  ): this {
+    this.entries[levelId] = { gameId, topology };
+    return this;
+  }
 
   findByIds(ids: readonly string[]): Promise<ReadonlyMap<string, CatalogEntry>> {
     this.asked.push([...ids]);

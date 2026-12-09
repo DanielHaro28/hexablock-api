@@ -802,6 +802,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y pidió tres cambios, que se hicieron: `MetricsAspect` protege sus medidas como `LoggingAspect` protege sus líneas (una métrica que falla no cambia la respuesta ni el error; dos pruebas nuevas), el comentario de `LeaderboardModule` dice qué queda bajo caché y qué se mide, y `AspectsModule` exporta el único `CLOCK` de la API. Las pruebas las escribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Una revisión con los subagentes de arquitectura y seguridad, antes de abrir el PR, encontró que las expresiones regulares del `Redactor` tardaban segundos con un texto de 50 kB y que la redacción corría aunque producción no escribiera la línea: un solo `PUT /v1/me/progress` podía bloquear la API (SEC-API-04). Se corrigió con repeticiones acotadas, un tope de 512 caracteres por texto, redacción solo si la línea se escribe y una prueba de tiempo. También pidió una prueba de que cada caso de uso quede envuelto: sin ella, quitar un aspecto de un módulo no rompía nada |
 
+### IA-230 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 09-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
+| Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
+| Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
+| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
+| Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia

@@ -1,113 +1,83 @@
-import { beforeEach, describe, expect, it } from '@jest/globals';
-import { InvalidCredentialsError } from '../../../../src/common/domain/domain-error.js';
-import { LoginUseCase } from '../../../../src/modules/auth/application/login.use-case.js';
-import {
-  FakePasswordHasher,
-  FakeTokenIssuer,
-  InMemoryUserRepository,
-} from '../../../support/fake-auth-ports.js';
-
-const PASSWORD = 'a long passphrase of mine';
-
-/** The error of an attempt that must fail. */
-async function failureOf(attempt: Promise<unknown>): Promise<InvalidCredentialsError> {
-  try {
-    await attempt;
-  } catch (error) {
-    return error as InvalidCredentialsError;
-  }
-  throw new Error('The login should have failed');
-}
+import { describe, it } from '@jest/globals';
+import { AuthTestApi } from '../../../support/api/auth.test-api.js';
+import { UserMother } from '../../../support/mothers/user.mother.js';
 
 describe('API-02 · LoginUseCase', () => {
-  let users: InMemoryUserRepository;
-  let hasher: FakePasswordHasher;
-  let tokens: FakeTokenIssuer;
-  let login: LoginUseCase;
-
-  beforeEach(async () => {
-    users = new InMemoryUserRepository();
-    hasher = new FakePasswordHasher();
-    tokens = new FakeTokenIssuer();
-    login = new LoginUseCase(users, hasher, tokens);
-    await users.create({
-      email: 'ana@example.com',
-      passwordHash: await hasher.hash(PASSWORD),
-      displayName: 'AnaP',
-    });
-    hasher.hashed.length = 0;
-  });
-
   it('should_return_a_token_when_the_credentials_are_correct', async () => {
+    // Arrange
+    const auth = new AuthTestApi().givenAnAccount(UserMother.account({ displayName: 'AnaP' }));
+
     // Act
-    const result = await login.execute({ email: 'ana@example.com', password: PASSWORD });
+    await auth.whenTheyLogIn(UserMother.credentials());
 
     // Assert
-    expect(result).toEqual({
-      accessToken: 'token-for-user-1',
-      expiresIn: 86400,
-      displayName: 'AnaP',
-    });
-    expect(tokens.issuedFor).toEqual([{ userId: 'user-1', role: 'USER' }]);
+    auth.thenTheyGetTheSessionOf('AnaP');
+    auth.thenOnlyOneTokenWasIssued('AnaP', 'USER');
   });
 
   it('should_ignore_the_case_of_the_email_when_the_credentials_are_correct', async () => {
+    // Arrange
+    const auth = new AuthTestApi().givenAnAccount(
+      UserMother.account({ email: 'ana@example.com', displayName: 'AnaP' }),
+    );
+
     // Act
-    const result = await login.execute({ email: 'ANA@Example.COM', password: PASSWORD });
+    await auth.whenTheyLogIn(UserMother.credentials({ email: 'ANA@Example.COM' }));
 
     // Assert
-    expect(result.displayName).toBe('AnaP');
+    auth.thenTheSessionIsFor('AnaP');
   });
 
   describe('SEC-API-02 · the same answer and the same work for any wrong credentials', () => {
     it('should_reject_with_invalid_credentials_when_the_password_is_wrong', async () => {
+      // Arrange
+      const auth = new AuthTestApi().givenAnAccount(UserMother.account());
+
       // Act
-      const attempt = login.execute({ email: 'ana@example.com', password: 'another passphrase!' });
+      await auth.whenTheyLogIn(UserMother.credentials({ password: 'another passphrase!' }));
 
       // Assert
-      await expect(attempt).rejects.toBeInstanceOf(InvalidCredentialsError);
-      expect(tokens.issuedFor).toEqual([]);
+      auth.thenTheLoginFailsWithInvalidCredentials();
+      auth.thenNoTokenWasIssued();
     });
 
     it('should_reject_with_the_same_error_when_the_email_does_not_exist', async () => {
       // Arrange
-      const wrongPassword = await failureOf(
-        login.execute({ email: 'ana@example.com', password: 'another passphrase!' }),
-      );
+      const auth = new AuthTestApi()
+        .givenAnAccount(UserMother.account())
+        .givenAnEarlierLoginWith(UserMother.credentials({ password: 'another passphrase!' }));
 
       // Act
-      const unknownEmail = await failureOf(
-        login.execute({ email: 'nobody@example.com', password: PASSWORD }),
-      );
+      await auth.whenTheyLogIn(UserMother.credentials({ email: 'nobody@example.com' }));
 
       // Assert
-      expect(unknownEmail).toBeInstanceOf(InvalidCredentialsError);
-      expect(unknownEmail.code).toBe(wrongPassword.code);
-      expect(unknownEmail.message).toBe(wrongPassword.message);
-      expect(tokens.issuedFor).toEqual([]);
+      auth.thenTheErrorIsTheSameAsTheEarlierOne();
+      auth.thenNoTokenWasIssued();
     });
 
     it('should_check_one_hash_when_the_email_does_not_exist_like_when_it_does', async () => {
+      // Arrange
+      const auth = new AuthTestApi()
+        .givenAnAccount(UserMother.account())
+        .givenAnEarlierLoginWith(UserMother.credentials({ password: 'another passphrase!' }));
+
       // Act
-      await login
-        .execute({ email: 'ana@example.com', password: 'another passphrase!' })
-        .catch(() => 0);
-      const checksForKnownEmail = hasher.verified.length;
-      hasher.verified.length = 0;
-      await login.execute({ email: 'nobody@example.com', password: PASSWORD }).catch(() => 0);
+      await auth.whenTheyLogIn(UserMother.credentials({ email: 'nobody@example.com' }));
 
       // Assert: the costly step runs in both cases, so the time does not tell them apart
-      expect(checksForKnownEmail).toBe(1);
-      expect(hasher.verified).toHaveLength(1);
+      auth.thenEachLoginCheckedOneHash();
     });
 
     it('should_not_accept_the_password_when_the_email_does_not_exist_whatever_the_dummy_hash_is', async () => {
+      // Arrange
+      const auth = new AuthTestApi().givenAnAccount(UserMother.account());
+
       // Act
-      const attempt = login.execute({ email: 'nobody@example.com', password: PASSWORD });
+      await auth.whenTheyLogIn(UserMother.credentials({ email: 'nobody@example.com' }));
 
       // Assert
-      await expect(attempt).rejects.toBeInstanceOf(InvalidCredentialsError);
-      expect(hasher.verified[0]?.hash).not.toBe(users.stored[0]?.passwordHash);
+      auth.thenTheLoginFailsWithInvalidCredentials();
+      auth.thenThePasswordWasNotCheckedAgainstTheHashOfAnAccount();
     });
   });
 });

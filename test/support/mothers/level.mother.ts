@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { FitVariant } from '../../../src/modules/levels/domain/fit-level-rules.js';
+import type { SortVariant } from '../../../src/modules/levels/domain/sort-level-rules.js';
+
+const EXAMPLES = resolve(import.meta.dirname, '../../../docs/contracts/examples');
+
+/** A level as the contract writes it (`level.schema.json`). */
+export type LevelJson = Record<string, unknown>;
+
+/** The fields a test changes in a level; `variant` is merged into the variant of the example. */
+export type LevelChanges = Readonly<Record<string, unknown>> & { readonly variant?: object };
+
+/** A level in the download order, with the variant and the topology its id names (D-47). */
+export interface LevelChangeOf {
+  readonly changeSeq: bigint;
+  readonly gameId: string;
+  readonly topology: string;
+  readonly level: LevelJson;
+}
+
+/**
+ * The levels of the tests (D-231, ESTRATEGIA-PRUEBAS §5.1), built on the examples of the contract
+ * (`docs/contracts/examples`): every call answers a fresh copy, so a test can change it, and a test names only
+ * the field it cares about.
+ */
+export class LevelMother {
+  /** The Hexa Fit level of the shared example E-HF-NIVEL (`fit-hex-001`, 02-RN-NIVELES §4). */
+  static fit(changes: LevelChanges = {}): LevelJson {
+    return LevelMother.changed('E-HF-NIVEL.fit-hex-001.level.json', changes);
+  }
+
+  /** E-HF-NIVEL with piece B of four cells: the first variation of 02-RN-NIVELES §4, against RN-HF-12 (a). */
+  static fitWithPieceBOfFourCells(changes: LevelChanges = {}): LevelJson {
+    const variant = LevelMother.fitVariant();
+    variant.pieces[1]!.shape.push([1, 1]);
+    return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
+  }
+
+  /** The Hexa Sort level of topology `any` and no stacks (`sort-any-001`). */
+  static sortOfAnyTopology(changes: LevelChanges = {}): LevelJson {
+    return LevelMother.changed('sort-any-001.level.json', changes);
+  }
+
+  /** The Hexa Sort level with two initial stacks on the hexagon board (`sort-hex-007`). */
+  static sortWithStacks(changes: LevelChanges = {}): LevelJson {
+    return LevelMother.changed('sort-hex-007.level.json', changes);
+  }
+
+  /** The `variant` of E-HF-NIVEL. */
+  static fitVariant(): FitVariant {
+    return LevelMother.fit()['variant'] as FitVariant;
+  }
+
+  /** The `variant` of `sort-any-001`. */
+  static sortVariant(): SortVariant {
+    return LevelMother.sortOfAnyTopology()['variant'] as SortVariant;
+  }
+
+  /** The `variant` of `sort-hex-007`, with initial stacks. */
+  static sortVariantWithStacks(): SortVariant {
+    return LevelMother.sortWithStacks()['variant'] as SortVariant;
+  }
+
+  /** An example level of the contract, by the name of its file. */
+  static example(file: string): LevelJson {
+    return JSON.parse(readFileSync(resolve(EXAMPLES, file), 'utf8')) as LevelJson;
+  }
+
+  /** A level of the download at a position of the order; its variant and topology come from its id. */
+  static change(changeSeq: bigint, id = 'fit-hex-001'): LevelChangeOf {
+    const [variant = '', topology = ''] = id.split('-');
+    const gameId = `hexa-${variant}`;
+    return { changeSeq, gameId, topology, level: { id, gameId, topology } };
+  }
+
+  private static changed(file: string, { variant, ...fields }: LevelChanges): LevelJson {
+    const level = LevelMother.example(file);
+    return { ...level, ...fields, variant: { ...(level['variant'] as object), ...variant } };
+  }
+}

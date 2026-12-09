@@ -1,163 +1,102 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
-import { InvalidLevelError } from '../../../../src/common/domain/domain-error.js';
-import type {
-  BundledLevelFile,
-  IBundledLevelSource,
-} from '../../../../src/modules/levels/application/bundled-level-source.js';
-import { LevelValidator } from '../../../../src/modules/levels/application/level-validator.js';
-import { PublishBundledLevelsUseCase } from '../../../../src/modules/levels/application/publish-bundled-levels.use-case.js';
-import { AjvLevelSchemaChecker } from '../../../../src/modules/levels/infrastructure/ajv-level-schema-checker.js';
-import { InMemoryLevelRepository } from '../../../support/fake-level-repository.js';
-
-const EXAMPLES = resolve(import.meta.dirname, '../../../../docs/contracts/examples');
-
-type Json = Record<string, unknown>;
-
-/** A level of the contract examples, a fresh copy for each test, with the version the test needs. */
-function level(file: string, version = 1): Json {
-  const json = JSON.parse(readFileSync(resolve(EXAMPLES, file), 'utf8')) as Json;
-  return { ...json, version };
-}
-
-const fitHex001 = (version = 1) => level('E-HF-NIVEL.fit-hex-001.level.json', version);
-const sortAny001 = (version = 1) => level('sort-any-001.level.json', version);
-
-/** Hand-written stub of the bundled files (D-56): it answers the files the test gives it. */
-class StubBundledLevelSource implements IBundledLevelSource {
-  constructor(private readonly files: readonly BundledLevelFile[]) {}
-
-  load(): Promise<readonly BundledLevelFile[]> {
-    return Promise.resolve(this.files);
-  }
-}
-
-function file(path: string, content: unknown): BundledLevelFile {
-  return { path, content };
-}
+import { describe, it } from '@jest/globals';
+import { BundledLevelsTestApi } from '../../../support/api/bundled-levels.test-api.js';
+import { LevelMother } from '../../../support/mothers/level.mother.js';
 
 describe('D-61 · PublishBundledLevelsUseCase', () => {
-  let validator: LevelValidator;
-  let levels: InMemoryLevelRepository;
-
-  function publisher(...files: BundledLevelFile[]): PublishBundledLevelsUseCase {
-    return new PublishBundledLevelsUseCase(new StubBundledLevelSource(files), validator, levels);
-  }
-
-  beforeAll(async () => {
-    validator = new LevelValidator(await AjvLevelSchemaChecker.create());
-  });
-
-  beforeEach(() => {
-    levels = new InMemoryLevelRepository();
-  });
-
   it('should_create_every_level_when_none_is_published', async () => {
     // Arrange
-    const publish = publisher(
-      file('hexa-fit/fit-hex-001.json', fitHex001()),
-      file('hexa-sort/sort-any-001.json', sortAny001()),
-    );
+    const bundled = new BundledLevelsTestApi()
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit())
+      .givenTheFile('hexa-sort/sort-any-001.json', LevelMother.sortOfAnyTopology());
 
     // Act
-    const summary = await publish.execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    expect(summary).toEqual({ created: 2, updated: 0, unchanged: 0 });
-    expect([...levels.published.keys()].sort()).toEqual(['fit-hex-001', 'sort-any-001']);
-    expect(levels.published.get('fit-hex-001')?.document).toEqual(fitHex001());
+    bundled.thenTheSummaryIs({ created: 2, updated: 0, unchanged: 0 });
+    bundled.thenThePublishedLevelsAre('fit-hex-001', 'sort-any-001');
+    bundled.thenTheStoredLevelIs(LevelMother.fit());
   });
 
   it('should_update_a_level_when_the_file_has_a_higher_version (RN-COM-72)', async () => {
     // Arrange
-    await publisher(file('hexa-fit/fit-hex-001.json', fitHex001(1))).execute();
+    const bundled = new BundledLevelsTestApi()
+      .givenThePublishedLevel(LevelMother.fit({ version: 1 }))
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit({ version: 2 }));
 
     // Act
-    const summary = await publisher(file('hexa-fit/fit-hex-001.json', fitHex001(2))).execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    expect(summary).toEqual({ created: 0, updated: 1, unchanged: 0 });
-    expect(levels.published.get('fit-hex-001')?.version).toBe(2);
+    bundled.thenTheSummaryIs({ created: 0, updated: 1, unchanged: 0 });
+    bundled.thenTheStoredVersionIs(2);
   });
 
   it('should_keep_the_stored_level_when_its_version_is_higher_than_the_file (RN-COM-72)', async () => {
     // Arrange: an administrator already published version 3 with LVL-02
-    await publisher(file('hexa-fit/fit-hex-001.json', fitHex001(3))).execute();
+    const bundled = new BundledLevelsTestApi()
+      .givenThePublishedLevel(LevelMother.fit({ version: 3 }))
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit({ version: 1 }));
 
     // Act
-    const summary = await publisher(file('hexa-fit/fit-hex-001.json', fitHex001(1))).execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    expect(summary).toEqual({ created: 0, updated: 0, unchanged: 1 });
-    expect(levels.published.get('fit-hex-001')?.version).toBe(3);
+    bundled.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 1 });
+    bundled.thenTheStoredVersionIs(3);
   });
 
   it('should_leave_the_levels_as_they_are_when_it_runs_twice', async () => {
     // Arrange
-    const files = [
-      file('hexa-fit/fit-hex-001.json', fitHex001()),
-      file('hexa-sort/sort-any-001.json', sortAny001()),
-    ];
-    await publisher(...files).execute();
-    const before = new Map(levels.published);
+    const bundled = new BundledLevelsTestApi()
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit())
+      .givenTheFile('hexa-sort/sort-any-001.json', LevelMother.sortOfAnyTopology())
+      .givenAnEarlierStartPublishedThem();
 
     // Act
-    const summary = await publisher(...files).execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    expect(summary).toEqual({ created: 0, updated: 0, unchanged: 2 });
-    expect(levels.published).toEqual(before);
+    bundled.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 2 });
+    bundled.thenNothingChanged();
   });
 
   it('should_publish_nothing_and_name_the_file_when_one_level_is_not_valid (RN-COM-71)', async () => {
     // Arrange: the second level breaks the schema
-    const broken = { ...sortAny001(), order: 0 };
-    const publish = publisher(
-      file('hexa-fit/fit-hex-001.json', fitHex001()),
-      file('hexa-sort/sort-any-001.json', broken),
-    );
+    const bundled = new BundledLevelsTestApi()
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit())
+      .givenTheFile('hexa-sort/sort-any-001.json', LevelMother.sortOfAnyTopology({ order: 0 }));
 
     // Act
-    const result = publish.execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    await expect(result).rejects.toBeInstanceOf(InvalidLevelError);
-    const error = (await result.catch((caught: unknown) => caught)) as InvalidLevelError;
-    expect(error.errors.length).toBeGreaterThan(0);
-    expect(error.errors.every((e) => e.pointer.startsWith('hexa-sort/sort-any-001.json#'))).toBe(
-      true,
-    );
-    expect(levels.published.size).toBe(0);
+    bundled.thenItRejectsTheCopyNaming('hexa-sort/sort-any-001.json');
+    bundled.thenNothingIsPublished();
   });
 
   it('should_publish_nothing_when_two_files_declare_the_same_level', async () => {
     // Arrange
-    const publish = publisher(
-      file('hexa-fit/fit-hex-001.json', fitHex001()),
-      file('hexa-fit/fit-hex-001-copy.json', fitHex001()),
-    );
+    const bundled = new BundledLevelsTestApi()
+      .givenTheFile('hexa-fit/fit-hex-001.json', LevelMother.fit())
+      .givenTheFile('hexa-fit/fit-hex-001-copy.json', LevelMother.fit());
 
     // Act
-    const result = publish.execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    await expect(result).rejects.toMatchObject({
-      errors: [{ pointer: 'hexa-fit/fit-hex-001-copy.json#/id', code: 'duplicate-id' }],
-    });
-    expect(levels.published.size).toBe(0);
+    bundled.thenItRejectsTheCopyWith('hexa-fit/fit-hex-001-copy.json#/id', 'duplicate-id');
+    bundled.thenNothingIsPublished();
   });
 
   it('should_publish_nothing_when_there_are_no_files', async () => {
     // Arrange: a copy that did not reach the image must stop the start, not pass silently
-    const publish = publisher();
+    const bundled = new BundledLevelsTestApi();
 
     // Act
-    const result = publish.execute();
+    await bundled.whenTheBundledLevelsArePublished();
 
     // Assert
-    await expect(result).rejects.toMatchObject({
-      errors: [{ pointer: '', code: 'no-bundled-levels' }],
-    });
+    bundled.thenItRejectsTheCopyWith('', 'no-bundled-levels');
   });
 });

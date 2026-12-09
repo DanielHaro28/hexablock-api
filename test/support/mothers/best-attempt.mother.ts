@@ -1,0 +1,85 @@
+import type { RankingScope } from '../../../src/modules/leaderboard/application/best-attempt-reader.js';
+import type { StoredResult } from '../in-memory-best-attempt-reader.js';
+
+/** The same date for everyone, unless a test is about the tie on the date (RN-COM-105). */
+const SAME_TIME = '2026-11-20T10:00:00.000Z';
+
+/** Who got a result: the public name and, unless a test names it, an id made from it. */
+interface Player {
+  readonly name?: string;
+  readonly userId?: string;
+  readonly achievedAt?: string;
+}
+
+/**
+ * The best attempt of a player in one ranking, with the public name the ranking shows (D-231,
+ * ESTRATEGIA-PRUEBAS §5.1). Every value is valid by default, so a test names only the datum it cares about.
+ */
+export class BestAttemptMother {
+  /** The ranking of the Hexa Fit level of E-COM-3. */
+  static readonly fitHex003: RankingScope = {
+    gameId: 'hexa-fit',
+    topology: 'hex',
+    levelId: 'fit-hex-003',
+  };
+
+  /** The ranking of the records of Hexa Lines on the hexagon board. */
+  static readonly linesHex: RankingScope = { gameId: 'hexa-lines', topology: 'hex', levelId: null };
+
+  /** A Hexa Fit level completed with its stars, time and moves (RN-COM-102). */
+  static fitLevel({
+    stars = 3,
+    timeMs = 50000,
+    moves = 4,
+    scope = BestAttemptMother.fitHex003,
+    ...player
+  }: Player & {
+    stars?: number;
+    timeMs?: number;
+    moves?: number;
+    scope?: RankingScope;
+  } = {}): StoredResult {
+    return BestAttemptMother.of(player, scope, { stars, timeMs, moves });
+  }
+
+  /** A Hexa Sort level completed with its moves and score (RN-COM-103). */
+  static sortLevel({
+    moves = 12,
+    score = 240,
+    scope = { gameId: 'hexa-sort', topology: 'hex', levelId: 'sort-hex-001' },
+    ...player
+  }: Player & { moves?: number; score?: number; scope?: RankingScope } = {}): StoredResult {
+    return BestAttemptMother.of(player, scope, { moves, score });
+  }
+
+  /** The record of a variant without levels (RN-COM-101). */
+  static record({
+    score = 860,
+    scope = BestAttemptMother.linesHex,
+    ...player
+  }: Player & { score?: number; scope?: RankingScope } = {}): StoredResult {
+    return BestAttemptMother.of(player, scope, { score });
+  }
+
+  /** The levels a player completed in a variant with levels, and their stars (RN-COM-104). */
+  static levelsGlobal({
+    completedLevels = 5,
+    totalStars = 11,
+    scope = { gameId: 'hexa-fit', topology: 'hex', levelId: null },
+    ...player
+  }: Player & {
+    completedLevels?: number;
+    totalStars?: number;
+    scope?: RankingScope;
+  } = {}): StoredResult {
+    return BestAttemptMother.of(player, scope, { completedLevels, totalStars });
+  }
+
+  private static of(
+    { name = 'Ana', userId = name.toLowerCase(), achievedAt = SAME_TIME }: Player,
+    scope: RankingScope,
+    values: Partial<StoredResult>,
+  ): StoredResult {
+    return { scope, userId, displayName: name, achievedAt, ...values };
+  }
+}
