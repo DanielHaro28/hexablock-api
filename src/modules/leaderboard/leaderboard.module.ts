@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CacheAspect } from '../../common/application/aspects/cache.aspect.js';
 import { CLOCK, type IClock } from '../../common/application/clock.js';
 import type { UseCase } from '../../common/application/use-case.js';
-import { SystemClock } from '../../common/infrastructure/system-clock.js';
 import type { ILevelCatalog } from '../levels/application/level-catalog.js';
 import { LEVEL_CATALOG } from '../levels/levels.tokens.js';
 import { LevelsModule } from '../levels/levels.module.js';
@@ -29,7 +30,10 @@ const PAGE_CACHE_ENTRIES = 1000;
 /**
  * Composition root of `leaderboard` (layer 4): the read-only port is wired to its Prisma adapter, and the page is
  * wrapped in the cache before it reaches `GetLeaderboardUseCase`, so the controller does not know there is a cache
- * (ARQ-03-API §4). The published levels are read through the `ILevelCatalog` that `levels` exports.
+ * (ARQ-03-API §4). `GetLeaderboardPage` is Cache → Logging → use case, so a cached page is not logged.
+ * `GetLeaderboard`, the costly one, is Metrics → Logging → use case and sits outside that cache: it is measured
+ * on every call, also when its page comes from the cache, since it still reads the caller's position and checks
+ * that the level exists (D-42). The published levels are read through the `ILevelCatalog` that `levels` exports.
  */
 @Module({
   imports: [LevelsModule],
@@ -37,24 +41,25 @@ const PAGE_CACHE_ENTRIES = 1000;
   providers: [
     PrismaBestAttemptReader,
     { provide: BEST_ATTEMPT_READER, useExisting: PrismaBestAttemptReader },
-    { provide: CLOCK, useClass: SystemClock },
     {
       provide: GET_LEADERBOARD_PAGE,
-      inject: [BEST_ATTEMPT_READER, CLOCK],
-      useFactory: (reader: IBestAttemptReader, clock: IClock) =>
-        new CacheAspect(new GetLeaderboardPageUseCase(reader), clock, {
-          ttlSeconds: PAGE_CACHE_SECONDS,
-          maxEntries: PAGE_CACHE_ENTRIES,
-        }),
+      inject: [BEST_ATTEMPT_READER, CLOCK, USE_CASE_ASPECTS],
+      useFactory: (reader: IBestAttemptReader, clock: IClock, aspects: UseCaseAspects) =>
+        new CacheAspect(
+          aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader)),
+          clock,
+          { ttlSeconds: PAGE_CACHE_SECONDS, maxEntries: PAGE_CACHE_ENTRIES },
+        ),
     },
     {
       provide: GET_LEADERBOARD,
-      inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG],
+      inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG, USE_CASE_ASPECTS],
       useFactory: (
         page: UseCase<LeaderboardQuery, LeaderboardPage>,
         reader: IBestAttemptReader,
         catalog: ILevelCatalog,
-      ) => new GetLeaderboardUseCase(page, reader, catalog),
+        aspects: UseCaseAspects,
+      ) => aspects.measured('GetLeaderboard', new GetLeaderboardUseCase(page, reader, catalog)),
     },
   ],
 })

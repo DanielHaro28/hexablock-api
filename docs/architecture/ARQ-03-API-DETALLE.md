@@ -99,55 +99,74 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 
 ## 4. Aspectos AOP (D-42)
 
-Clases decoradoras sobre `UseCase<I, O>`, en `src/common/application/aspects/` (capa 2). Solo dependen de puertos (`ILogger`, `IMetrics`, `IClock`).
+Clases decoradoras sobre `UseCase<I, O>`, en `src/common/application/aspects/` (capa 2). Solo dependen de puertos de `src/common/application/`: `ILogger`, `IMetrics` e `IClock`. Sus adaptadores están en `src/common/infrastructure/` (`NestLogger`, `LoggerMetrics`, `SystemClock`).
 
 | Aspecto | Patrón | Qué hace | A qué casos de uso |
 |---|---|---|---|
-| `LoggingAspect<I, O>` | Decorator | Registra inicio, fin, duración y resultado con el *correlation id*. **Redacta** `password`, `token` y correos (SEC-WEB-06) | Todos |
-| `MetricsAspect<I, O>` | Decorator | Mide la duración y avisa si supera el presupuesto | `SyncProgress` y `GetLeaderboard` (los más costosos) |
+| `LoggingAspect<I, O>` | Decorator | Registra `<caso> started` (debug) con la entrada **redactada** por `Redactor`, `<caso> finished` (info) con los milisegundos y `<caso> failed` (warn) con los milisegundos y el **nombre** del error, nunca su mensaje. Vuelve a lanzar el error. `RegisterUser` y `Login` no registran su entrada, ni redactada: SEC-WEB-06 prohíbe registrar el cuerpo de `/v1/auth/*` | Todos |
+| `MetricsAspect<I, O>` | Decorator | Mide la duración, también de una ejecución que falla, y avisa con `IMetrics.reportOverBudget` si supera el presupuesto de `METRICS_BUDGET_MS` (500 ms por defecto, D-247) | `SyncProgress` y `GetLeaderboard` (los más costosos) |
 | `CacheAspect<I, O>` | Proxy de caché | Guarda la respuesta unos segundos por clave de entrada, con un tope de entradas | `GetLeaderboardPage` (30 s); la posición propia la calcula aparte `GetLeaderboard` |
+
+`Redactor` usa las mismas reglas que el de la app: oculta el valor de una clave que nombra un secreto (`pass`, `token`, `secret`, `auth`, `mail`…, comparando una parte de la clave en minúsculas) y, dentro de cualquier texto, los correos, los JWT, el token después de `Bearer` y el valor después de `password=` o `token:`. El nombre visible no es un secreto (D-163).
+
+**Que el registro no cueste ni rompa nada (SEC-API-04).** La entrada solo se redacta si la línea `debug` se va a escribir (`ILogger.isDebugEnabled()`), así que en producción ni se lee. Cuando se redacta, el tiempo es lineal: un texto de más de 512 caracteres se oculta entero sin leerlo y los patrones tienen repeticiones acotadas, así que un cuerpo de 100 kB no bloquea la API. Si escribir una línea falla, `LoggingAspect` lo ignora: la respuesta o el error del caso de uso no cambian, y `NestLogger` escribe `{"unprintable":true}` en lugar de datos que JSON no puede imprimir.
 
 ```ts
 // src/common/application/aspects/logging.aspect.ts
 export class LoggingAspect<I, O> implements UseCase<I, O> {
+  private static readonly redactor = new Redactor();
+
   constructor(
     private readonly inner: UseCase<I, O>,
     private readonly logger: ILogger,
+    private readonly clock: IClock,
     private readonly name: string,
-    private readonly redactor: Redactor = new Redactor(['password', 'token', 'email']),
+    private readonly options: LoggingOptions = {}, // { logInput: false } in RegisterUser and Login
   ) {}
 
   async execute(input: I): Promise<O> {
-    const started = Date.now();
-    this.logger.debug(`${this.name} started`, this.redactor.apply(input));
+    this.logger.debug(`${this.name} started`,
+      this.options.logInput === false ? undefined : { input: LoggingAspect.redactor.redact(input) });
+    const started = this.clock.now().getTime();
     try {
       const output = await this.inner.execute(input);
-      this.logger.info(`${this.name} finished`, { ms: Date.now() - started });
+      this.logger.info(`${this.name} finished`, { ms: this.clock.now().getTime() - started });
       return output;
     } catch (error) {
-      this.logger.warn(`${this.name} failed`, { error: (error as Error).name });
+      this.logger.warn(`${this.name} failed`, {
+        ms: this.clock.now().getTime() - started,
+        error: error instanceof Error ? error.name : typeof error,
+      });
       throw error; // the global exception filter turns it into the HTTP response
     }
   }
 }
 ```
 
-**Ensamblado.** Cada `*.module.ts` registra el caso de uso **ya envuelto** con un `useFactory`. Así el controlador recibe `UseCase<I, O>` y no sabe que hay aspectos:
+**Ensamblado.** `AspectsModule` (global, capa 4, `src/common/config/`) une los puertos a sus adaptadores y ofrece `UseCaseAspects`, que arma las cadenas siempre en el mismo orden: `logged(nombre, caso)` y `measured(nombre, caso)`, que es `MetricsAspect` sobre `LoggingAspect`. Cada `*.module.ts` registra el caso de uso **ya envuelto** con un `useFactory`, así que el controlador recibe `UseCase<I, O>` y no sabe que hay aspectos:
 
 ```ts
 // src/modules/leaderboard/leaderboard.module.ts
 {
+  provide: GET_LEADERBOARD_PAGE,
+  inject: [BEST_ATTEMPT_READER, CLOCK, USE_CASE_ASPECTS],
+  useFactory: (reader, clock, aspects: UseCaseAspects) =>
+    new CacheAspect(aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader)), clock,
+      { ttlSeconds: 30, maxEntries: 1000 }),
+},
+{
   provide: GET_LEADERBOARD,
-  inject: [PrismaBestAttemptRepository, LOGGER, METRICS, CLOCK],
-  useFactory: (repo, logger, metrics, clock) =>
-    new CacheAspect(
-      new MetricsAspect(new LoggingAspect(new GetLeaderboardUseCase(repo), logger, 'GetLeaderboard'),
-        metrics, clock, 'GetLeaderboard'),
-      clock, { ttlSeconds: 30 }),
+  inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG, USE_CASE_ASPECTS],
+  useFactory: (page, reader, catalog, aspects: UseCaseAspects) =>
+    aspects.measured('GetLeaderboard', new GetLeaderboardUseCase(page, reader, catalog)),
 }
 ```
 
-El orden es el mismo que en la app: lo de afuera decide si hace falta ejecutar (caché), después se mide y lo más cercano al caso de uso registra.
+El orden es el mismo que en la app: Cache → Metrics → Logging → caso de uso. Lo de afuera decide si hace falta ejecutar (caché), después se mide y lo más cercano al caso de uso registra. Una página que sale de la caché no se mide ni se registra.
+
+**El *correlation id* (D-248).** `correlationIdMiddleware` lo pone en la petición; `RequestContextInterceptor` lo guarda en un `AsyncLocalStorage` de Node alrededor del controlador, y `NestLogger` lo agrega al final de cada línea (`instance=<id>`, como el registro de accesos y el `instance` de un error). Los casos de uso y la capa 2 no lo ven. Fuera de una petición, como en el *seed*, la línea termina en `instance=-`. En producción el registro no muestra el nivel `debug` (`logLevelsFor` en `app.setup.ts`), así que tampoco las entradas redactadas.
+
+**Pruebas.** `AspectsTestApi` (unitarias: lo que registra, mide y responde cada aspecto), `LogAdaptersTestApi` (los adaptadores), `AspectWiringTestApi` (e2e sin base: cada caso de uso del `AppModule` se registra, y solo `SyncProgress` y `GetLeaderboard` se miden) y `UseCaseLogHttpTestApi` (e2e con PostgreSQL: el *correlation id* de la línea es el `instance` de la respuesta de error y el cuerpo de `/v1/auth/*` no aparece).
 
 **Lo propio de HTTP queda en NestJS** (no es AOP sobre casos de uso, sino tubería web):
 

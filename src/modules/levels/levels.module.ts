@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import type { ILevelRepository } from './application/level-repository.js';
 import type { ILevelSchemaChecker } from './application/level-schema-checker.js';
 import { LevelValidator } from './application/level-validator.js';
@@ -30,16 +32,21 @@ import { LevelsController } from './presentation/levels.controller.js';
     { provide: LEVEL_CATALOG, useExisting: PrismaLevelCatalog },
     {
       provide: LIST_LEVELS,
-      inject: [LEVEL_REPOSITORY],
-      useFactory: (levels: ILevelRepository) => new ListLevelsUseCase(levels),
+      inject: [LEVEL_REPOSITORY, USE_CASE_ASPECTS],
+      useFactory: (levels: ILevelRepository, aspects: UseCaseAspects) =>
+        aspects.logged('ListLevels', new ListLevelsUseCase(levels)),
     },
     // The schema is read and compiled once, when the application starts
     { provide: LEVEL_SCHEMA_CHECKER, useFactory: () => AjvLevelSchemaChecker.create() },
     {
       provide: UPSERT_LEVEL,
-      inject: [LEVEL_SCHEMA_CHECKER, LEVEL_REPOSITORY],
-      useFactory: (schema: ILevelSchemaChecker, levels: ILevelRepository) =>
-        new UpsertLevelUseCase(new LevelValidator(schema), levels),
+      inject: [LEVEL_SCHEMA_CHECKER, LEVEL_REPOSITORY, USE_CASE_ASPECTS],
+      useFactory: (
+        schema: ILevelSchemaChecker,
+        levels: ILevelRepository,
+        aspects: UseCaseAspects,
+      ) =>
+        aspects.logged('UpsertLevel', new UpsertLevelUseCase(new LevelValidator(schema), levels)),
     },
   ],
   exports: [LEVEL_REPOSITORY, LEVEL_CATALOG],

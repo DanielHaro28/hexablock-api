@@ -21,10 +21,14 @@ export interface AppConfig {
   readonly throttleAuthLimit: number;
   /** Reverse proxies in front of the API (Caddy = 1), so the client IP is read from X-Forwarded-For. 0 = none. */
   readonly trustProxyHops: number;
+  /** A run of `SyncProgress` or `GetLeaderboard` that takes longer is reported as a warning (D-247). */
+  readonly metricsBudgetMs: number;
 }
 
 export const MIN_JWT_SECRET_BYTES = 32;
 export const MAX_JWT_LIFETIME_SECONDS = 86_400;
+/** The budget of `MetricsAspect` when `METRICS_BUDGET_MS` is not set (D-247). */
+export const DEFAULT_METRICS_BUDGET_MS = 500;
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'test', 'production'];
 const PROBLEM_BASE_URI_PATTERN = /^https:\/\/[^/\s]+\/problems\/$/;
@@ -92,6 +96,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   const throttleLimit = integer('THROTTLE_LIMIT', 100, 1, 10_000);
   const throttleAuthLimit = integer('THROTTLE_AUTH_LIMIT', 5, 1, 1_000);
   const trustProxyHops = integer('TRUST_PROXY_HOPS', 0, 0, 5);
+  const metricsBudgetMs = integer('METRICS_BUDGET_MS', DEFAULT_METRICS_BUDGET_MS, 1, 60_000);
 
   if (problems.length > 0) throw new ConfigError(problems);
 
@@ -105,5 +110,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     throttleLimit,
     throttleAuthLimit,
     trustProxyHops,
+    metricsBudgetMs,
   };
 }

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { JwtModule } from '@nestjs/jwt';
 import type { AppConfig } from '../../common/config/app-config.js';
 import { APP_CONFIG } from '../../common/config/config.module.js';
@@ -41,15 +43,27 @@ import { AuthController } from './presentation/auth.controller.js';
     { provide: TOKEN_VERIFIER, useExisting: JwtTokenVerifier },
     {
       provide: REGISTER_USER,
-      inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_ISSUER],
-      useFactory: (users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer) =>
-        new RegisterUserUseCase(users, hasher, tokens),
+      inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_ISSUER, USE_CASE_ASPECTS],
+      // SEC-WEB-06: the body of /v1/auth/* is never logged, not even redacted
+      useFactory: (
+        users: IUserRepository,
+        hasher: IPasswordHasher,
+        tokens: ITokenIssuer,
+        aspects: UseCaseAspects,
+      ) =>
+        aspects.logged('RegisterUser', new RegisterUserUseCase(users, hasher, tokens), {
+          logInput: false,
+        }),
     },
     {
       provide: LOGIN_USER,
-      inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_ISSUER],
-      useFactory: (users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer) =>
-        new LoginUseCase(users, hasher, tokens),
+      inject: [USER_REPOSITORY, PASSWORD_HASHER, TOKEN_ISSUER, USE_CASE_ASPECTS],
+      useFactory: (
+        users: IUserRepository,
+        hasher: IPasswordHasher,
+        tokens: ITokenIssuer,
+        aspects: UseCaseAspects,
+      ) => aspects.logged('Login', new LoginUseCase(users, hasher, tokens), { logInput: false }),
     },
   ],
   // `TOKEN_VERIFIER` is exported for the global guard of `AppModule`.

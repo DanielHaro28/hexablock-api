@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
-import { configureApp } from './app.setup.js';
+import { configureApp, logLevelsFor } from './app.setup.js';
 import type { AppConfig } from './common/config/app-config.js';
 import { APP_CONFIG } from './common/config/config.module.js';
 
@@ -17,6 +17,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const config = app.get<AppConfig>(APP_CONFIG);
+  app.useLogger(logLevelsFor(config.nodeEnv));
   await configureApp(app, config);
   await app.listen(config.port);
   new Logger('Bootstrap').log(`API listening on port ${config.port}`);
