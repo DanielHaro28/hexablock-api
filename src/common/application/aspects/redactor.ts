@@ -9,6 +9,8 @@
  *   (`password: x`, `token=x`) become the mask.
  * - Objects and arrays are redacted inside, and so are the keys of an object. A `Date` is kept as its ISO text.
  * - Numbers, flags, `null` and `undefined` stay as they are.
+ * - A text longer than {@link Redactor.maxText} characters becomes the mask without being read, and every pattern
+ *   has bounded repetitions: redacting takes linear time, so a large body cannot block the API (SEC-API-04).
  *
  * The display name is not a secret: it is public in the ranking (D-163).
  */
@@ -18,6 +20,9 @@ export class Redactor {
 
   /** How deep an object is redacted; deeper values become the mask, so a cycle cannot loop forever. */
   private static readonly maxDepth = 8;
+
+  /** The longest text that is read; a longer one is hidden whole. */
+  static readonly maxText = 512;
 
   private static readonly secretKeys = [
     'pass',
@@ -36,11 +41,11 @@ export class Redactor {
   ];
 
   private static readonly keySeparators = /[_\-\s]/g;
-  private static readonly jwt = /eyJ[\w-]+\.[\w-]+\.[\w-]*/g;
-  private static readonly bearer = /\b(Bearer)\s+[^\s,;)\]}]+/gi;
-  private static readonly email = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+  private static readonly jwt = /eyJ[\w-]{1,512}\.[\w-]{1,512}\.[\w-]{0,512}/g;
+  private static readonly bearer = /\b(Bearer)\s{1,8}[^\s,;)\]}]{1,512}/gi;
+  private static readonly email = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
   private static readonly secretField =
-    /\b(\w*(?:pass|pwd|token|secret|auth|jwt|cookie|credential|api_?key|refresh)\w*)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;)\]}]+)/gi;
+    /\b(\w{0,32}(?:pass|pwd|token|secret|auth|jwt|cookie|credential|api_?key|refresh)\w{0,32})(\s{0,8}[:=]\s{0,8})("[^"]{0,512}"|'[^']{0,512}'|[^\s,;)\]}]{1,512})/gi;
 
   /** `value` with its secrets replaced by the mask; `value` is not changed. */
   redact(value: unknown): unknown {
@@ -49,6 +54,7 @@ export class Redactor {
 
   /** `text` with its e-mails, tokens and secret fields replaced by the mask. */
   redactText(text: string): string {
+    if (text.length > Redactor.maxText) return Redactor.mask;
     return text
       .replace(Redactor.jwt, Redactor.mask)
       .replace(Redactor.bearer, `$1 ${Redactor.mask}`)

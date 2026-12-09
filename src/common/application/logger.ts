@@ -6,6 +6,8 @@ export type LogData = Readonly<Record<string, unknown>>;
  * (D-42). The adapter adds the correlation id of the request (D-248), so layer 2 does not need to know it.
  */
 export interface ILogger {
+  /** Whether a debug line would be written. Data that is costly to build is built only when it is (SEC-API-04). */
+  isDebugEnabled(): boolean;
   debug(message: string, data?: LogData): void;
   info(message: string, data?: LogData): void;
   warn(message: string, data?: LogData): void;

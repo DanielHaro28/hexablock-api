@@ -29,6 +29,39 @@ describe('D-248 · NestLogger', () => {
     log.thenTheLineIs('debug', 'PublishBundledLevels started instance=-');
   });
 
+  it('should_write_a_mark_instead_of_the_data_when_the_data_cannot_be_printed', () => {
+    // Arrange
+    const log = new LogAdaptersTestApi();
+
+    // Act
+    log.whenAUseCaseLogsDataThatCannotBePrinted('Login finished');
+
+    // Assert
+    log.thenTheLineIs('log', 'Login finished {"unprintable":true} instance=-');
+  });
+
+  it('should_say_debug_lines_are_not_written_when_the_nest_logger_leaves_out_debug', () => {
+    // Arrange
+    const log = new LogAdaptersTestApi().givenTheNestLoggerLeavesOutDebug();
+
+    // Act
+    log.whenAskedWhetherDebugLinesAreWritten();
+
+    // Assert
+    log.thenTheAnswerAboutDebugIs(false);
+  });
+
+  it('should_say_debug_lines_are_written_when_the_nest_logger_writes_debug', () => {
+    // Arrange
+    const log = new LogAdaptersTestApi();
+
+    // Act
+    log.whenAskedWhetherDebugLinesAreWritten();
+
+    // Assert
+    log.thenTheAnswerAboutDebugIs(true);
+  });
+
   it('should_write_a_warning_when_a_use_case_warns', () => {
     // Arrange
     const log = new LogAdaptersTestApi().givenARequestWithTheId('id-1');

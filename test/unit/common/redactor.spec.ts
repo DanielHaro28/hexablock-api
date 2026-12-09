@@ -92,6 +92,44 @@ describe('SEC-WEB-06 · Redactor', () => {
     expect(redacted).toContain('"***"');
   });
 
+  it('should_hide_a_text_whole_when_it_is_longer_than_the_limit', () => {
+    // Arrange
+    const text = 'a'.repeat(Redactor.maxText + 1);
+
+    // Act
+    const redacted = redactor.redactText(text);
+
+    // Assert
+    expect(redacted).toBe('***');
+  });
+});
+
+describe('SEC-API-04 · Redactor', () => {
+  const redactor = new Redactor();
+
+  it.each([
+    ['one text of 100 KB', 'a'.repeat(100_000)],
+    ['texts just under the limit that look like e-mails', Array(200).fill('a'.repeat(511))],
+    [
+      'texts just under the limit that look like secret fields',
+      Array(200).fill('pass'.repeat(127)),
+    ],
+    ['texts of many e-mails without a domain', Array(200).fill('a@'.repeat(255))],
+  ])('should_redact_a_body_of_100_kb_in_little_time_when_it_has_%s', (_case, body) => {
+    // Arrange
+    const started = performance.now();
+
+    // Act
+    redactor.redact({ body });
+
+    // Assert
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+});
+
+describe('SEC-WEB-06 · Redactor input', () => {
+  const redactor = new Redactor();
+
   it('should_not_change_the_input_when_it_redacts_it', () => {
     // Arrange
     const input = { password: 'p' };
