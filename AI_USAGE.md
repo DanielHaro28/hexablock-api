@@ -813,6 +813,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
 
+### IA-231 · Pruebas de integración de la API con la arquitectura de pruebas del curso (api #85, T-20) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 09-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración la hizo un subagente del mismo modelo con su propia base de prueba |
+| Prompt | El mismo de IA-229, con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
+| Resultado | **Testing API** (`test/support/api/`): `UserStoreTestApi`, `ProgressStoreTestApi`, `ProgressTransactionsTestApi`, `LevelStoreTestApi`, `LevelSeedTestApi`, `RankingStoreTestApi`, `HealthProbeTestApi` y `DataModelTestApi`, sobre `integration-database.ts`, que vacía la base al empezar cada prueba y la cierra al final. **Mothers:** métodos nuevos en `UserMother`, `ProgressMother`, `LevelMother` y `BestAttemptMother`, sin cambiar los que había. **Pruebas:** los 10 archivos de `test/integration/` migrados; 67 pruebas antes y después, con los mismos nombres e IDs, y en verde también en orden aleatorio (`--randomize`). **CI:** regla de ESLint que prohíbe `new Prisma…(` en `test/integration/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §5.1 |
+| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió que, si crecen, `LevelStoreTestApi` y `ProgressTransactionsTestApi` separen las comprobaciones de la base de datos de las acciones. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
+| Lecciones | Cada subagente necesitó su propia base de PostgreSQL: dos suites que vacían la misma base a la vez se rompen entre sí. También hizo falta una carpeta propia para los archivos de comparación de nombres; con una compartida, un subagente pisó la línea base del otro y tuvo que reconstruirla desde `git show HEAD:` |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia

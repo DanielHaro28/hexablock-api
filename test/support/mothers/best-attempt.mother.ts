@@ -1,4 +1,5 @@
 import type { RankingScope } from '../../../src/modules/leaderboard/application/best-attempt-reader.js';
+import type { BestAttemptRecord } from '../../../src/modules/progress/application/transaction-runner.js';
 import type { StoredResult } from '../in-memory-best-attempt-reader.js';
 
 /** The same date for everyone, unless a test is about the tie on the date (RN-COM-105). */
@@ -73,6 +74,46 @@ export class BestAttemptMother {
     scope?: RankingScope;
   } = {}): StoredResult {
     return BestAttemptMother.of(player, scope, { completedLevels, totalStars });
+  }
+
+  /** A result with every value set, so it fits the ranking of any kind (ARQ-04-API §4). */
+  static withEveryValue({
+    stars = 3,
+    timeMs = 50000,
+    moves = 4,
+    score = 240,
+    scope = BestAttemptMother.fitHex003,
+    ...player
+  }: Player & {
+    stars?: number;
+    timeMs?: number;
+    moves?: number;
+    score?: number;
+    scope?: RankingScope;
+  } = {}): StoredResult {
+    return BestAttemptMother.of(player, scope, { stars, timeMs, moves, score });
+  }
+
+  /** A best attempt as a sync saves it: by default the Hexa Fit level `fit-hex-001`, with 3 stars. */
+  static saved(changes: Partial<BestAttemptRecord> = {}): BestAttemptRecord {
+    return {
+      gameId: 'hexa-fit',
+      topology: 'hex',
+      levelId: 'fit-hex-001',
+      stars: 3,
+      timeMs: 1000,
+      moves: 3,
+      achievedAt: '2026-11-10T14:00:00Z',
+      ...changes,
+    };
+  }
+
+  /** The record of Hexa Lines as a sync saves it: the variant has no levels, so the level id is empty. */
+  static savedRecord({
+    score = 1240,
+    achievedAt = '2026-11-12T18:30:00Z',
+  }: { score?: number; achievedAt?: string } = {}): BestAttemptRecord {
+    return { gameId: 'hexa-lines', topology: 'hex', levelId: '', score, achievedAt };
   }
 
   private static of(
