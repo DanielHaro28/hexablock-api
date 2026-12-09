@@ -8,7 +8,14 @@ import { RequestContext } from './request-context.js';
  * The data arrives already redacted by `LoggingAspect`.
  */
 export class NestLogger implements ILogger {
-  constructor(private readonly sink: LoggerService = new Logger('UseCase')) {}
+  constructor(
+    private readonly sink: LoggerService = new Logger('UseCase'),
+    private readonly debugEnabled: () => boolean = () => Logger.isLevelEnabled('debug'),
+  ) {}
+
+  isDebugEnabled(): boolean {
+    return this.debugEnabled();
+  }
 
   debug(message: string, data?: LogData): void {
     this.sink.debug?.(this.line(message, data));
@@ -23,7 +30,16 @@ export class NestLogger implements ILogger {
   }
 
   private line(message: string, data: LogData | undefined): string {
-    const fields = data === undefined ? '' : ` ${JSON.stringify(data)}`;
-    return `${message}${fields} instance=${RequestContext.correlationId() ?? '-'}`;
+    return `${message}${NestLogger.fields(data)} instance=${RequestContext.correlationId() ?? '-'}`;
+  }
+
+  /** The data as JSON. It never throws: a line that cannot be written must not break the request. */
+  private static fields(data: LogData | undefined): string {
+    if (data === undefined) return '';
+    try {
+      return ` ${JSON.stringify(data)}`;
+    } catch {
+      return ' {"unprintable":true}';
+    }
   }
 }

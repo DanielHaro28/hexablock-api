@@ -28,10 +28,16 @@ package "Capa 2 · Casos de uso (application/)" {
   class LoggingAspect<I, O> <<Decorator>> <<AOP>> {
     - inner: UseCase<I, O>
     - logger: ILogger
+    - clock: IClock
+    - name: string
+    - options: LoggingOptions
   }
   class MetricsAspect<I, O> <<Decorator>> <<AOP>> {
     - inner: UseCase<I, O>
     - metrics: IMetrics
+    - clock: IClock
+    - name: string
+    - budgetMilliseconds: number
   }
   class CacheAspect<I, O> <<Proxy>> <<AOP>> {
     - inner: UseCase<I, O>

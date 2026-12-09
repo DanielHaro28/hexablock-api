@@ -32,6 +32,29 @@ describe('D-42 · LoggingAspect', () => {
     aspects.thenALineSays('warn', 'Login failed', { ms: 3, error: 'UnauthorizedError' });
   });
 
+  it('should_answer_what_the_use_case_answered_when_the_log_is_broken', async () => {
+    // Arrange
+    const aspects = new AspectsTestApi().givenTheLogIsBroken();
+
+    // Act
+    await aspects.whenItRunsLogged();
+
+    // Assert
+    aspects.thenItAnswersWhatTheUseCaseAnswered();
+  });
+
+  it('should_throw_the_error_of_the_use_case_when_it_fails_and_the_log_is_broken', async () => {
+    // Arrange
+    const error = new Error('the database is down');
+    const aspects = new AspectsTestApi().givenTheLogIsBroken().givenTheUseCaseFailsWith(error);
+
+    // Act
+    await aspects.whenItRunsLogged();
+
+    // Assert
+    aspects.thenTheSameErrorReachesTheCaller(error);
+  });
+
   it('should_not_log_the_message_of_the_error_when_the_use_case_fails', async () => {
     // Arrange
     const aspects = new AspectsTestApi().givenTheUseCaseFailsWith(
@@ -63,6 +86,17 @@ describe('SEC-WEB-06', () => {
       AspectsTestApi.password,
       AspectsTestApi.token,
     );
+  });
+
+  it('should_not_redact_or_log_the_input_when_debug_lines_are_not_written', async () => {
+    // Arrange
+    const aspects = new AspectsTestApi().givenDebugLinesAreNotWritten();
+
+    // Act
+    await aspects.whenItRunsLogged();
+
+    // Assert
+    aspects.thenTheStartLineHasNoData();
   });
 
   it('should_log_no_input_at_all_when_the_use_case_serves_an_auth_route', async () => {

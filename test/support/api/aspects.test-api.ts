@@ -69,6 +69,17 @@ export class AspectsTestApi {
     return this;
   }
 
+  /** As in production, where the log leaves out debug lines. */
+  givenDebugLinesAreNotWritten(): this {
+    this.logger.debugEnabled = false;
+    return this;
+  }
+
+  givenTheLogIsBroken(): this {
+    this.logger.broken = true;
+    return this;
+  }
+
   /** As the use cases of `/v1/auth/*` (SEC-WEB-06). */
   givenItsInputIsNeverLogged(): this {
     this.logInput = false;

@@ -12,16 +12,33 @@ export interface LogLine {
 export class RecordingLogger implements ILogger {
   readonly lines: LogLine[] = [];
 
+  /** Whether debug lines are written, as outside production. */
+  debugEnabled = true;
+
+  /** Whether writing a line fails, as a broken log would. */
+  broken = false;
+
+  isDebugEnabled(): boolean {
+    return this.debugEnabled;
+  }
+
   debug(message: string, data?: LogData): void {
+    this.failIfBroken();
     this.lines.push({ level: 'debug', message, data });
   }
 
   info(message: string, data?: LogData): void {
+    this.failIfBroken();
     this.lines.push({ level: 'info', message, data });
   }
 
   warn(message: string, data?: LogData): void {
+    this.failIfBroken();
     this.lines.push({ level: 'warn', message, data });
+  }
+
+  private failIfBroken(): void {
+    if (this.broken) throw new Error('the log is broken');
   }
 
   /** Everything logged, as one text, to check that a secret appears nowhere. */

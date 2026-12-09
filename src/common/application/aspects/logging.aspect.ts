@@ -14,7 +14,7 @@ export interface LoggingOptions {
 /**
  * Decorator that logs every run of a use case (D-42, ARQ-03-API §4, SEC-WEB-06):
  *
- * - `<name> started` (debug), with the input redacted by {@link Redactor};
+ * - `<name> started` (debug), with the input redacted by {@link Redactor} when debug lines are written;
  * - `<name> finished` (info), with the milliseconds it took;
  * - `<name> failed` (warn), with the milliseconds and the name of the error, never its message, which may carry
  *   data. The error is thrown again, so the global exception filter still turns it into the HTTP answer.
@@ -34,21 +34,39 @@ export class LoggingAspect<I, O> implements UseCase<I, O> {
   ) {}
 
   async execute(input: I): Promise<O> {
-    this.logger.debug(
-      `${this.name} started`,
-      this.options.logInput === false ? undefined : { input: LoggingAspect.redactor.redact(input) },
+    // The input is redacted only when the line will be written: not in production (SEC-API-04)
+    const withInput = this.options.logInput !== false && this.logger.isDebugEnabled();
+    this.safely(() =>
+      this.logger.debug(
+        `${this.name} started`,
+        withInput ? { input: LoggingAspect.redactor.redact(input) } : undefined,
+      ),
     );
     const started = this.clock.now().getTime();
+    let output: O;
     try {
-      const output = await this.inner.execute(input);
-      this.logger.info(`${this.name} finished`, { ms: this.clock.now().getTime() - started });
-      return output;
+      output = await this.inner.execute(input);
     } catch (error) {
-      this.logger.warn(`${this.name} failed`, {
-        ms: this.clock.now().getTime() - started,
-        error: error instanceof Error ? error.name : typeof error,
-      });
+      this.safely(() =>
+        this.logger.warn(`${this.name} failed`, {
+          ms: this.clock.now().getTime() - started,
+          error: error instanceof Error ? error.name : typeof error,
+        }),
+      );
       throw error;
+    }
+    this.safely(() =>
+      this.logger.info(`${this.name} finished`, { ms: this.clock.now().getTime() - started }),
+    );
+    return output;
+  }
+
+  /** Writes a line; a log that fails never changes what the use case answers or throws. */
+  private safely(write: () => void): void {
+    try {
+      write();
+    } catch {
+      // Nothing to do: the answer matters more than its log line
     }
   }
 }

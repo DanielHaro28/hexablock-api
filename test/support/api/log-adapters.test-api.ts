@@ -35,13 +35,32 @@ class RecordingSink implements LoggerService {
  */
 export class LogAdaptersTestApi {
   private readonly sink = new RecordingSink();
-  private readonly logger = new NestLogger(this.sink);
+  private debugLevelOn = true;
+  private readonly logger = new NestLogger(this.sink, () => this.debugLevelOn);
   private readonly metrics = new LoggerMetrics(this.logger);
   private correlationId: string | undefined;
+  private debugAnswer: boolean | undefined;
 
   givenARequestWithTheId(correlationId: string): this {
     this.correlationId = correlationId;
     return this;
+  }
+
+  /** As in production, where the Nest logger leaves out the `debug` level. */
+  givenTheNestLoggerLeavesOutDebug(): this {
+    this.debugLevelOn = false;
+    return this;
+  }
+
+  whenAskedWhetherDebugLinesAreWritten(): void {
+    this.debugAnswer = this.logger.isDebugEnabled();
+  }
+
+  /** A use case logs data that JSON cannot print: an object that refers to itself. */
+  whenAUseCaseLogsDataThatCannotBePrinted(message: string): void {
+    const data: Record<string, unknown> = {};
+    data.self = data;
+    this.inRequest(() => this.logger.info(message, data));
   }
 
   whenAUseCaseLogs(level: 'debug' | 'info' | 'warn', message: string, data?: LogData): void {
@@ -54,6 +73,10 @@ export class LogAdaptersTestApi {
 
   whenARunGoesOverBudget(name: string, milliseconds: number, budgetMilliseconds: number): void {
     this.inRequest(() => this.metrics.reportOverBudget(name, milliseconds, budgetMilliseconds));
+  }
+
+  thenTheAnswerAboutDebugIs(expected: boolean): void {
+    expect(this.debugAnswer).toBe(expected);
   }
 
   thenTheLineIs(level: SinkLevel, text: string): void {

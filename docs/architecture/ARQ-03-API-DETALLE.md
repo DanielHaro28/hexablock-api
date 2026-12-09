@@ -109,6 +109,8 @@ Clases decoradoras sobre `UseCase<I, O>`, en `src/common/application/aspects/` (
 
 `Redactor` usa las mismas reglas que el de la app: oculta el valor de una clave que nombra un secreto (`pass`, `token`, `secret`, `auth`, `mail`…, comparando una parte de la clave en minúsculas) y, dentro de cualquier texto, los correos, los JWT, el token después de `Bearer` y el valor después de `password=` o `token:`. El nombre visible no es un secreto (D-163).
 
+**Que el registro no cueste ni rompa nada (SEC-API-04).** La entrada solo se redacta si la línea `debug` se va a escribir (`ILogger.isDebugEnabled()`), así que en producción ni se lee. Cuando se redacta, el tiempo es lineal: un texto de más de 512 caracteres se oculta entero sin leerlo y los patrones tienen repeticiones acotadas, así que un cuerpo de 100 kB no bloquea la API. Si escribir una línea falla, `LoggingAspect` lo ignora: la respuesta o el error del caso de uso no cambian, y `NestLogger` escribe `{"unprintable":true}` en lugar de datos que JSON no puede imprimir.
+
 ```ts
 // src/common/application/aspects/logging.aspect.ts
 export class LoggingAspect<I, O> implements UseCase<I, O> {
@@ -162,7 +164,9 @@ export class LoggingAspect<I, O> implements UseCase<I, O> {
 
 El orden es el mismo que en la app: Cache → Metrics → Logging → caso de uso. Lo de afuera decide si hace falta ejecutar (caché), después se mide y lo más cercano al caso de uso registra. Una página que sale de la caché no se mide ni se registra.
 
-**El *correlation id* (D-248).** `correlationIdMiddleware` lo pone en la petición; `RequestContextInterceptor` lo guarda en un `AsyncLocalStorage` de Node alrededor del controlador, y `NestLogger` lo agrega al final de cada línea (`instance=<id>`, como el registro de accesos y el `instance` de un error). Los casos de uso y la capa 2 no lo ven. Fuera de una petición, como en el *seed*, la línea termina en `instance=-`. En producción el registro no muestra el nivel `debug`, así que tampoco las entradas redactadas (`main.ts`).
+**El *correlation id* (D-248).** `correlationIdMiddleware` lo pone en la petición; `RequestContextInterceptor` lo guarda en un `AsyncLocalStorage` de Node alrededor del controlador, y `NestLogger` lo agrega al final de cada línea (`instance=<id>`, como el registro de accesos y el `instance` de un error). Los casos de uso y la capa 2 no lo ven. Fuera de una petición, como en el *seed*, la línea termina en `instance=-`. En producción el registro no muestra el nivel `debug` (`logLevelsFor` en `app.setup.ts`), así que tampoco las entradas redactadas.
+
+**Pruebas.** `AspectsTestApi` (unitarias: lo que registra, mide y responde cada aspecto), `LogAdaptersTestApi` (los adaptadores), `AspectWiringTestApi` (e2e sin base: cada caso de uso del `AppModule` se registra, y solo `SyncProgress` y `GetLeaderboard` se miden) y `UseCaseLogHttpTestApi` (e2e con PostgreSQL: el *correlation id* de la línea es el `instance` de la respuesta de error y el cuerpo de `/v1/auth/*` no aparece).
 
 **Lo propio de HTTP queda en NestJS** (no es AOP sobre casos de uso, sino tubería web):
 
