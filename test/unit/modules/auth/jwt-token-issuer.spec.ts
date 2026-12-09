@@ -1,61 +1,50 @@
-import { JwtService } from '@nestjs/jwt';
-import { describe, expect, it } from '@jest/globals';
-import type { AppConfig } from '../../../../src/common/config/app-config.js';
-import { JwtTokenIssuer } from '../../../../src/modules/auth/infrastructure/jwt-token-issuer.js';
-
-const SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
-const CONFIG = { jwtSecret: SECRET, jwtExpiresInSeconds: 86_400 } as AppConfig;
-
-function issuer(): JwtTokenIssuer {
-  return new JwtTokenIssuer(new JwtService({ secret: SECRET }), CONFIG);
-}
-
-function decodeHeader(token: string): { alg: string } {
-  const [header = ''] = token.split('.');
-  return JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as { alg: string };
-}
+import { describe, it } from '@jest/globals';
+import { TokenTestApi } from '../../../support/api/token.test-api.js';
+import { UserMother } from '../../../support/mothers/user.mother.js';
 
 describe('SEC-API-02 · JwtTokenIssuer', () => {
   it('should_sign_with_hs256_when_the_token_is_issued', async () => {
+    // Arrange
+    const tokens = new TokenTestApi();
+
     // Act
-    const { accessToken } = await issuer().issue({ userId: 'user-1', role: 'USER' });
+    await tokens.whenATokenIsIssuedFor(UserMother.caller());
 
     // Assert
-    expect(decodeHeader(accessToken).alg).toBe('HS256');
+    tokens.thenItIsSignedWith('HS256');
   });
 
   it('should_expire_in_24_hours_and_say_so_when_the_token_is_issued (D-44)', async () => {
+    // Arrange
+    const tokens = new TokenTestApi();
+
     // Act
-    const { accessToken, expiresIn } = await issuer().issue({ userId: 'user-1', role: 'USER' });
+    await tokens.whenATokenIsIssuedFor(UserMother.caller());
 
     // Assert
-    const payload = await new JwtService({ secret: SECRET }).verifyAsync<{
-      iat: number;
-      exp: number;
-    }>(accessToken, { algorithms: ['HS256'] });
-    expect(expiresIn).toBe(86_400);
-    expect(payload.exp - payload.iat).toBe(86_400);
+    await tokens.thenItLastsAndSaysSo(86_400);
   });
 
   it('should_carry_only_the_user_id_and_the_role_when_the_token_is_issued (SEC-API-01, SEC-API-03)', async () => {
+    // Arrange
+    const tokens = new TokenTestApi();
+    const admin = UserMother.caller({ userId: 'user-1', role: 'ADMIN' });
+
     // Act
-    const { accessToken } = await issuer().issue({ userId: 'user-1', role: 'ADMIN' });
+    await tokens.whenATokenIsIssuedFor(admin);
 
     // Assert
-    const payload = await new JwtService({ secret: SECRET }).verifyAsync<Record<string, unknown>>(
-      accessToken,
-      { algorithms: ['HS256'] },
-    );
-    expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'role', 'sub']);
-    expect(payload).toMatchObject({ sub: 'user-1', role: 'ADMIN' });
+    await tokens.thenItCarriesOnly(admin);
   });
 
   it('should_not_verify_with_another_secret_when_the_token_is_issued', async () => {
+    // Arrange
+    const tokens = new TokenTestApi();
+
     // Act
-    const { accessToken } = await issuer().issue({ userId: 'user-1', role: 'USER' });
+    await tokens.whenATokenIsIssuedFor(UserMother.caller());
 
     // Assert
-    const other = new JwtService({ secret: 'another-secret-with-more-than-32-bytes-9876543210' });
-    await expect(other.verifyAsync(accessToken, { algorithms: ['HS256'] })).rejects.toThrow();
+    await tokens.thenAnotherSecretCannotVerifyIt();
   });
 });
