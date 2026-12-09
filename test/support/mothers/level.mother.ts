@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { ValidatedLevel } from '../../../src/modules/levels/application/level-repository.js';
 import type { FitVariant } from '../../../src/modules/levels/domain/fit-level-rules.js';
 import type { SortVariant } from '../../../src/modules/levels/domain/sort-level-rules.js';
 
@@ -72,6 +73,18 @@ export class LevelMother {
     const [variant = '', topology = ''] = id.split('-');
     const gameId = `hexa-${variant}`;
     return { changeSeq, gameId, topology, level: { id, gameId, topology } };
+  }
+
+  /** A level as `UpsertLevel` hands it to the repository once it is valid, at `version` (its own by default). */
+  static validated(level: LevelJson, version = level['version'] as number): ValidatedLevel {
+    return {
+      id: level['id'] as string,
+      gameId: level['gameId'] as ValidatedLevel['gameId'],
+      topology: level['topology'] as ValidatedLevel['topology'],
+      order: level['order'] as number,
+      version,
+      document: { ...level, version },
+    };
   }
 
   private static changed(file: string, { variant, ...fields }: LevelChanges): LevelJson {
