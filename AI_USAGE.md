@@ -824,6 +824,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ Lo completa el equipo al revisar el PR. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Cada subagente necesitó su propia base de PostgreSQL: dos suites que vacían la misma base a la vez se rompen entre sí. También hizo falta una carpeta propia para los archivos de comparación de nombres; con una compartida, un subagente pisó la línea base del otro y tuvo que reconstruirla desde `git show HEAD:` |
 
+### IA-232 · Pruebas e2e de la API con la arquitectura de pruebas del curso (api #86, T-21) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 09-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración la hicieron dos subagentes del mismo modelo, cada uno con su base de prueba y sus archivos |
+| Prompt | El mismo de IA-229, con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
+| Resultado | **Testing API por área HTTP** (`test/support/api/`): `AccountHttpTestApi`, `ProgressHttpTestApi`, `LeaderboardHttpTestApi`, `LevelsHttpTestApi` y `PlatformHttpTestApi`. Esconden `createTestApp`, `supertest`, los encabezados, el token y la base, y sus `then…` comprueban el estado, el cuerpo y el contrato. **Mothers:** métodos nuevos, sin cambiar los que había. **Pruebas:** los 12 archivos de `test/e2e/` anteriores migrados; 192 pruebas antes y después, con los mismos nombres e IDs (`API-*`, `SEC-*`, `E-COM-*`). Ahora se comprueba contra el contrato cada respuesta de una ruta que está en él, también las del *Arrange*: suma comprobaciones y no quita ninguna. Una prueba de *throttling* dependía de que la anterior hubiera llegado al límite; ahora llega sola en su *Arrange*. **CI:** regla de ESLint que prohíbe importar `supertest` o `createTestApp` en `test/e2e/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §5.1: los tres niveles quedan migrados |
+| Modificaciones del equipo | ⚠️ Lo completa el equipo al revisar el PR. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
+| Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
