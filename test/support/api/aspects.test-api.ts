@@ -80,6 +80,11 @@ export class AspectsTestApi {
     return this;
   }
 
+  givenTheMetricsAreBroken(): this {
+    this.metrics.broken = true;
+    return this;
+  }
+
   /** As the use cases of `/v1/auth/*` (SEC-WEB-06). */
   givenItsInputIsNeverLogged(): this {
     this.logInput = false;

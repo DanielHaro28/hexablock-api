@@ -43,6 +43,32 @@ describe('D-247 · MetricsAspect', () => {
     aspects.thenItIsReportedOverBudget(250);
   });
 
+  it('should_answer_what_the_use_case_answered_when_the_metrics_are_broken', async () => {
+    // Arrange
+    const aspects = new AspectsTestApi()
+      .givenABudgetOf(100)
+      .givenTheUseCaseTakes(250)
+      .givenTheMetricsAreBroken();
+
+    // Act
+    await aspects.whenItRunsMeasured();
+
+    // Assert
+    aspects.thenItAnswersWhatTheUseCaseAnswered();
+  });
+
+  it('should_throw_the_error_of_the_use_case_when_it_fails_and_the_metrics_are_broken', async () => {
+    // Arrange
+    const error = new Error('the database is down');
+    const aspects = new AspectsTestApi().givenTheMetricsAreBroken().givenTheUseCaseFailsWith(error);
+
+    // Act
+    await aspects.whenItRunsMeasured();
+
+    // Assert
+    aspects.thenTheSameErrorReachesTheCaller(error);
+  });
+
   it('should_log_the_measured_use_case_too_when_it_runs_measured', async () => {
     // Arrange
     const aspects = new AspectsTestApi().givenTheUseCaseTakes(7);

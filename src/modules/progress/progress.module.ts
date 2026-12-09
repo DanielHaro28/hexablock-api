@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
 import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CLOCK, type IClock } from '../../common/application/clock.js';
-import { SystemClock } from '../../common/infrastructure/system-clock.js';
 import type { ILevelCatalog } from '../levels/application/level-catalog.js';
 import { LEVEL_CATALOG } from '../levels/levels.tokens.js';
 import { LevelsModule } from '../levels/levels.module.js';
@@ -44,7 +43,6 @@ import {
     { provide: PROGRESS_SCHEMA_CHECKER, useFactory: () => AjvProgressSchemaChecker.create() },
     PrismaTransactionRunner,
     { provide: TRANSACTION_RUNNER, useExisting: PrismaTransactionRunner },
-    { provide: CLOCK, useClass: SystemClock },
     {
       provide: SYNC_PROGRESS,
       inject: [PROGRESS_SCHEMA_CHECKER, LEVEL_CATALOG, TRANSACTION_RUNNER, CLOCK, USE_CASE_ASPECTS],

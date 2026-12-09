@@ -4,7 +4,6 @@ import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CacheAspect } from '../../common/application/aspects/cache.aspect.js';
 import { CLOCK, type IClock } from '../../common/application/clock.js';
 import type { UseCase } from '../../common/application/use-case.js';
-import { SystemClock } from '../../common/infrastructure/system-clock.js';
 import type { ILevelCatalog } from '../levels/application/level-catalog.js';
 import { LEVEL_CATALOG } from '../levels/levels.tokens.js';
 import { LevelsModule } from '../levels/levels.module.js';
@@ -31,8 +30,10 @@ const PAGE_CACHE_ENTRIES = 1000;
 /**
  * Composition root of `leaderboard` (layer 4): the read-only port is wired to its Prisma adapter, and the page is
  * wrapped in the cache before it reaches `GetLeaderboardUseCase`, so the controller does not know there is a cache
- * (ARQ-03-API §4). The order is Cache → Metrics → Logging → use case: a cached page is neither measured nor
- * logged, and `GetLeaderboard`, the costly one, is measured (D-42). The published levels are read through the `ILevelCatalog` that `levels` exports.
+ * (ARQ-03-API §4). `GetLeaderboardPage` is Cache → Logging → use case, so a cached page is not logged.
+ * `GetLeaderboard`, the costly one, is Metrics → Logging → use case and sits outside that cache: it is measured
+ * on every call, also when its page comes from the cache, since it still reads the caller's position and checks
+ * that the level exists (D-42). The published levels are read through the `ILevelCatalog` that `levels` exports.
  */
 @Module({
   imports: [LevelsModule],
@@ -40,7 +41,6 @@ const PAGE_CACHE_ENTRIES = 1000;
   providers: [
     PrismaBestAttemptReader,
     { provide: BEST_ATTEMPT_READER, useExisting: PrismaBestAttemptReader },
-    { provide: CLOCK, useClass: SystemClock },
     {
       provide: GET_LEADERBOARD_PAGE,
       inject: [BEST_ATTEMPT_READER, CLOCK, USE_CASE_ASPECTS],
