@@ -4,28 +4,21 @@ import {
   DEFAULT_SCORE_CAPS,
   PlausibilityPolicy,
 } from '../../../../src/modules/progress/domain/plausibility-policy.js';
+import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 const NOW = new Date('2026-11-25T12:00:00Z');
 const policy = new PlausibilityPolicy(DEFAULT_SCORE_CAPS);
 
-function fit(stars: number, achievedAt = '2026-11-25T11:00:00Z'): Record<string, Section> {
-  return {
-    hex: {
-      kind: 'levels',
-      levels: { 'fit-hex-001': { stars, timeMs: 1000, moves: 3, achievedAt } },
-    },
-  };
-}
+/** The sections of a Hexa Fit level with these stars and date. */
+const fit = (stars: number, achievedAt = '2026-11-25T11:00:00Z') =>
+  ProgressMother.fit({ 'fit-hex-001': { stars, achievedAt } }).sections;
 
-function sort(score: number, achievedAt = '2026-11-25T11:00:00Z'): Record<string, Section> {
-  return {
-    hex: { kind: 'levels', levels: { 'sort-hex-001': { moves: 5, score, achievedAt } } },
-  };
-}
+/** The sections of a Hexa Sort level with this score. */
+const sort = (score: number) => ProgressMother.sort({ 'sort-hex-001': { score } }).sections;
 
-function record(score: number, achievedAt = '2026-11-25T11:00:00Z'): Record<string, Section> {
-  return { hex: { kind: 'highScore', best: { score, achievedAt } } };
-}
+/** The sections of a record with this score and date. */
+const record = (score: number, achievedAt = '2026-11-25T11:00:00Z') =>
+  ProgressMother.record({ score, achievedAt }).sections;
 
 describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
   describe('stars of Hexa Fit', () => {
@@ -41,7 +34,7 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
   });
 
   describe('score under the cap of the variant', () => {
-    it.each<[GameId, Record<string, Section>]>([
+    it.each<[GameId, Readonly<Record<string, Section>>]>([
       ['hexa-lines', record(DEFAULT_SCORE_CAPS['hexa-lines'])],
       ['hexa-merge', record(DEFAULT_SCORE_CAPS['hexa-merge'])],
       ['hexa-sort', sort(DEFAULT_SCORE_CAPS['hexa-sort'])],
@@ -51,7 +44,7 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
       expect(policy.isPlausible(gameId, sections, NOW)).toBe(true);
     });
 
-    it.each<[GameId, Record<string, Section>]>([
+    it.each<[GameId, Readonly<Record<string, Section>>]>([
       ['hexa-lines', record(DEFAULT_SCORE_CAPS['hexa-lines'] + 1)],
       ['hexa-merge', record(DEFAULT_SCORE_CAPS['hexa-merge'] + 1)],
       ['hexa-sort', sort(DEFAULT_SCORE_CAPS['hexa-sort'] + 1)],
@@ -107,15 +100,10 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
   describe('every section and level is checked', () => {
     it('should_reject_the_whole_update_when_one_level_among_many_is_not_plausible', () => {
       // Arrange: fit-hex-001 is fine, fit-hex-002 has 4 stars
-      const sections: Record<string, Section> = {
-        hex: {
-          kind: 'levels',
-          levels: {
-            'fit-hex-001': { stars: 3, timeMs: 1, moves: 1, achievedAt: '2026-11-25T11:00:00Z' },
-            'fit-hex-002': { stars: 4, timeMs: 1, moves: 1, achievedAt: '2026-11-25T11:00:00Z' },
-          },
-        },
-      };
+      const sections = ProgressMother.fit({
+        'fit-hex-001': { stars: 3 },
+        'fit-hex-002': { stars: 4 },
+      }).sections;
 
       // Act + Assert
       expect(policy.isPlausible('hexa-fit', sections, NOW)).toBe(false);
@@ -123,9 +111,9 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
 
     it('should_reject_the_whole_update_when_a_second_topology_is_not_plausible', () => {
       // Arrange
-      const sections: Record<string, Section> = {
+      const sections = {
         ...record(10),
-        square: { kind: 'highScore', best: { score: -1, achievedAt: '2026-11-25T11:00:00Z' } },
+        ...ProgressMother.record({ topology: 'square', score: -1 }).sections,
       };
 
       // Act + Assert

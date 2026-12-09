@@ -7,10 +7,11 @@ import {
   FitLevelRanking,
   type IRankingPolicy,
   LevelsGlobalRanking,
-  type RankedResult,
   RankingPolicies,
   SortLevelRanking,
 } from '../../../../src/modules/leaderboard/domain/ranking-policies.js';
+import type { StoredResult } from '../../../support/in-memory-best-attempt-reader.js';
+import { BestAttemptMother } from '../../../support/mothers/best-attempt.mother.js';
 
 const EXAMPLES = resolve(import.meta.dirname, '../../../../docs/contracts/examples');
 
@@ -20,31 +21,20 @@ function example(file: string): { entries: Record<string, unknown>[] } {
   };
 }
 
-/** Same date for everyone unless a test is about the tie on the date (RN-COM-105). */
-const SAME_TIME = '2026-11-20T10:00:00.000Z';
-
-function result(
-  userId: string,
-  values: Omit<RankedResult, 'userId' | 'achievedAt'>,
-  achievedAt = SAME_TIME,
-) {
-  return { userId, achievedAt, ...values } satisfies RankedResult;
-}
-
 /** The ranking of `results` as the policy orders them, with the entries the contract shows. */
-function rank(policy: IRankingPolicy, results: readonly (RankedResult & { name: string })[]) {
+function rank(policy: IRankingPolicy, results: readonly StoredResult[]) {
   return [...results]
     .sort((a, b) => policy.compare(a, b))
-    .map((row, index) => policy.toEntry(index + 1, row.name, row));
+    .map((row, index) => policy.toEntry(index + 1, row.displayName, row));
 }
 
 describe('E-COM-3 · the order of a ranking by level (RN-COM-102, 103)', () => {
   it('should_give_the_ranking_of_the_example_when_three_players_complete_a_hexa_fit_level', () => {
     // Arrange: the table of E-COM-3; Caro is faster but has fewer stars
     const players = [
-      { name: 'Ana', ...result('ana', { stars: 3, timeMs: 50000, moves: 4 }) },
-      { name: 'Beto', ...result('beto', { stars: 3, timeMs: 50000, moves: 3 }) },
-      { name: 'Caro', ...result('caro', { stars: 2, timeMs: 30000, moves: 6 }) },
+      BestAttemptMother.fitLevel({ name: 'Ana', stars: 3, timeMs: 50000, moves: 4 }),
+      BestAttemptMother.fitLevel({ name: 'Beto', stars: 3, timeMs: 50000, moves: 3 }),
+      BestAttemptMother.fitLevel({ name: 'Caro', stars: 2, timeMs: 30000, moves: 6 }),
     ];
 
     // Act
@@ -57,9 +47,9 @@ describe('E-COM-3 · the order of a ranking by level (RN-COM-102, 103)', () => {
   it('should_give_the_ranking_of_the_example_when_three_players_complete_a_hexa_sort_level', () => {
     // Arrange: Caro uses fewer moves; the score only breaks the tie of Ana and Beto
     const players = [
-      { name: 'Ana', ...result('ana', { moves: 12, score: 240 }) },
-      { name: 'Beto', ...result('beto', { moves: 12, score: 265 }) },
-      { name: 'Caro', ...result('caro', { moves: 10, score: 224 }) },
+      BestAttemptMother.sortLevel({ name: 'Ana', moves: 12, score: 240 }),
+      BestAttemptMother.sortLevel({ name: 'Beto', moves: 12, score: 265 }),
+      BestAttemptMother.sortLevel({ name: 'Caro', moves: 10, score: 224 }),
     ];
 
     // Act
@@ -74,8 +64,8 @@ describe('RN-COM-101 · EndlessRanking', () => {
   it('should_put_the_highest_record_first_when_the_variant_has_no_levels', () => {
     // Arrange
     const players = [
-      { name: 'Ana', ...result('ana', { score: 860 }) },
-      { name: 'Beto', ...result('beto', { score: 1240 }) },
+      BestAttemptMother.record({ name: 'Ana', score: 860 }),
+      BestAttemptMother.record({ name: 'Beto', score: 1240 }),
     ];
 
     // Act
@@ -93,9 +83,9 @@ describe('RN-COM-104 · LevelsGlobalRanking', () => {
   it('should_order_by_completed_levels_and_then_by_total_stars_when_the_variant_is_hexa_fit', () => {
     // Arrange: Ana and Beto completed the same levels; Beto has more stars
     const players = [
-      { name: 'Ana', ...result('ana', { completedLevels: 5, totalStars: 11 }) },
-      { name: 'Beto', ...result('beto', { completedLevels: 5, totalStars: 14 }) },
-      { name: 'Caro', ...result('caro', { completedLevels: 7, totalStars: 9 }) },
+      BestAttemptMother.levelsGlobal({ name: 'Ana', completedLevels: 5, totalStars: 11 }),
+      BestAttemptMother.levelsGlobal({ name: 'Beto', completedLevels: 5, totalStars: 14 }),
+      BestAttemptMother.levelsGlobal({ name: 'Caro', completedLevels: 7, totalStars: 9 }),
     ];
 
     // Act
@@ -112,14 +102,18 @@ describe('RN-COM-104 · LevelsGlobalRanking', () => {
   it('should_ignore_the_stars_and_not_show_them_when_the_variant_is_hexa_sort', () => {
     // Arrange: Hexa Sort has no stars; the totals are only there to prove they are not read
     const players = [
-      {
+      BestAttemptMother.levelsGlobal({
         name: 'Ana',
-        ...result('ana', { completedLevels: 5, totalStars: 99 }, '2026-11-20T12:00:00.000Z'),
-      },
-      {
+        completedLevels: 5,
+        totalStars: 99,
+        achievedAt: '2026-11-20T12:00:00.000Z',
+      }),
+      BestAttemptMother.levelsGlobal({
         name: 'Beto',
-        ...result('beto', { completedLevels: 5, totalStars: 0 }, '2026-11-20T09:00:00.000Z'),
-      },
+        completedLevels: 5,
+        totalStars: 0,
+        achievedAt: '2026-11-20T09:00:00.000Z',
+      }),
     ];
 
     // Act
@@ -134,17 +128,35 @@ describe('RN-COM-104 · LevelsGlobalRanking', () => {
 });
 
 describe('RN-COM-105 · ties on every criterion', () => {
-  it.each<[string, IRankingPolicy, Omit<RankedResult, 'userId' | 'achievedAt'>]>([
-    ['highScore', new EndlessRanking(), { score: 500 }],
-    ['fitLevel', new FitLevelRanking(), { stars: 3, timeMs: 40000, moves: 5 }],
-    ['sortLevel', new SortLevelRanking(), { moves: 9, score: 300 }],
-    ['levelsGlobal', new LevelsGlobalRanking(true), { completedLevels: 3, totalStars: 8 }],
+  it.each<[string, IRankingPolicy, (name: string, achievedAt: string) => StoredResult]>([
+    [
+      'highScore',
+      new EndlessRanking(),
+      (name, achievedAt) => BestAttemptMother.record({ name, achievedAt, score: 500 }),
+    ],
+    [
+      'fitLevel',
+      new FitLevelRanking(),
+      (name, achievedAt) =>
+        BestAttemptMother.fitLevel({ name, achievedAt, stars: 3, timeMs: 40000, moves: 5 }),
+    ],
+    [
+      'sortLevel',
+      new SortLevelRanking(),
+      (name, achievedAt) => BestAttemptMother.sortLevel({ name, achievedAt, moves: 9, score: 300 }),
+    ],
+    [
+      'levelsGlobal',
+      new LevelsGlobalRanking(true),
+      (name, achievedAt) =>
+        BestAttemptMother.levelsGlobal({ name, achievedAt, completedLevels: 3, totalStars: 8 }),
+    ],
   ])(
     'should_put_first_who_achieved_it_earlier_when_two_%s_results_tie',
-    (_kind, policy, values) => {
+    (_kind, policy, resultOf) => {
       // Arrange
-      const later = { name: 'Ana', ...result('ana', values, '2026-11-20T12:00:00.000Z') };
-      const earlier = { name: 'Beto', ...result('beto', values, '2026-11-20T09:00:00.000Z') };
+      const later = resultOf('Ana', '2026-11-20T12:00:00.000Z');
+      const earlier = resultOf('Beto', '2026-11-20T09:00:00.000Z');
 
       // Act
       const entries = rank(policy, [later, earlier]);
@@ -157,8 +169,8 @@ describe('RN-COM-105 · ties on every criterion', () => {
   it('should_order_by_user_id_when_two_results_tie_also_on_the_date', () => {
     // Arrange: the positions must be unique and stable (ARQ-04-API §4)
     const policy = new EndlessRanking();
-    const b = { name: 'Beto', ...result('b-user', { score: 500 }) };
-    const a = { name: 'Ana', ...result('a-user', { score: 500 }) };
+    const b = BestAttemptMother.record({ name: 'Beto', userId: 'b-user', score: 500 });
+    const a = BestAttemptMother.record({ name: 'Ana', userId: 'a-user', score: 500 });
 
     // Act
     const entries = rank(policy, [b, a]);

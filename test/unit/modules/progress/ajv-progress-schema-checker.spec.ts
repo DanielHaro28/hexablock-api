@@ -1,33 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { beforeAll, describe, expect, it } from '@jest/globals';
-import { AjvProgressSchemaChecker } from '../../../../src/modules/progress/infrastructure/ajv-progress-schema-checker.js';
-
-const EXAMPLES = resolve(import.meta.dirname, '../../../../docs/contracts/examples');
-
-type Json = Record<string, unknown>;
-
-function example(file: string): Json {
-  return JSON.parse(readFileSync(resolve(EXAMPLES, file), 'utf8')) as Json;
-}
-
-const FIT_ATTEMPT = { stars: 3, timeMs: 1000, moves: 3, achievedAt: '2026-11-10T14:00:00Z' };
-const SORT_ATTEMPT = { moves: 5, score: 100, achievedAt: '2026-11-10T14:00:00Z' };
+import { describe, it } from '@jest/globals';
+import { ProgressSchemaTestApi } from '../../../support/api/progress-schema.test-api.js';
+import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 describe('RN-COM-86 · AjvProgressSchemaChecker (progress.schema.json)', () => {
-  let checker: AjvProgressSchemaChecker;
-
-  beforeAll(async () => {
-    checker = await AjvProgressSchemaChecker.create();
-  });
-
   describe('the body of the update (progressUpdate)', () => {
-    it('should_accept_the_body_when_it_is_the_example_with_only_the_changed_level', () => {
+    it('should_accept_the_body_when_it_is_the_example_with_only_the_changed_level', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
       // Act
-      const errors = checker.checkUpdate(example('sync.progress-update.json'));
+      await schema.whenTheUpdateIsChecked(ProgressMother.changedLevel());
 
       // Assert
-      expect(errors).toEqual([]);
+      schema.thenItIsAccepted();
     });
 
     it.each([
@@ -35,137 +20,135 @@ describe('RN-COM-86 · AjvProgressSchemaChecker (progress.schema.json)', () => {
       ['an empty sections object', { sections: {} }, '/sections', 'too-short'],
       [
         'a field that is not allowed',
-        {
-          sections: {
-            hex: { kind: 'highScore', best: { score: 1, achievedAt: '2026-11-10T14:00:00Z' } },
-          },
-          userId: 'x',
-        },
+        { sections: ProgressMother.record().sections, userId: 'x' },
         '/userId',
         'not-allowed',
       ],
       [
         'an unknown topology',
-        {
-          sections: {
-            triangle: { kind: 'highScore', best: { score: 1, achievedAt: '2026-11-10T14:00:00Z' } },
-          },
-        },
+        { sections: ProgressMother.record({ topology: 'triangle' }).sections },
         '/sections',
         'invalid-key',
       ],
     ])(
       'should_report_the_field_and_the_rule_when_the_body_has_%s',
-      (_label, body, pointer, code) => {
+      async (_label, body, pointer, code) => {
+        // Arrange
+        const schema = new ProgressSchemaTestApi();
+
         // Act
-        const errors = checker.checkUpdate(body);
+        await schema.whenTheBodyIsChecked(body);
 
         // Assert
-        expect(errors).toContainEqual({ pointer, code });
+        schema.thenItReports({ pointer, code });
       },
     );
 
-    it.each([null, 'sections', 7, []])('should_report_the_whole_body_when_it_is_%j', (body) => {
+    it.each([null, 'sections', 7, []])(
+      'should_report_the_whole_body_when_it_is_%j',
+      async (body) => {
+        // Arrange
+        const schema = new ProgressSchemaTestApi();
+
+        // Act
+        await schema.whenTheBodyIsChecked(body);
+
+        // Assert
+        schema.thenItIsRejected();
+      },
+    );
+
+    it('should_report_a_stars_value_out_of_range_when_a_fit_attempt_has_4_stars', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
       // Act
-      const errors = checker.checkUpdate(body);
+      await schema.whenTheUpdateIsChecked(ProgressMother.fit({ 'fit-hex-001': { stars: 4 } }));
 
       // Assert
-      expect(errors.length).toBeGreaterThan(0);
+      schema.thenItIsRejected();
     });
 
-    it('should_report_a_stars_value_out_of_range_when_a_fit_attempt_has_4_stars', () => {
+    it('should_never_repeat_the_values_that_were_sent_when_the_body_is_not_valid', async () => {
       // Arrange
-      const body = {
-        sections: {
-          hex: { kind: 'levels', levels: { 'fit-hex-001': { ...FIT_ATTEMPT, stars: 4 } } },
-        },
-      };
+      const schema = new ProgressSchemaTestApi();
 
       // Act
-      const errors = checker.checkUpdate(body);
+      await schema.whenTheBodyIsChecked({ sections: {}, secret: 'SECRET-VALUE' });
 
       // Assert
-      expect(errors.length).toBeGreaterThan(0);
-    });
-
-    it('should_never_repeat_the_values_that_were_sent_when_the_body_is_not_valid', () => {
-      // Arrange
-      const body = { sections: {}, secret: 'SECRET-VALUE' };
-
-      // Act
-      const errors = checker.checkUpdate(body);
-
-      // Assert
-      expect(JSON.stringify(errors)).not.toContain('SECRET');
+      schema.thenTheErrorsNeverShow('SECRET');
     });
   });
 
   describe('the progress that results for the variant of the route (gameProgress)', () => {
-    it('should_accept_the_examples_when_the_shape_is_the_one_of_the_variant', () => {
-      // Act + Assert
-      expect(checker.checkGameProgress(example('E-COM-2.device.progress.json'))).toEqual([]);
-      expect(checker.checkGameProgress(example('lines.progress.json'))).toEqual([]);
+    it('should_accept_the_examples_when_the_shape_is_the_one_of_the_variant', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
+      // Act
+      await schema.whenTheProgressIsChecked(ProgressMother.device(), ProgressMother.linesExample());
+
+      // Assert
+      schema.thenItIsAccepted();
     });
 
-    it('should_reject_fit_levels_when_the_variant_is_hexa_lines', () => {
+    it('should_reject_fit_levels_when_the_variant_is_hexa_lines', async () => {
       // Arrange: the sections of the Fit example under the gameId of Lines
-      const progress = { ...example('E-COM-2.device.progress.json'), gameId: 'hexa-lines' };
+      const schema = new ProgressSchemaTestApi();
 
       // Act
-      const errors = checker.checkGameProgress(progress);
+      await schema.whenTheProgressIsChecked({ ...ProgressMother.device(), gameId: 'hexa-lines' });
 
       // Assert
-      expect(errors.length).toBeGreaterThan(0);
+      schema.thenItIsRejected();
     });
 
-    it('should_reject_a_record_when_the_variant_is_hexa_fit', () => {
+    it('should_reject_a_record_when_the_variant_is_hexa_fit', async () => {
       // Arrange
-      const progress = { ...example('lines.progress.json'), gameId: 'hexa-fit' };
+      const schema = new ProgressSchemaTestApi();
 
       // Act
-      const errors = checker.checkGameProgress(progress);
-
-      // Assert
-      expect(errors.length).toBeGreaterThan(0);
-    });
-
-    it('should_reject_sort_attempts_when_the_variant_is_hexa_fit', () => {
-      // Arrange
-      const progress = {
+      await schema.whenTheProgressIsChecked({
+        ...ProgressMother.linesExample(),
         gameId: 'hexa-fit',
-        sections: { hex: { kind: 'levels', levels: { 'sort-hex-001': SORT_ATTEMPT } } },
-      };
-
-      // Act
-      const errors = checker.checkGameProgress(progress);
+      });
 
       // Assert
-      expect(errors.length).toBeGreaterThan(0);
+      schema.thenItIsRejected();
     });
 
-    it('should_reject_a_level_of_another_variant_when_the_attempt_has_the_right_shape', () => {
+    it('should_reject_sort_attempts_when_the_variant_is_hexa_fit', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
+      // Act
+      await schema.whenTheProgressIsChecked({ ...ProgressMother.sort(), gameId: 'hexa-fit' });
+
+      // Assert
+      schema.thenItIsRejected();
+    });
+
+    it('should_reject_a_level_of_another_variant_when_the_attempt_has_the_right_shape', async () => {
       // Arrange: the id says `sort-` in a Hexa Fit progress
-      const progress = {
-        gameId: 'hexa-fit',
-        sections: { hex: { kind: 'levels', levels: { 'sort-hex-001': FIT_ATTEMPT } } },
-      };
+      const schema = new ProgressSchemaTestApi();
 
       // Act
-      const errors = checker.checkGameProgress(progress);
+      await schema.whenTheProgressIsChecked(ProgressMother.fit({ 'sort-hex-001': {} }));
 
       // Assert
-      expect(errors.length).toBeGreaterThan(0);
+      schema.thenItIsRejected();
     });
 
-    it('should_accept_sort_attempts_when_the_variant_is_hexa_sort', () => {
+    it('should_accept_sort_attempts_when_the_variant_is_hexa_sort', async () => {
       // Arrange
-      const progress = {
-        gameId: 'hexa-sort',
-        sections: { hex: { kind: 'levels', levels: { 'sort-hex-001': SORT_ATTEMPT } } },
-      };
+      const schema = new ProgressSchemaTestApi();
 
-      // Act + Assert
-      expect(checker.checkGameProgress(progress)).toEqual([]);
+      // Act
+      await schema.whenTheProgressIsChecked(ProgressMother.sort());
+
+      // Assert
+      schema.thenItIsAccepted();
     });
   });
 });
