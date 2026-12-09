@@ -122,6 +122,11 @@ export default tseslint.config(
           selector: 'NewExpression[callee.name=/^Prisma/]',
           message:
             'An integration test does not build a Prisma adapter: use its Testing API in test/support/api/ (D-231).',
+        },
+      ],
+    },
+  },
+  {
     // D-231 (ESTRATEGIA-PRUEBAS §5.1): an e2e test does not call HTTP itself; its Testing API does.
     files: ['test/e2e/**/*.spec.ts'],
     rules: {
