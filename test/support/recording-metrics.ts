@@ -13,12 +13,16 @@ export interface OverBudget extends Duration {
 export class RecordingMetrics implements IMetrics {
   readonly durations: Duration[] = [];
   readonly overBudget: OverBudget[] = [];
+  /** When true, every measure throws, as an outside adapter (Prometheus, OpenTelemetry) that is down. */
+  broken = false;
 
   recordDuration(name: string, milliseconds: number): void {
+    if (this.broken) throw new Error('the metrics are down');
     this.durations.push({ name, milliseconds });
   }
 
   reportOverBudget(name: string, milliseconds: number, budgetMilliseconds: number): void {
+    if (this.broken) throw new Error('the metrics are down');
     this.overBudget.push({ name, milliseconds, budgetMilliseconds });
   }
 }
