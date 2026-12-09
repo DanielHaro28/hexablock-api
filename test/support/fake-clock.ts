@@ -9,6 +9,10 @@ export class FakeClock implements IClock {
   }
 
   advanceSeconds(seconds: number): void {
-    this.current = new Date(this.current.getTime() + seconds * 1000);
+    this.advanceMilliseconds(seconds * 1000);
+  }
+
+  advanceMilliseconds(milliseconds: number): void {
+    this.current = new Date(this.current.getTime() + milliseconds);
   }
 }
