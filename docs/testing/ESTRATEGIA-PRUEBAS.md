@@ -55,13 +55,17 @@
 
 | Puerto (ARQ-03-API §3) | Doble | Tipo |
 |---|---|---|
-| `IUserRepository`, `IProgressRepository`, `IBestAttemptRepository`, `IBestAttemptReader`, `ILevelRepository`, `ILevelCatalog` | `InMemory…` | *Fake* |
-| `ITransactionRunner` | `ImmediateTransactionRunner` (ejecuta la función sin transacción) | *Fake* |
-| `IPasswordHasher` | `PlainTextHasher` (rápido; argon2id se prueba aparte en integración) | *Fake* |
-| `ITokenIssuer` | `FixedTokenIssuer` | *Stub* |
+| `IUserRepository`, `IProgressRepository`, `IBestAttemptReader`, `ILevelRepository`, `ILevelCatalog` | `InMemoryUserRepository`, `InMemoryProgressRepository`, `InMemoryBestAttemptReader`, `InMemoryLevelRepository`, `InMemoryLevelCatalog` | *Fake* |
+| `ITransactionRunner` | `InMemoryTransactionRunner` (ejecuta la función sin transacción y guarda lo que la unidad de trabajo escribió) | *Fake* |
+| `IPasswordHasher` | `FakePasswordHasher` (un *hash* legible y rápido; argon2id se prueba aparte) | *Fake* |
+| `ITokenIssuer` | `FakeTokenIssuer` | *Stub* |
+| `ITokenVerifier` | `StubTokenVerifier` | *Stub* |
+| `IProgressSchemaChecker` | `FakeProgressSchemaChecker` | *Stub* |
 | `IClock` | `FakeClock` | *Fake* |
-| `IHealthProbe` | `FakeHealthProbe` (sana o caída) | *Stub* |
+| `IHealthProbe` | `FakeHealthProbe`, dentro de `HealthTestApi` (sana o caída) | *Stub* |
 | `ILogger`, `IMetrics` | `RecordingLogger`, `RecordingMetrics` | *Spy* |
+
+Las pruebas no los construyen: los esconde la Testing API de su área (§5.1).
 
 **Cuándo un *mock* (`jest.fn()`):** solo para comprobar que algo **se llamó o no se llamó**, sin otro efecto visible. Por ejemplo: que con un resultado no plausible el repositorio no reciba ninguna escritura.
 
@@ -75,6 +79,60 @@
 - **Cada prueba de integración y e2e empieza con la base vacía**: se trunca al inicio, y las pruebas no dependen del orden.
 - **Sin esperas reales:** el tiempo sale de `FakeClock`; el *throttler* se prueba con un límite bajo configurado para el test.
 - **Comportamiento, no detalles:** se comprueba la respuesta HTTP o lo guardado, no qué métodos internos se llamaron.
+
+
+### 5.1 Arquitectura de pruebas (D-231)
+
+Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. Las pruebas unitarias se migraron en T-19 (#84); las de integración y las e2e se migran en T-20 (#85) y T-21 (#86).
+
+**Los tres niveles:**
+
+| Nivel | Qué hace | Nombre | Ejemplo |
+|---|---|---|---|
+| 1. La prueba | Dice solo **qué** pasa. Es la especificación | `should_<resultado>_when_<condición>` | `should_store_the_consolidated_progress_when_the_device_sends_to_a_server_that_has_other_progress` |
+| 2. Testing API | Expone `given…`, `when…` y `then…`. Esconde los dobles y la construcción de lo que se prueba. Si cambia un constructor, solo se toca este nivel | `<Área>TestApi` | `ProgressTestApi` |
+| 3. Object Mother | Fabrica objetos de dominio válidos, en un solo lugar | `<Objeto>Mother` | `ProgressMother.consolidated()` |
+
+**Cómo se escribe cada nivel:**
+
+- **La prueba** llama solo a la Testing API y a los Mothers. No construye un caso de uso ni un adaptador, ni toca los dobles. Los bloques AAA de §5 se mantienen: `// Arrange` con los `given…`, `// Act` con un solo `when…` y `// Assert` con los `then…`. Si para preparar el escenario hace falta ejecutar el caso de uso antes (una sincronización anterior, una llamada que llena la caché), eso es un `given…` que la Testing API ejecuta antes del `when…`.
+- **La Testing API** está en `test/support/api/<área>.test-api.ts`. Los `given…` devuelven `this`; los `when…` ejecutan una sola acción y son `async` si el caso de uso lo es; los `then…` tienen los `expect` y comprueban lo que se ve desde afuera (la respuesta, el error, lo guardado, lo registrado), no qué métodos se llamaron. Sus nombres hablan del dominio (`givenTheUserAlreadySynced`, `thenTheSyncChangedNothing`).
+- **El Object Mother** está en `test/support/mothers/<objeto>.mother.ts`. Tiene métodos estáticos que devuelven objetos válidos, con valores por defecto, para que la prueba solo nombre el dato que le importa. Reemplaza las fábricas locales repetidas en cada archivo.
+
+**La excepción:** los objetos de valor y las funciones puras se prueban directo o con su Mother, sin Testing API, porque la función ya es su propia API: `password-policy`, `ranking-policies`, `plausibility-policy`, `progress-consolidator`, `level-cursor`, `sort-level-rules`, `fit-level-rules`, `level-topologies`, `topology-geometry`, `default-boards`, `Redactor`, `logLevelsFor`, la configuración (`loadConfig`) y las piezas de presentación que son funciones (`problem-details`, `exception-mapper`, `validation`, `access-log`). También `Argon2PasswordHasher`, que se construye sin colaboradores. Las pruebas de `test/unit/ops/` revisan archivos del repositorio, no código de `src/`.
+
+**Dónde vive cada pieza (pruebas unitarias):**
+
+| Área | Testing API | Mothers |
+|---|---|---|
+| Cuentas | `AuthTestApi` (registro e inicio de sesión), `TokenTestApi` (`JwtTokenIssuer` y `JwtTokenVerifier`), `AuthGuardTestApi` (`JwtAuthGuard`) | `UserMother` |
+| Progreso y ranking | `ProgressTestApi` (`GetProgress` y `SyncProgress`), `ProgressSchemaTestApi` (`AjvProgressSchemaChecker`), `LeaderboardTestApi` | `ProgressMother`, `BestAttemptMother` |
+| Niveles | `LevelsTestApi` (`ListLevels` y `UpsertLevel`), `BundledLevelsTestApi` (`PublishBundledLevels`), `BundledLevelFilesTestApi` (`FileBundledLevelSource` y la copia de `prisma/seed/levels`), `LevelValidationTestApi` (`AjvLevelSchemaChecker` y `LevelValidator`) | `LevelMother` (sobre los ejemplos del contrato) |
+| Salud | `HealthTestApi` | — |
+| Aspectos (D-42) | `AspectsTestApi` (`LoggingAspect` y `MetricsAspect`), `CacheTestApi` (`CacheAspect`), `LogAdaptersTestApi` (`NestLogger` y `LoggerMetrics`) | — |
+
+Los dobles de §4 siguen en `test/support/`.
+
+**Lo que no cambia:** el nombre `should_<resultado>_when_<condición>`, los bloques AAA, un comportamiento por prueba, el ID en el `describe` (§6) y los *fakes* escritos a mano (D-56). No se agregan librerías.
+
+**Cómo lo hace cumplir el CI:** en `test/unit/**/*.spec.ts`, una regla de ESLint (`no-restricted-syntax`, `eslint.config.js`) prohíbe construir un caso de uso (`new …UseCase(`). El resto lo revisa la persona que revisa el PR: que la prueba no toque los dobles, que use los Mothers y que un adaptador con colaboradores pase por su Testing API. T-20 y T-21 agregan las reglas de la integración (`new Prisma…(`) y de las e2e (`supertest` y `createTestApp`).
+
+**Prueba de referencia:** `test/unit/modules/progress/sync-progress.use-case.spec.ts`. Así se ve una prueba con los tres niveles:
+
+```ts
+describe('E-COM-2 · consolidating what was sent with what is stored (RN-COM-83, 84)', () => {
+  it('should_store_the_consolidated_progress_when_the_device_sends_to_a_server_that_has_other_progress', async () => {
+    // Arrange
+    const progress = new ProgressTestApi().givenTheStoredProgressOf('user-1', ProgressMother.server());
+
+    // Act
+    await progress.whenTheUserSyncs('user-1', ProgressMother.device());
+
+    // Assert
+    progress.thenTheStoredProgressIs('user-1', ProgressMother.consolidated());
+  });
+});
+```
 
 ## 6. Trazabilidad
 
