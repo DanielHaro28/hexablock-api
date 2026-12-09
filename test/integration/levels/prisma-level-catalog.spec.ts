@@ -1,66 +1,56 @@
-import { afterAll, beforeEach, describe, expect, it } from '@jest/globals';
-import type { AppConfig } from '../../../src/common/config/app-config.js';
-import { PrismaLevelCatalog } from '../../../src/modules/levels/infrastructure/prisma-level-catalog.js';
-import { PrismaService } from '../../../src/prisma/prisma.service.js';
-import { truncateAll } from '../../support/test-database.js';
-
-const prisma = new PrismaService({ databaseUrl: process.env.DATABASE_URL ?? '' } as AppConfig);
-const catalog = new PrismaLevelCatalog(prisma);
-
-async function publish(id: string, gameId: string, topology: string): Promise<void> {
-  await prisma.level.create({ data: { id, gameId, topology, order: 1, version: 1, data: { id } } });
-}
+import { afterAll, describe, it } from '@jest/globals';
+import { LevelStoreTestApi } from '../../support/api/level-store.test-api.js';
+import { LevelMother } from '../../support/mothers/level.mother.js';
 
 describe('RN-COM-108 · PrismaLevelCatalog (PostgreSQL)', () => {
-  beforeEach(async () => {
-    await truncateAll(prisma);
-  });
-
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
+  afterAll(() => LevelStoreTestApi.close());
 
   it('should_return_the_variant_and_topology_of_the_published_levels_when_their_ids_are_asked', async () => {
     // Arrange
-    await publish('fit-hex-001', 'hexa-fit', 'hex');
-    await publish('sort-any-001', 'hexa-sort', 'any');
+    const levels = (await LevelStoreTestApi.start())
+      .givenThePublishedLevel(LevelMother.fit())
+      .givenThePublishedLevel(LevelMother.sortOfAnyTopology());
 
     // Act
-    const found = await catalog.findByIds(['fit-hex-001', 'sort-any-001']);
+    await levels.whenTheCatalogIsAskedFor('fit-hex-001', 'sort-any-001');
 
     // Assert
-    expect(found.get('fit-hex-001')).toEqual({ gameId: 'hexa-fit', topology: 'hex' });
-    expect(found.get('sort-any-001')).toEqual({ gameId: 'hexa-sort', topology: 'any' });
+    levels.thenTheCatalogEntryOf('fit-hex-001', { gameId: 'hexa-fit', topology: 'hex' });
+    levels.thenTheCatalogEntryOf('sort-any-001', { gameId: 'hexa-sort', topology: 'any' });
   });
 
   it('should_leave_out_the_ids_that_are_not_published_when_some_are_unknown', async () => {
     // Arrange
-    await publish('fit-hex-001', 'hexa-fit', 'hex');
+    const levels = (await LevelStoreTestApi.start()).givenThePublishedLevel(LevelMother.fit());
 
     // Act
-    const found = await catalog.findByIds(['fit-hex-001', 'fit-hex-999']);
+    await levels.whenTheCatalogIsAskedFor('fit-hex-001', 'fit-hex-999');
 
     // Assert
-    expect([...found.keys()]).toEqual(['fit-hex-001']);
+    levels.thenTheCatalogFoundOnly('fit-hex-001');
   });
 
   it('should_not_return_the_levels_that_were_not_asked_when_others_are_published', async () => {
     // Arrange
-    await publish('fit-hex-001', 'hexa-fit', 'hex');
-    await publish('fit-hex-002', 'hexa-fit', 'hex');
+    const levels = (await LevelStoreTestApi.start())
+      .givenThePublishedLevel(LevelMother.fit())
+      .givenThePublishedLevel(LevelMother.fit({ id: 'fit-hex-002' }));
 
     // Act
-    const found = await catalog.findByIds(['fit-hex-002']);
+    await levels.whenTheCatalogIsAskedFor('fit-hex-002');
 
     // Assert
-    expect([...found.keys()]).toEqual(['fit-hex-002']);
+    levels.thenTheCatalogFoundOnly('fit-hex-002');
   });
 
   it('should_answer_an_empty_map_when_no_id_is_asked', async () => {
+    // Arrange
+    const levels = await LevelStoreTestApi.start();
+
     // Act
-    const found = await catalog.findByIds([]);
+    await levels.whenTheCatalogIsAskedFor();
 
     // Assert
-    expect(found.size).toBe(0);
+    levels.thenTheCatalogFoundNothing();
   });
 });

@@ -87,6 +87,11 @@ export class ProgressMother {
     };
   }
 
+  /** Hexa Fit progress with these levels in its `hex` section, each a valid attempt; none gives an empty section. */
+  static fitWithLevels(...levelIds: readonly string[]): GameProgress {
+    return ProgressMother.fit(Object.fromEntries(levelIds.map((levelId) => [levelId, {}])));
+  }
+
   /** Hexa Sort levels in one topology: each level is a valid attempt with the values it names. */
   static sort(
     levels: Readonly<Record<string, Partial<SortAttempt>>> = { 'sort-hex-001': {} },
