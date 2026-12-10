@@ -1,9 +1,6 @@
 import type { UseCase } from '../../../common/application/use-case.js';
-import {
-  type LeaderboardEntry,
-  RankingPolicies,
-  type RankingKind,
-} from '../domain/ranking-policies.js';
+import type { LeaderboardEntry, RankingKind } from '../domain/ranking-policies.js';
+import type { RankingPolicyRegistry } from '../domain/ranking-policy-registry.js';
 import type { IBestAttemptReader, RankingScope } from './best-attempt-reader.js';
 
 /** A page of a ranking: the scope, and the page size and start of the contract (D-46). */
@@ -26,13 +23,17 @@ export interface LeaderboardPage {
 
 /**
  * The page of a ranking, the same for every caller (RN-COM-100 to 105). It is the part that is cached (D-42), so it
- * never depends on who asks: the own position is added by `GetLeaderboardUseCase`.
+ * never depends on who asks: the own position is added by `GetLeaderboardUseCase`. The policy of the request comes
+ * from the registry, so this use case does not change when a variant is added (api #93, D-261).
  */
 export class GetLeaderboardPageUseCase implements UseCase<LeaderboardQuery, LeaderboardPage> {
-  constructor(private readonly reader: IBestAttemptReader) {}
+  constructor(
+    private readonly reader: IBestAttemptReader,
+    private readonly rankings: RankingPolicyRegistry,
+  ) {}
 
   async execute(query: LeaderboardQuery): Promise<LeaderboardPage> {
-    const policy = RankingPolicies.for(query.gameId, query.levelId);
+    const policy = this.rankings.policyFor(query.gameId, query.levelId);
     const scope: RankingScope = {
       gameId: query.gameId,
       topology: query.topology,

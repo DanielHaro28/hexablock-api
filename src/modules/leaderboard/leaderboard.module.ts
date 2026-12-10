@@ -14,11 +14,13 @@ import {
   type LeaderboardQuery,
 } from './application/get-leaderboard-page.use-case.js';
 import { GetLeaderboardUseCase } from './application/get-leaderboard.use-case.js';
+import { RankingPolicyRegistry } from './domain/ranking-policy-registry.js';
 import { PrismaBestAttemptReader } from './infrastructure/prisma-best-attempt-reader.js';
 import {
   BEST_ATTEMPT_READER,
   GET_LEADERBOARD,
   GET_LEADERBOARD_PAGE,
+  RANKING_POLICIES,
 } from './leaderboard.tokens.js';
 import { LeaderboardController } from './presentation/leaderboard.controller.js';
 
@@ -34,6 +36,8 @@ const PAGE_CACHE_ENTRIES = 1000;
  * `GetLeaderboard`, the costly one, is Metrics → Logging → use case and sits outside that cache: it is measured
  * on every call, also when its page comes from the cache, since it still reads the caller's position and checks
  * that the level exists (D-42). The published levels are read through the `ILevelCatalog` that `levels` exports.
+ * What differs between variants is the `RankingPolicyRegistry` (api #93): it is built once, and both use cases
+ * share it.
  */
 @Module({
   imports: [LevelsModule],
@@ -41,25 +45,42 @@ const PAGE_CACHE_ENTRIES = 1000;
   providers: [
     PrismaBestAttemptReader,
     { provide: BEST_ATTEMPT_READER, useExisting: PrismaBestAttemptReader },
+    { provide: RANKING_POLICIES, useFactory: () => RankingPolicyRegistry.ofTheSuite() },
     {
       provide: GET_LEADERBOARD_PAGE,
-      inject: [BEST_ATTEMPT_READER, CLOCK, USE_CASE_ASPECTS],
-      useFactory: (reader: IBestAttemptReader, clock: IClock, aspects: UseCaseAspects) =>
+      inject: [BEST_ATTEMPT_READER, RANKING_POLICIES, CLOCK, USE_CASE_ASPECTS],
+      useFactory: (
+        reader: IBestAttemptReader,
+        rankings: RankingPolicyRegistry,
+        clock: IClock,
+        aspects: UseCaseAspects,
+      ) =>
         new CacheAspect(
-          aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader)),
+          aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader, rankings)),
           clock,
           { ttlSeconds: PAGE_CACHE_SECONDS, maxEntries: PAGE_CACHE_ENTRIES },
         ),
     },
     {
       provide: GET_LEADERBOARD,
-      inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG, USE_CASE_ASPECTS],
+      inject: [
+        GET_LEADERBOARD_PAGE,
+        BEST_ATTEMPT_READER,
+        LEVEL_CATALOG,
+        RANKING_POLICIES,
+        USE_CASE_ASPECTS,
+      ],
       useFactory: (
         page: UseCase<LeaderboardQuery, LeaderboardPage>,
         reader: IBestAttemptReader,
         catalog: ILevelCatalog,
+        rankings: RankingPolicyRegistry,
         aspects: UseCaseAspects,
-      ) => aspects.measured('GetLeaderboard', new GetLeaderboardUseCase(page, reader, catalog)),
+      ) =>
+        aspects.measured(
+          'GetLeaderboard',
+          new GetLeaderboardUseCase(page, reader, catalog, rankings),
+        ),
     },
   ],
 })

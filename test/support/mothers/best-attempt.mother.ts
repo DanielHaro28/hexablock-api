@@ -1,5 +1,6 @@
 import type { RankingScope } from '../../../src/modules/leaderboard/application/best-attempt-reader.js';
 import type { BestAttemptRecord } from '../../../src/modules/progress/application/transaction-runner.js';
+import { FIFTH_GAME_ID } from '../fifth-variant-ranking.js';
 import type { StoredResult } from '../in-memory-best-attempt-reader.js';
 
 /** The same date for everyone, unless a test is about the tie on the date (RN-COM-105). */
@@ -49,6 +50,13 @@ export class BestAttemptMother {
     gameId: 'hexa-sort',
     topology: 'hex',
     levelId: 'sort-any-002',
+  };
+
+  /** The ranking of the level `fifth-any-001` of the synthetic fifth variant (topology `any`) on the hexagon board. */
+  static readonly fifthAny001OnHex: RankingScope = {
+    gameId: FIFTH_GAME_ID,
+    topology: 'hex',
+    levelId: 'fifth-any-001',
   };
 
   /** A Hexa Fit level completed with its stars, time and moves (RN-COM-102). */
