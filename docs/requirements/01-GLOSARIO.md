@@ -149,3 +149,20 @@
 | "Fusión" para el progreso | **Consolidación** | "Fusión" es la regla de Hexa Merge |
 | "Jugada" | **Movimiento** o **turno** | Ambiguo entre la acción y su procesamiento completo |
 | "Hexágono" para hablar del tablero en general | **Tablero** / **topología** | El tablero podría no ser hexagonal |
+
+## 11. Economía, tienda, poderes y modificadores
+
+| Término | Código | Definición |
+|---|---|---|
+| Miel | `Honey` | La moneda de la suite. Se cuenta en **tarros** (enteros). Se gana con el progreso y se gasta en poderes y en la tienda; nunca con dinero real (RN-ECO-01) |
+| Miel ganada | `earnedHoney` | Total de miel que da el progreso de un perfil según la tabla de recompensas. Es una función del progreso, así que el servidor la calcula sin recibirla (RN-ECO-10, 31) |
+| Historial de gastos | `SpendLedger` | Lista de entradas de gasto (compras y poderes), cada una con id único. Solo se agregan entradas; dos historiales se juntan por id (RN-ECO-20, 32) |
+| Saldo | `balance` | Miel ganada menos los tarros del historial de gastos. Puede quedar negativo tras juntar dos teléfonos (RN-ECO-21, 32) |
+| Inventario | `Inventory` | Lo que el perfil tiene de cada artículo: poderes sin usar, temas y avatares (RN-ECO-21) |
+| Catálogo | `ShopCatalog` | Archivo con los artículos de la tienda y sus precios, idéntico en la app y en la API (RN-TND-02) |
+| Artículo | `ShopItem` | Algo que se vende en la tienda: poder suelto, paquete de poderes, tema o avatar. Su `id` y su precio nunca cambian (RN-TND-03) |
+| Poder | `Power` | Movimiento especial que ayuda en la partida; se paga con inventario o con miel. Hay 3 por variante (RN-POD-01) |
+| Rescate | `Rescue` | Estado de la partida que llegaría a la derrota pero en el que todavía se puede usar un poder de rescate (RN-POD-20) |
+| Resultado sin poderes | `ranked` | Récord o mejor intento de las partidas sin poderes. Es el único que usa el ranking (RN-COM-116) |
+| Modificador | `Modifier` | Cambio de una celda o una pieza (hueco, avispa, cera, piedra, pieza anclada…) que hace el tablero más variado. Lo declara el nivel o aparece al pasar un umbral (RN-MOD-01) |
+| Avispa | `Wasp` | Modificador de Hexa Sort: la pila que cuida no da ni recibe fichas hasta que se cumplen metas a su lado (RN-HS-102) |

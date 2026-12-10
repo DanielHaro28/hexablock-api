@@ -835,6 +835,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
 
+### IA-259 · Módulos de poderes, miel, tienda y modificadores — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`), con dos subagentes para la arquitectura y los requisitos |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Monta el prototipo en el repo y crea los módulos de todo esto (economía, tienda, poderes, modificadores, el quinto juego), súper detallados, guiándote por cómo están escritas las reglas, la arquitectura y las capas, para que sirvan de instrucción a los agentes y al equipo. Completa los documentos que ya existen. Todo está aprobado menos el quinto juego, que queda abierto para que Daniel y Diana opinen. Haz un README con el plan y divide los issues entre los tres» |
+| Resultado | Reglas nuevas `02-RN-ECONOMIA`, `02-RN-TIENDA` (compartidas), `02-RN-PODERES`, `02-RN-MODIFICADORES` y el §14/§15 de cada variante, con ejemplos verificados con `tools/reference-sim/`; D-262 a D-271 cerradas y D-272, D-273 abiertas; ARQ-00 a ARQ-04, `EXTENSIBILITY.md` §5 a §8, requisitos, historias y trazabilidad; plan, quinto juego y prototipo en `docs/plan/poderes-y-miel/`; `.claude/rules/powers-economy.md`. En la API, ECO-03, ECO-04 y pruebas pendientes (`it.todo`) para los ejemplos compartidos |
+| Modificaciones del equipo | @DavidCR20 decidió en la sesión: la cartera vive en el servidor (no solo en el teléfono, para no perderla al cambiar de teléfono), el servidor calcula la miel ganada, una partida con poderes no cuenta para el ranking, todo antes del 14-12, y Derretir en vez de la Pista de Fit, porque la Pista mostraba la solución (RN-HF-13). Falta la revisión de @DanielHaro28 y @dicpc |
+| Lecciones | Los poderes «sin efecto en el tablero» (Ojo, Reloj) chocaban con «un poder es un movimiento con historial»: se resolvió con RN-POD-03 y `PowerSpec.changesBoard`. El CI de la API exige una prueba por ejemplo compartido, así que los ejemplos nuevos necesitan `it.todo` hasta su Issue |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
