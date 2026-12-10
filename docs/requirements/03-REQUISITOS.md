@@ -46,7 +46,14 @@
 |---|---|---|---|---|
 | RF-80 | Entrega los niveles de una variante y figura creados o actualizados después de un cursor, en páginas de hasta 100, con su versión y el cursor siguiente. No hay borrado de niveles | RN-COM-70, 72, 75, 77 | §5.2 (4) | Must |
 | RF-81 | Permite a un **administrador** crear o actualizar un nivel; usuario sin rol → 403; sin token → 401 | RN-COM-70, 71, SEC-API-05 | §5.2 (4) | Must |
-| RF-82 | Valida cada nivel antes de guardarlo: esquema común + validaciones **estructurales** de su variante; error → 400 con detalle | RN-COM-71, 76, RN-HF-12 (a–e, g), RN-HS-12 | §5.2 (4), D-19 | Must |
+| RF-82 | Valida cada nivel antes de guardarlo: esquema común + validaciones **estructurales** de su variante, incluidos sus **modificadores**; error → 400 con detalle | RN-COM-71, 76, RN-HF-12 (a–e, g), RN-HF-14, RN-HS-12, 13 | §5.2 (4), D-19 | Must |
+
+### 1.6 Cartera y resultado sin poderes
+
+| ID | La API… | Reglas | Fuente | Prioridad |
+|---|---|---|---|---|
+| RF-111 | Guarda la **cartera** de cada cuenta: calcula la miel ganada con el progreso que ya tiene (nunca la recibe), recibe los gastos en lotes idempotentes por id, valida cada uno con su copia del catálogo y del saldo, y devuelve saldo, ganada, gastada, inventario e historial (`GET /v1/me/wallet`, `POST /v1/me/wallet/spends`) | RN-ECO-10 a 14, 20 a 22, 30 a 36, RN-TND-02 a 04, 10 a 13 | D-262, D-263, D-264, D-269 · ECO-03 | Should |
+| RF-112 | Guarda y consolida aparte el **resultado sin poderes** (récord y mejor intento) y arma los rankings solo con él | RN-COM-100, 116 | D-265 · ECO-04 | Should |
 
 ### 1.5 Transversales
 
