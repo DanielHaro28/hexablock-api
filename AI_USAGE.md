@@ -824,11 +824,11 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
 
-### IA-237 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
+### IA-249 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
 
 | Campo | Contenido |
 |---|---|
-| Fecha | 09-12-2026 (era IA-230: ese número ya lo usaba HF-01 en la app) |
+| Fecha | 09-12-2026 (era IA-230: ese número ya lo usaba HF-01 en la app, y IA-237 lo usa API-08) |
 | Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
 | Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
 | Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
