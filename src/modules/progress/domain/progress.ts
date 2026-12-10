@@ -1,12 +1,12 @@
-/** The closed list of variants (`gameId` of the contract, SEC-API-06). */
-export type GameId = 'hexa-lines' | 'hexa-fit' | 'hexa-sort' | 'hexa-merge';
+/**
+ * Every variant: the values a `gameId` of a route may take (`gameId` of the contract, SEC-API-06). The union
+ * `GameId` comes from this list, so it stays closed, and a new variant is one more line here (D-261). What each
+ * variant does with its results is its strategy in `ProgressVariantRegistry`, which the compiler asks for.
+ */
+export const GAME_IDS = ['hexa-lines', 'hexa-merge', 'hexa-fit', 'hexa-sort'] as const;
 
-/** The variants whose progress is a record, and the ones whose progress is a list of levels (D-45). */
-export const HIGH_SCORE_GAMES: readonly GameId[] = ['hexa-lines', 'hexa-merge'];
-export const LEVEL_GAMES: readonly GameId[] = ['hexa-fit', 'hexa-sort'];
-
-/** Every variant: the values a `gameId` of a route may take. */
-export const GAME_IDS: readonly GameId[] = [...HIGH_SCORE_GAMES, ...LEVEL_GAMES];
+/** The closed list of variants (SEC-API-06, D-261). */
+export type GameId = (typeof GAME_IDS)[number];
 
 /** Best result of a variant without levels: the record (`highScoreSection` of the contract). */
 export interface HighScoreBest {

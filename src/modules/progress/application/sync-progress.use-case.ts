@@ -3,15 +3,13 @@ import type { UseCase } from '../../../common/application/use-case.js';
 import { ImplausibleResultError, ValidationError } from '../../../common/domain/domain-error.js';
 import type { ILevelCatalog } from '../../levels/application/level-catalog.js';
 import type { PlausibilityPolicy } from '../domain/plausibility-policy.js';
+import type { GameId, GameProgress, LevelAttempt, Section } from '../domain/progress.js';
+import type { ProgressConsolidator } from '../domain/progress-consolidator.js';
+import type { ProgressVariantRegistry } from '../domain/progress-variant-registry.js';
 import type {
-  FitAttempt,
-  GameId,
-  GameProgress,
-  LevelAttempt,
-  Section,
-  SortAttempt,
-} from '../domain/progress.js';
-import { ProgressConsolidator } from '../domain/progress-consolidator.js';
+  IProgressVariantStrategy,
+  VariantResult,
+} from '../domain/progress-variant-strategy.js';
 import type { IProgressSchemaChecker } from './progress-schema-checker.js';
 import type { BestAttemptRecord, ITransactionRunner } from './transaction-runner.js';
 
@@ -36,11 +34,17 @@ type Sections = Readonly<Record<string, Section>>;
  * 3. in one transaction, with the row of the user and variant locked, the stored progress is consolidated with
  *    what was sent, and the progress and the best attempts are saved;
  * 4. the answer is the consolidated value of what was sent, not of everything that is stored.
+ *
+ * What differs between variants (the order of two results, what is plausible, the columns of a best attempt and
+ * whether a level of topology `any` fits every section) is the strategy of the variant in the registry, so this
+ * use case does not change when a variant is added (api #93, D-260, D-261).
  */
 export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgress> {
   constructor(
     private readonly schema: IProgressSchemaChecker,
+    private readonly variants: ProgressVariantRegistry,
     private readonly plausibility: PlausibilityPolicy,
+    private readonly consolidator: ProgressConsolidator,
     private readonly catalog: ILevelCatalog,
     private readonly transactions: ITransactionRunner,
     private readonly clock: IClock,
@@ -48,22 +52,23 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
 
   async execute(input: SyncProgressInput): Promise<GameProgress> {
     const sent = this.parse(input);
+    const variant = this.variants.for(input.gameId);
 
     if (!this.plausibility.isPlausible(input.gameId, sent.sections, this.clock.now())) {
       throw new ImplausibleResultError();
     }
-    await this.checkLevelsExist(input.gameId, sent.sections);
+    await this.checkLevelsExist(input.gameId, variant, sent.sections);
 
     return this.transactions.run(async (unit) => {
       const stored = (await unit.lockProgress(input.userId, input.gameId)) ?? {
         gameId: input.gameId,
         sections: {},
       };
-      const merged = ProgressConsolidator.consolidate(stored, sent);
+      const merged = this.consolidator.consolidate(stored, sent);
       const answer = onlyWhatWasSent(merged, sent);
 
       await unit.saveProgress(input.userId, merged);
-      await unit.saveBestAttempts(input.userId, bestAttemptsOf(answer));
+      await unit.saveBestAttempts(input.userId, bestAttemptsOf(answer, variant));
       return answer;
     });
   }
@@ -83,7 +88,11 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
   }
 
   /** Step 2, the part that needs the catalog: a level of a result must be published for that variant and topology. */
-  private async checkLevelsExist(gameId: GameId, sections: Sections): Promise<void> {
+  private async checkLevelsExist(
+    gameId: GameId,
+    variant: IProgressVariantStrategy,
+    sections: Sections,
+  ): Promise<void> {
     const ids = new Set<string>();
     for (const section of Object.values(sections)) {
       if (section.kind === 'levels') Object.keys(section.levels).forEach((id) => ids.add(id));
@@ -95,10 +104,10 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
       if (section.kind !== 'levels') continue;
       for (const id of Object.keys(section.levels)) {
         const level = published.get(id);
-        // A Hexa Sort level of topology `any` is played with any topology (RN-COM-75)
+        // A level of topology `any` is played with any topology when its variant allows it (RN-COM-75, D-260)
         const sameTopology =
           level !== undefined &&
-          (level.topology === topology || (gameId === 'hexa-sort' && level.topology === 'any'));
+          (level.topology === topology || (variant.acceptsAnyTopology && level.topology === 'any'));
         if (level?.gameId !== gameId || !sameTopology) throw new ImplausibleResultError();
       }
     }
@@ -128,38 +137,23 @@ function onlyWhatWasSent(merged: GameProgress, sent: GameProgress): GameProgress
 }
 
 /** The rows of `best_attempts` for a progress: one per level, or one per topology for a record (ARQ-04-API §2). */
-function bestAttemptsOf(progress: GameProgress): BestAttemptRecord[] {
+function bestAttemptsOf(
+  progress: GameProgress,
+  variant: IProgressVariantStrategy,
+): BestAttemptRecord[] {
   const records: BestAttemptRecord[] = [];
   for (const [topology, section] of Object.entries(progress.sections)) {
-    if (section.kind === 'highScore') {
-      records.push({
-        gameId: progress.gameId,
-        topology,
-        levelId: '',
-        score: section.best.score,
-        achievedAt: section.best.achievedAt,
-      });
-      continue;
-    }
-    for (const [levelId, attempt] of Object.entries(section.levels)) {
+    const results: [string, VariantResult][] =
+      section.kind === 'highScore' ? [['', section.best]] : Object.entries(section.levels);
+    for (const [levelId, result] of results) {
       records.push({
         gameId: progress.gameId,
         topology,
         levelId,
-        ...(progress.gameId === 'hexa-fit'
-          ? fitColumns(attempt as FitAttempt)
-          : sortColumns(attempt as SortAttempt)),
-        achievedAt: attempt.achievedAt,
+        ...variant.toBestAttemptColumns(result),
+        achievedAt: result.achievedAt,
       });
     }
   }
   return records;
-}
-
-function fitColumns(attempt: FitAttempt) {
-  return { stars: attempt.stars, timeMs: attempt.timeMs, moves: attempt.moves };
-}
-
-function sortColumns(attempt: SortAttempt) {
-  return { moves: attempt.moves, score: attempt.score };
 }

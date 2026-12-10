@@ -1,15 +1,12 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
+import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
 
 /** A best attempt as it is stored in `best_attempts`: one per user, variant, topology and level (`''` for a record). */
-export interface BestAttemptRecord {
+export interface BestAttemptRecord extends BestAttemptColumns {
   readonly gameId: GameId;
   readonly topology: string;
   /** The level, or the empty string for the record of a variant without levels. */
   readonly levelId: string;
-  readonly stars?: number;
-  readonly timeMs?: number;
-  readonly moves?: number;
-  readonly score?: number;
   readonly achievedAt: string;
 }
 

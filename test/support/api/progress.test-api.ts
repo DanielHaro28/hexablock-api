@@ -7,16 +7,21 @@ import {
 } from '../../../src/modules/progress/application/get-progress.use-case.js';
 import { SyncProgressUseCase } from '../../../src/modules/progress/application/sync-progress.use-case.js';
 import type { BestAttemptRecord } from '../../../src/modules/progress/application/transaction-runner.js';
+import { PlausibilityPolicy } from '../../../src/modules/progress/domain/plausibility-policy.js';
+import { ProgressConsolidator } from '../../../src/modules/progress/domain/progress-consolidator.js';
 import {
   DEFAULT_SCORE_CAPS,
-  PlausibilityPolicy,
-} from '../../../src/modules/progress/domain/plausibility-policy.js';
+  ProgressVariantRegistry,
+  progressVariantStrategies,
+} from '../../../src/modules/progress/domain/progress-variant-registry.js';
+import type { IProgressVariantStrategy } from '../../../src/modules/progress/domain/progress-variant-strategy.js';
 import type {
   GameId,
   GameProgress,
   LevelsSection,
 } from '../../../src/modules/progress/domain/progress.js';
 import { FakeClock } from '../fake-clock.js';
+import { FIFTH_GAME_ID, FifthVariantStrategy } from '../fifth-variant-strategy.js';
 import { InMemoryLevelCatalog } from '../fake-level-catalog.js';
 import { InMemoryProgressRepository } from '../fake-progress-repository.js';
 import { FakeProgressSchemaChecker } from '../fake-progress-schema-checker.js';
@@ -39,6 +44,7 @@ interface EarlierSync {
  *
  * The clock says 2026-11-25T12:00:00Z, and the catalog publishes the levels of the examples of the contract:
  * `fit-hex-001` to `fit-hex-004` and `sort-hex-001` (hex), `fit-square-001` (square) and `sort-any-001` (any).
+ * The variants are the four of the suite, with the default caps, unless `givenAFifthVariant` adds one.
  */
 export class ProgressTestApi {
   private readonly stored = new Map<string, GameProgress[]>();
@@ -52,6 +58,7 @@ export class ProgressTestApi {
     .publish('sort-hex-001', 'hexa-sort', 'hex')
     .publish('sort-any-001', 'hexa-sort', 'any');
   private readonly earlierSyncs: EarlierSync[] = [];
+  private readonly extraVariants: Partial<Record<GameId, IProgressVariantStrategy>> = {};
   private updateErrors: readonly FieldError[] = [];
   private shapeErrors: readonly FieldError[] = [];
   private schema = new FakeProgressSchemaChecker();
@@ -81,6 +88,16 @@ export class ProgressTestApi {
     topology: CatalogEntry['topology'],
   ): this {
     this.catalog.publish(levelId, gameId, topology);
+    return this;
+  }
+
+  /**
+   * A fifth variant is registered with its own strategy (`FifthVariantStrategy`), and its level `fifth-any-001`
+   * is published with topology `any` (api #93, D-261). Nothing else of `progress` changes.
+   */
+  givenAFifthVariant(): this {
+    this.extraVariants[FIFTH_GAME_ID] = new FifthVariantStrategy();
+    this.catalog.publish('fifth-any-001', FIFTH_GAME_ID as CatalogEntry['gameId'], 'any');
     return this;
   }
 
@@ -225,9 +242,15 @@ export class ProgressTestApi {
 
   private syncProgress(): SyncProgressUseCase {
     this.schema = new FakeProgressSchemaChecker(this.updateErrors, this.shapeErrors);
+    const variants = new ProgressVariantRegistry({
+      ...progressVariantStrategies(DEFAULT_SCORE_CAPS),
+      ...this.extraVariants,
+    });
     return new SyncProgressUseCase(
       this.schema,
-      new PlausibilityPolicy(DEFAULT_SCORE_CAPS),
+      variants,
+      new PlausibilityPolicy(variants),
+      new ProgressConsolidator(variants),
       this.catalog,
       this.transactions,
       new FakeClock(new Date('2026-11-25T12:00:00Z')),
