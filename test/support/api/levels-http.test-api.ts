@@ -1,19 +1,22 @@
 import { expect } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
+import type request from 'supertest';
 import { Argon2PasswordHasher } from '../../../src/modules/auth/infrastructure/argon2-password-hasher.js';
 import type { PrismaClient } from '../../../src/prisma/generated/client.js';
-import { createContractChecker } from '../contract.js';
 import type { LevelJson } from '../mothers/level.mother.js';
 import { UserMother } from '../mothers/user.mother.js';
 import { createTestApp } from '../test-app.js';
-import { createTestPrisma, truncateAll } from '../test-database.js';
+import {
+  contractChecker,
+  emptyDatabase,
+  HIGH_LIMITS,
+  HttpTestApi,
+  type ContractChecker,
+  type ContractRoute,
+} from './http.test-api.js';
 
 /** The first administrator: in the API it comes from the seed (SEC-API-05). */
 const ADMIN = { email: 'admin@example.com', password: 'an administrator passphrase' };
-
-/** A route of the contract, to check the answer against it. */
-type ContractRoute = readonly ['get' | 'post' | 'put', string];
 
 /** What a page of `GET /v1/levels` holds. */
 interface LevelPage {
@@ -29,14 +32,6 @@ interface ProblemBody {
 
 const OPAQUE_CURSOR = /^[A-Za-z0-9_-]+$/;
 
-let contract: ReturnType<typeof createContractChecker> | undefined;
-
-/** The checker of the contract, built once for every test of the file. */
-function contractChecker(): ReturnType<typeof createContractChecker> {
-  contract ??= createContractChecker();
-  return contract;
-}
-
 /**
  * The levels as the real API serves them, over HTTP and PostgreSQL (LVL-01, LVL-02, D-231,
  * ESTRATEGIA-PRUEBAS §5.1): the public download (`GET /v1/levels`) and what the administrator publishes
@@ -48,40 +43,31 @@ function contractChecker(): ReturnType<typeof createContractChecker> {
  * `supertest`, the database and the tokens: the administrator is created like the seed does, and the player
  * registers like the app does.
  */
-export class LevelsHttpTestApi {
-  private readonly arrangement: (() => Promise<void>)[] = [];
+export class LevelsHttpTestApi extends HttpTestApi<PrismaClient> {
   private readonly tokens = new Map<'admin' | 'player', string>();
   private earlier: { readonly query: string; readonly cursor: string } | undefined;
-  private answer: request.Response | undefined;
   private route: ContractRoute | undefined;
   private pages: LevelPage[] = [];
 
   private constructor(
-    private readonly app: NestExpressApplication,
-    private readonly prisma: PrismaClient,
-    private readonly contract: Awaited<ReturnType<typeof createContractChecker>>,
-  ) {}
+    app: NestExpressApplication,
+    prisma: PrismaClient,
+    contract: ContractChecker,
+  ) {
+    super(app, prisma, contract);
+  }
 
   /** Starts the API on an empty database. Close it with {@link close}. */
   static async start(): Promise<LevelsHttpTestApi> {
-    const prisma = createTestPrisma();
-    await truncateAll(prisma);
-    const app = await createTestApp({
-      database: true,
-      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' },
-    });
+    const prisma = await emptyDatabase();
+    const app = await createTestApp({ database: true, env: HIGH_LIMITS });
     return new LevelsHttpTestApi(app, prisma, await contractChecker());
-  }
-
-  async close(): Promise<void> {
-    await this.app.close();
-    await this.prisma.$disconnect();
   }
 
   /** The levels are already in the database, in the order given. */
   givenThePublishedLevels(...levels: readonly LevelJson[]): this {
     for (const level of levels) {
-      this.arrangement.push(async () => {
+      this.arrange(async () => {
         await this.prisma.level.create({
           data: {
             id: level['id'] as string,
@@ -99,37 +85,33 @@ export class LevelsHttpTestApi {
 
   /** The stored level with the id of `level` changes to it in the database. */
   givenTheLevelChangedTo(level: LevelJson): this {
-    this.arrangement.push(async () => {
+    return this.arrange(async () => {
       await this.prisma.level.update({
         where: { id: level['id'] as string },
         data: { version: level['version'] as number, data: level as object },
       });
     });
-    return this;
   }
 
   /** The app already downloaded the levels of `query` and kept the cursor it got. */
   givenTheAppDownloaded(query: string): this {
-    this.arrangement.push(async () => {
-      const response = await request(this.app.getHttpServer()).get(`/v1/levels?${query}`);
-      this.check(response, ['get', '/v1/levels']);
+    return this.arrange(async () => {
+      const response = await this.server().get(`/v1/levels?${query}`);
+      this.checked(response, ['get', '/v1/levels']);
       this.earlier = { query, cursor: (response.body as LevelPage).nextCursor };
     });
-    return this;
   }
 
   /** The administrator already published the level through the API. */
   givenTheAdministratorPublished(level: LevelJson): this {
-    this.arrangement.push(async () => {
-      const response = await this.send('post', '/v1/levels', level, 'admin');
-      this.check(response, ['post', '/v1/levels']);
+    return this.arrange(async () => {
+      this.checked(await this.send('post', '/v1/levels', level, 'admin'), ['post', '/v1/levels']);
     });
-    return this;
   }
 
   async whenTheLevelsAreDownloaded(query: string): Promise<void> {
     await this.arranged();
-    this.answer = await request(this.app.getHttpServer()).get(`/v1/levels?${query}`);
+    this.answers = [await this.server().get(`/v1/levels?${query}`)];
     this.route = ['get', '/v1/levels'];
   }
 
@@ -144,10 +126,10 @@ export class LevelsHttpTestApi {
     await this.arranged();
     let cursor: string | undefined;
     for (let page = 0; page < count; page++) {
-      const response = await request(this.app.getHttpServer()).get(
+      const response = await this.server().get(
         `/v1/levels?${query}${cursor === undefined ? '' : `&cursor=${cursor}`}`,
       );
-      this.check(response, ['get', '/v1/levels']);
+      this.checked(response, ['get', '/v1/levels']);
       this.pages.push(response.body as LevelPage);
       cursor = (response.body as LevelPage).nextCursor;
     }
@@ -186,42 +168,32 @@ export class LevelsHttpTestApi {
     await this.delete(id, 'admin');
   }
 
-  thenTheAnswerIs(status: number): void {
-    expect(this.response().status).toBe(status);
-  }
-
-  thenTheProblemIs(status: number, code: string): void {
-    const response = this.response();
-    expect(response.status).toBe(status);
-    expect((response.body as ProblemBody).code).toBe(code);
-  }
-
   /** The error names the field with its rule, among others. */
   thenTheErrorsInclude(error: { pointer: string; code: string }): void {
-    expect((this.response().body as ProblemBody).errors).toContainEqual(error);
+    expect((this.last().body as ProblemBody).errors).toContainEqual(error);
   }
 
   thenTheErrorsAre(errors: readonly { pointer: string; code: string }[]): void {
-    expect((this.response().body as ProblemBody).errors).toEqual(errors);
+    expect((this.last().body as ProblemBody).errors).toEqual(errors);
   }
 
   /** One of the fields the error names is `pointer`. */
   thenTheErrorNamesTheField(pointer: string): void {
-    const errors = (this.response().body as ProblemBody).errors ?? [];
+    const errors = (this.last().body as ProblemBody).errors ?? [];
     expect(errors.map((error) => error.pointer)).toContain(pointer);
   }
 
   thenTheAnswerNeverShows(text: string): void {
-    expect(this.response().text).not.toContain(text);
+    expect(this.last().text).not.toContain(text);
   }
 
   /** The body is the level itself. */
   thenTheAnswerIsTheLevel(level: LevelJson): void {
-    expect(this.response().body).toEqual(level);
+    expect(this.last().body).toEqual(level);
   }
 
   thenTheLocationIs(location: string): void {
-    expect(this.response().headers['location']).toBe(location);
+    expect(this.last().headers['location']).toBe(location);
   }
 
   thenTheDownloadIs(levels: readonly LevelJson[]): void {
@@ -264,9 +236,7 @@ export class LevelsHttpTestApi {
 
   /** What the app gets now if it downloads again from the cursor of {@link givenTheAppDownloaded}. */
   async thenDownloadingAgainDelivers(levels: readonly LevelJson[]): Promise<void> {
-    const response = await request(this.app.getHttpServer()).get(
-      `/v1/levels?${this.sinceTheCursor()}`,
-    );
+    const response = await this.server().get(`/v1/levels?${this.sinceTheCursor()}`);
     expect((response.body as LevelPage).levels).toEqual(levels);
   }
 
@@ -279,10 +249,9 @@ export class LevelsHttpTestApi {
   }
 
   /** The answer of the `when…`, checked against the contract when the route is in it. */
-  private response(): request.Response {
-    if (this.answer === undefined) throw new Error('no request was sent');
-    if (this.route !== undefined) this.check(this.answer, this.route);
-    return this.answer;
+  protected override last(): request.Response {
+    const answer = super.last();
+    return this.route === undefined ? answer : this.checked(answer, this.route);
   }
 
   private sinceTheCursor(): string {
@@ -291,37 +260,25 @@ export class LevelsHttpTestApi {
   }
 
   private page(): LevelPage {
-    return this.response().body as LevelPage;
-  }
-
-  private check(response: request.Response, [method, path]: ContractRoute): void {
-    expect(
-      this.contract.check(method, path, {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
+    return this.last().body as LevelPage;
   }
 
   private async publish(level: object, caller?: 'admin' | 'player'): Promise<void> {
     await this.arranged();
-    this.answer = await this.send('post', '/v1/levels', level, caller);
+    this.answers = [await this.send('post', '/v1/levels', level, caller)];
     this.route = ['post', '/v1/levels'];
   }
 
   private async update(id: string, level: object, caller?: 'admin' | 'player'): Promise<void> {
     await this.arranged();
-    this.answer = await this.send('put', `/v1/levels/${id}`, level, caller);
+    this.answers = [await this.send('put', `/v1/levels/${id}`, level, caller)];
     this.route = ['put', '/v1/levels/{id}'];
   }
 
   private async delete(id: string, caller?: 'admin' | 'player'): Promise<void> {
     await this.arranged();
-    const call = request(this.app.getHttpServer()).delete(`/v1/levels/${id}`);
-    this.answer = await (caller === undefined
-      ? call
-      : call.set('Authorization', `Bearer ${await this.tokenOf(caller)}`));
+    const token = await this.tokenOf(caller);
+    this.answers = [await this.withToken(this.server().delete(`/v1/levels/${id}`), token)];
     this.route = undefined;
   }
 
@@ -331,19 +288,15 @@ export class LevelsHttpTestApi {
     body: object,
     caller?: 'admin' | 'player',
   ): Promise<request.Response> {
-    const call = request(this.app.getHttpServer())[method](path);
-    const authorized =
-      caller === undefined
-        ? call
-        : call.set('Authorization', `Bearer ${await this.tokenOf(caller)}`);
-    return authorized.send(body);
+    const token = await this.tokenOf(caller);
+    return this.withToken(this.server()[method](path), token).send(body);
   }
 
-  /** The token of the caller: the administrator is created like the seed does, the player registers. */
-  private async tokenOf(caller: 'admin' | 'player'): Promise<string> {
+  /** The token of the caller, if any: the administrator is created like the seed does, the player registers. */
+  private async tokenOf(caller: 'admin' | 'player' | undefined): Promise<string | undefined> {
+    if (caller === undefined) return undefined;
     const known = this.tokens.get(caller);
     if (known !== undefined) return known;
-    const server = this.app.getHttpServer();
     if (caller === 'admin') {
       await this.prisma.user.create({
         data: {
@@ -354,16 +307,12 @@ export class LevelsHttpTestApi {
         },
       });
     } else {
-      await request(server).post('/v1/auth/register').send(UserMother.account()).expect(201);
+      await this.server().post('/v1/auth/register').send(UserMother.account()).expect(201);
     }
     const credentials = caller === 'admin' ? ADMIN : UserMother.credentials();
-    const response = await request(server).post('/v1/auth/login').send(credentials).expect(200);
+    const response = await this.server().post('/v1/auth/login').send(credentials).expect(200);
     const token = (response.body as { accessToken: string }).accessToken;
     this.tokens.set(caller, token);
     return token;
-  }
-
-  private async arranged(): Promise<void> {
-    for (const step of this.arrangement.splice(0)) await step();
   }
 }
