@@ -835,6 +835,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
 
+### IA-253 · Una base común para los Testing APIs HTTP (seguimiento de api #92, T-21) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Opus 5.5), con un subagente para el refactor |
+| Prompt | Lo que se le prometió a @DanielHaro28 en la revisión de #92: una base común para los Testing APIs HTTP de `test/support/api/` |
+| Resultado | `HttpTestApi`, la clase base abstracta de los 6 Testing APIs HTTP (cuenta, ranking, niveles, plataforma, progreso y registro de casos de uso). Reúne la app, la base de prueba, el verificador del contrato, la última respuesta, `thenTheAnswerIs`/`thenTheProblemIs`/`thenTheProblemCodeIs` y la cola de pasos `given…`. −406/+290 líneas, sin cambiar ninguna prueba. e2e 213/213 y unitarias como antes (las 4 de `deploy-script.spec.ts` fallan solo en Windows) |
+| Modificaciones del equipo | Revisión del diff de la clase base por @DavidCR20 antes de abrir el PR |
+| Lecciones | Lo que no se repite igual (cómo cada API consigue sus tokens y arranca la app) se queda en cada Testing API: forzarlo a la base la haría más difícil de leer |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
