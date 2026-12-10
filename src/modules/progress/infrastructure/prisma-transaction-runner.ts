@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { UnauthorizedError } from '../../../common/domain/domain-error.js';
 import { Prisma } from '../../../prisma/generated/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type {
@@ -7,6 +8,11 @@ import type {
   ProgressUnitOfWork,
 } from '../application/transaction-runner.js';
 import type { GameId, GameProgress, Section } from '../domain/progress.js';
+
+/** Prisma error code for a violated foreign key in a typed query. */
+const FOREIGN_KEY_VIOLATION = 'P2003';
+/** PostgreSQL error code for a violated foreign key; a raw query reports it inside Prisma's `P2010`. */
+const PG_FOREIGN_KEY_VIOLATION = '23503';
 
 /**
  * Most rows one `INSERT` of best attempts carries. A sync holds at most 1000 levels per topology (the contract),
@@ -17,14 +23,33 @@ const BEST_ATTEMPTS_PER_STATEMENT = 1000;
 /**
  * Adapter of `ITransactionRunner`: a PostgreSQL transaction (ARQ-04-API §3). Everything the work saves is
  * committed together when it ends well, and rolled back when it throws.
+ *
+ * The only foreign keys a sync writes are the `user_id` of `progress` and `best_attempts`. A violation means that
+ * the user of the token no longer exists (it was deleted while the token was still valid), so it is answered like
+ * a token that is no longer valid: `401 unauthorized` with `invalid_token`, not a `500` (api #93).
  */
 @Injectable()
 export class PrismaTransactionRunner implements ITransactionRunner {
   constructor(private readonly prisma: PrismaService) {}
 
-  run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction((tx) => work(unitOfWork(tx)));
+  async run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction((tx) => work(unitOfWork(tx)));
+    } catch (error) {
+      if (isForeignKeyViolation(error)) throw new UnauthorizedError(true);
+      throw error;
+    }
   }
+}
+
+/** A violated foreign key, from a typed query (`P2003`) or from a raw one (`P2010` with PostgreSQL's `23503`). */
+function isForeignKeyViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === FOREIGN_KEY_VIOLATION) return true;
+  const cause = (
+    error.meta?.['driverAdapterError'] as { cause?: { originalCode?: unknown } } | undefined
+  )?.cause;
+  return cause?.originalCode === PG_FOREIGN_KEY_VIOLATION;
 }
 
 function unitOfWork(tx: Prisma.TransactionClient): ProgressUnitOfWork {

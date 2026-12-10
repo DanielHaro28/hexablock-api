@@ -126,6 +126,12 @@ export class ProgressHttpTestApi {
     return this;
   }
 
+  /** The account of the user is deleted straight in the database; the token of its registration stays valid. */
+  async givenTheUserWasDeleted(user: RegisterInput): Promise<this> {
+    await this.prisma.user.delete({ where: { id: this.registered(user).id } });
+    return this;
+  }
+
   // when…
 
   async whenTheProgressIsReadBy(user: RegisterInput): Promise<void> {
@@ -225,6 +231,11 @@ export class ProgressHttpTestApi {
 
   thenItAsksForABearerToken(): void {
     expect(this.last().headers['www-authenticate']).toBe('Bearer');
+  }
+
+  /** The same header the guard sends for a token that is no longer valid (RFC 6750 §3). */
+  thenItSaysTheTokenIsInvalid(): void {
+    expect(this.last().headers['www-authenticate']).toBe('Bearer error="invalid_token"');
   }
 
   thenTheAnswerDoesNotShow(text: string): void {

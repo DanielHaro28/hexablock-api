@@ -28,5 +28,10 @@ export interface ProgressUnitOfWork {
 
 /** Port that runs a piece of work in one transaction: all of it is saved or none of it (ARQ-04-API §3). */
 export interface ITransactionRunner {
+  /**
+   * Runs the work and commits what it saved, or rolls all of it back when it throws.
+   * @throws UnauthorizedError (with `invalidToken`) when the user no longer exists: it was deleted while its token
+   *   was still valid, so the database refuses its rows.
+   */
   run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>): Promise<T>;
 }

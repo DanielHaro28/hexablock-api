@@ -174,6 +174,38 @@ describe('ARQ-04-API §3 · PrismaTransactionRunner (PostgreSQL)', () => {
     });
   });
 
+  describe('a user deleted while its token was still valid', () => {
+    it('should_refuse_the_work_as_an_invalid_token_and_store_nothing_when_the_user_no_longer_exists', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act
+      await transactions.whenAUserThatNoLongerExistsSaves(
+        ProgressMother.fitWithLevels('fit-hex-001'),
+        [BestAttemptMother.saved()],
+      );
+
+      // Assert
+      transactions.thenItWasRefusedAsAnInvalidToken();
+      await transactions.thenNothingIsStored();
+    });
+
+    it('should_refuse_the_work_as_an_invalid_token_when_only_best_attempts_of_a_user_that_no_longer_exists_are_saved', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act
+      await transactions.whenAUserThatNoLongerExistsSaves(
+        ProgressMother.fitWithLevels('fit-hex-001'),
+        [BestAttemptMother.saved()],
+        { lock: false },
+      );
+
+      // Assert
+      transactions.thenItWasRefusedAsAnInvalidToken();
+    });
+  });
+
   describe('the lock of the row (FOR UPDATE)', () => {
     it('should_not_lose_any_level_when_several_syncs_of_the_same_user_run_at_once', async () => {
       // Arrange: eight syncs of the same user and variant, each adding a different level. Without the lock each

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
+import { UnauthorizedError } from '../../../src/common/domain/domain-error.js';
 import type { BestAttemptRecord } from '../../../src/modules/progress/application/transaction-runner.js';
 import type { GameId, GameProgress } from '../../../src/modules/progress/domain/progress.js';
 import { PrismaTransactionRunner } from '../../../src/modules/progress/infrastructure/prisma-transaction-runner.js';
@@ -108,6 +110,30 @@ export class ProgressTransactionsTestApi {
   }
 
   /**
+   * A unit of work of a user whose account no longer exists (deleted while its token was valid): it locks the row of
+   * the variant and saves this progress and these best attempts, or only the best attempts when `lock` is false.
+   */
+  async whenAUserThatNoLongerExistsSaves(
+    progress: GameProgress,
+    attempts: readonly BestAttemptRecord[],
+    { lock = true }: { lock?: boolean } = {},
+  ): Promise<void> {
+    await this.arrange();
+    const userId = randomUUID();
+    try {
+      await this.runner.run(async (unit) => {
+        if (lock) {
+          await unit.lockProgress(userId, progress.gameId);
+          await unit.saveProgress(userId, progress);
+        }
+        await unit.saveBestAttempts(userId, attempts);
+      });
+    } catch (error) {
+      this.error = error;
+    }
+  }
+
+  /**
    * Syncs of AnaP that run at once, one per level: each locks the Hexa Fit row, reads the levels stored in `hex`
    * and saves them with its own level added.
    */
@@ -164,6 +190,12 @@ export class ProgressTransactionsTestApi {
   thenItFailedWith(message: string): void {
     expect(this.error).toBeInstanceOf(Error);
     expect((this.error as Error).message).toContain(message);
+  }
+
+  /** The work was refused like a token that is no longer valid (`401` with `invalid_token`), not as a database error. */
+  thenItWasRefusedAsAnInvalidToken(): void {
+    expect(this.error).toBeInstanceOf(UnauthorizedError);
+    expect(this.error).toMatchObject({ invalidToken: true });
   }
 
   /** Neither the progress, nor the best attempts, nor the row the lock created stays. */

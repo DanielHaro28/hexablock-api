@@ -340,6 +340,22 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('API-03 · the user of a valid token no longer exists', () => {
+    it('should_answer_401_with_invalid_token_and_store_nothing_when_the_user_was_deleted_after_the_token_was_issued', async () => {
+      // Arrange: the token of Ana is still valid, but her account is gone
+      await api.givenTheUserWasDeleted(ANA);
+
+      // Act
+      await api.whenTheUserSyncs(ANA, ProgressMother.fit({ 'fit-hex-001': {} }));
+
+      // Assert
+      api.thenTheAnswerIs(401);
+      api.thenTheProblemCodeIs('unauthorized');
+      api.thenItSaysTheTokenIsInvalid();
+      await api.thenNoProgressIsStored();
+    });
+  });
+
   describe('ARQ-04-API §3 · syncs of the same user at the same time', () => {
     it('should_keep_every_level_when_8_syncs_of_the_same_variant_arrive_at_once', async () => {
       // Arrange: 8 devices, each with a different level, and no stored progress yet
