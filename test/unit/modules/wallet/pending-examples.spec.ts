@@ -7,7 +7,9 @@ describe('E-ECO-1 · earned honey from consolidated progress (ECO-03)', () => {
 });
 
 describe('E-ECO-2 · balance, inventory and a rejected spend (ECO-03)', () => {
-  it.todo('computes the balance and inventory after the example spends and rejects the one it cannot pay');
+  it.todo(
+    'computes the balance and inventory after the example spends and rejects the one it cannot pay',
+  );
 });
 
 describe('E-ECO-3 · two offline phones merge spends by id (ECO-03)', () => {
