@@ -6,6 +6,7 @@ import type { ILevelSchemaChecker } from './application/level-schema-checker.js'
 import { LevelValidator } from './application/level-validator.js';
 import { ListLevelsUseCase } from './application/list-levels.use-case.js';
 import { UpsertLevelUseCase } from './application/upsert-level.use-case.js';
+import { LevelVariantRegistry } from './domain/level-variant-registry.js';
 import { AjvLevelSchemaChecker } from './infrastructure/ajv-level-schema-checker.js';
 import { PrismaLevelCatalog } from './infrastructure/prisma-level-catalog.js';
 import { PrismaLevelRepository } from './infrastructure/prisma-level-repository.js';
@@ -13,6 +14,7 @@ import {
   LEVEL_CATALOG,
   LEVEL_REPOSITORY,
   LEVEL_SCHEMA_CHECKER,
+  LEVEL_VARIANTS,
   LIST_LEVELS,
   UPSERT_LEVEL,
 } from './levels.tokens.js';
@@ -20,7 +22,8 @@ import { LevelsController } from './presentation/levels.controller.js';
 
 /**
  * Composition root of `levels` (layer 4): the ports are wired to their Prisma adapters, and the use cases to the
- * ports. The catalog is exported for the sync of `progress`, which only sees its port.
+ * ports. The catalog is exported for the sync of `progress`, which only sees its port. What differs between
+ * variants is the `LevelVariantRegistry` (api #93): it is built once, and both use cases share it.
  */
 @Module({
   controllers: [LevelsController],
@@ -30,23 +33,31 @@ import { LevelsController } from './presentation/levels.controller.js';
     // The read of the published levels that the sync of `progress` needs (RN-COM-108)
     PrismaLevelCatalog,
     { provide: LEVEL_CATALOG, useExisting: PrismaLevelCatalog },
+    { provide: LEVEL_VARIANTS, useFactory: () => LevelVariantRegistry.ofTheSuite() },
     {
       provide: LIST_LEVELS,
-      inject: [LEVEL_REPOSITORY, USE_CASE_ASPECTS],
-      useFactory: (levels: ILevelRepository, aspects: UseCaseAspects) =>
-        aspects.logged('ListLevels', new ListLevelsUseCase(levels)),
+      inject: [LEVEL_REPOSITORY, LEVEL_VARIANTS, USE_CASE_ASPECTS],
+      useFactory: (
+        levels: ILevelRepository,
+        variants: LevelVariantRegistry,
+        aspects: UseCaseAspects,
+      ) => aspects.logged('ListLevels', new ListLevelsUseCase(levels, variants)),
     },
     // The schema is read and compiled once, when the application starts
     { provide: LEVEL_SCHEMA_CHECKER, useFactory: () => AjvLevelSchemaChecker.create() },
     {
       provide: UPSERT_LEVEL,
-      inject: [LEVEL_SCHEMA_CHECKER, LEVEL_REPOSITORY, USE_CASE_ASPECTS],
+      inject: [LEVEL_SCHEMA_CHECKER, LEVEL_VARIANTS, LEVEL_REPOSITORY, USE_CASE_ASPECTS],
       useFactory: (
         schema: ILevelSchemaChecker,
+        variants: LevelVariantRegistry,
         levels: ILevelRepository,
         aspects: UseCaseAspects,
       ) =>
-        aspects.logged('UpsertLevel', new UpsertLevelUseCase(new LevelValidator(schema), levels)),
+        aspects.logged(
+          'UpsertLevel',
+          new UpsertLevelUseCase(new LevelValidator(schema, variants), levels),
+        ),
     },
   ],
   exports: [LEVEL_REPOSITORY, LEVEL_CATALOG],

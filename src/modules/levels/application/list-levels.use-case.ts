@@ -6,6 +6,7 @@ import {
   type Topology,
   topologiesToDeliver,
 } from '../domain/level-topologies.js';
+import type { LevelVariantRegistry } from '../domain/level-variant-registry.js';
 import type { ILevelRepository, LevelDocument } from './level-repository.js';
 
 export interface ListLevelsInput {
@@ -25,10 +26,15 @@ export interface LevelsPage {
 /**
  * LVL-01: the levels of a variant and topology that were created or updated after a cursor, oldest change
  * first (RN-COM-77, D-48). Every answer has a `nextCursor`: the position of the last level of the page, or the
- * same cursor when nothing changed, so the app can always store what it received.
+ * same cursor when nothing changed, so the app can always store what it received. Whether the levels of topology
+ * `any` come too is a trait of the strategy of the variant (RN-COM-75, D-260), so this use case does not change
+ * when a variant is added (api #93, D-261).
  */
 export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
-  constructor(private readonly levels: ILevelRepository) {}
+  constructor(
+    private readonly levels: ILevelRepository,
+    private readonly variants: LevelVariantRegistry,
+  ) {}
 
   async execute(input: ListLevelsInput): Promise<LevelsPage> {
     const afterSeq =
@@ -39,7 +45,7 @@ export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
 
     const changes = await this.levels.listChangedAfter({
       gameId: input.gameId,
-      topologies: topologiesToDeliver(input.gameId, input.topology),
+      topologies: topologiesToDeliver(this.variants.for(input.gameId), input.topology),
       afterSeq,
       limit: input.limit,
     });

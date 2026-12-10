@@ -1,7 +1,6 @@
 import { type FieldError, InvalidLevelError } from '../../../common/domain/domain-error.js';
-import { type FitVariant, checkFitStructure } from '../domain/fit-level-rules.js';
-import type { LevelGameId, LevelTopology, Topology } from '../domain/level-topologies.js';
-import { type SortVariant, checkSortStructure } from '../domain/sort-level-rules.js';
+import type { LevelGameId, LevelTopology } from '../domain/level-topologies.js';
+import type { LevelVariantRegistry } from '../domain/level-variant-registry.js';
 import type { ILevelSchemaChecker } from './level-schema-checker.js';
 import type { LevelDocument, ValidatedLevel } from './level-repository.js';
 
@@ -18,10 +17,15 @@ interface SchemaValidLevel {
 /**
  * What the backend checks before it publishes a level (RN-COM-71, RN-COM-76, D-19): the schema first, and only
  * if the level fits it, the structural rules of its variant. The geometric rule RN-HF-12 f belongs to the
- * validator of the app. Anything wrong is an `InvalidLevelError` with every problem found.
+ * validator of the app. Anything wrong is an `InvalidLevelError` with every problem found. The structural rules
+ * come from the strategy of the variant in the registry, so this class does not change when a variant is added
+ * (api #93, D-261).
  */
 export class LevelValidator {
-  constructor(private readonly schema: ILevelSchemaChecker) {}
+  constructor(
+    private readonly schema: ILevelSchemaChecker,
+    private readonly variants: LevelVariantRegistry,
+  ) {}
 
   validate(input: unknown): ValidatedLevel {
     const schemaErrors = this.schema.check(input);
@@ -47,9 +51,8 @@ export class LevelValidator {
     return topologyOfId === level.topology ? [] : [{ pointer: '/id', code: 'rn-com-70-id' }];
   }
 
+  /** The structural rules are the ones of the strategy of the variant (api #93, D-261). */
   private checkStructure(level: SchemaValidLevel): FieldError[] {
-    return level.gameId === 'hexa-fit'
-      ? checkFitStructure(level.topology as Topology, level.variant as FitVariant)
-      : checkSortStructure(level.topology, level.variant as SortVariant);
+    return this.variants.for(level.gameId).checkStructure(level.topology, level.variant);
   }
 }
