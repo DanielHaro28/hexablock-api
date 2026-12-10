@@ -1,4 +1,5 @@
 import type { FieldError } from '../../../common/domain/domain-error.js';
+import { jsonPointer } from '../../../common/domain/json-pointer.js';
 import type { Topology } from './level-topologies.js';
 import { CELL_LENGTH, type Cell, cellKey, isConnected } from './topology-geometry.js';
 
@@ -19,13 +20,6 @@ export interface FitVariant {
 }
 
 const VARIANT = '/variant';
-
-/** RFC 6901: `~` is `~0` and `/` is `~1`. */
-function pointer(...segments: (string | number)[]): string {
-  return segments
-    .map((segment) => String(segment).replaceAll('~', '~0').replaceAll('/', '~1'))
-    .reduce((path, segment) => `${path}/${segment}`, '');
-}
 
 /** Cells whose numbers do not match the topology, and cells repeated inside one list. */
 function checkCellList(
@@ -63,12 +57,12 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   // Cells that the other rules can read
   checkCellList(topology, variant.figure, `${VARIANT}/figure`, errors, { duplicates: true });
   variant.pieces.forEach((piece, index) => {
-    checkCellList(topology, piece.shape, pointer('variant', 'pieces', index, 'shape'), errors, {
+    checkCellList(topology, piece.shape, jsonPointer('variant', 'pieces', index, 'shape'), errors, {
       duplicates: true,
     });
   });
   for (const [id, cells] of Object.entries(variant.solution)) {
-    checkCellList(topology, cells, pointer('variant', 'solution', id), errors, {
+    checkCellList(topology, cells, jsonPointer('variant', 'solution', id), errors, {
       duplicates: true,
     });
   }
@@ -85,7 +79,10 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   // (b) each piece is one connected shape
   variant.pieces.forEach((piece, index) => {
     if (!isConnected(topology, piece.shape)) {
-      errors.push({ pointer: pointer('variant', 'pieces', index, 'shape'), code: 'rn-hf-12-b' });
+      errors.push({
+        pointer: jsonPointer('variant', 'pieces', index, 'shape'),
+        code: 'rn-hf-12-b',
+      });
     }
   });
 
@@ -93,7 +90,7 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   const ids = new Set<string>();
   variant.pieces.forEach((piece, index) => {
     if (ids.has(piece.id)) {
-      errors.push({ pointer: pointer('variant', 'pieces', index, 'id'), code: 'rn-hf-12-c' });
+      errors.push({ pointer: jsonPointer('variant', 'pieces', index, 'id'), code: 'rn-hf-12-c' });
     }
     ids.add(piece.id);
   });
@@ -120,7 +117,13 @@ function checkSolution(
 ): void {
   for (const id of Object.keys(variant.solution)) {
     if (!pieceIds.has(id))
-      errors.push({ pointer: pointer('variant', 'solution', id), code: 'rn-hf-12-d' });
+      errors.push({ pointer: jsonPointer('variant', 'solution', id), code: 'rn-hf-12-d' });
+  }
+
+  // The first piece of each id: a repeated id was already reported by (c), so its cells are checked once
+  const firstOfId = new Map<string, FitPiece>();
+  for (const piece of variant.pieces) {
+    if (!firstOfId.has(piece.id)) firstOfId.set(piece.id, piece);
   }
 
   const covered = new Set<string>();
@@ -130,18 +133,17 @@ function checkSolution(
       missingEntry = true;
       continue;
     }
-    // A repeated id was already reported by (c); its cells are checked once
-    if (piece !== variant.pieces.find((other) => other.id === piece.id)) continue;
+    if (firstOfId.get(piece.id) !== piece) continue;
 
     const cells = variant.solution[piece.id] as Cell[];
     if (cells.length !== piece.shape.length) {
-      errors.push({ pointer: pointer('variant', 'solution', piece.id), code: 'rn-hf-12-e' });
+      errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-12-e' });
     }
     cells.forEach((cell, index) => {
       const key = cellKey(cell);
       if (!figure.has(key) || covered.has(key)) {
         errors.push({
-          pointer: pointer('variant', 'solution', piece.id, index),
+          pointer: jsonPointer('variant', 'solution', piece.id, index),
           code: 'rn-hf-12-d',
         });
       }
