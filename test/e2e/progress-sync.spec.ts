@@ -371,3 +371,33 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 });
+
+describe('RN-COM-108 · PUT /v1/me/progress/{gameId} with the score caps of the configuration', () => {
+  let capped: ProgressHttpTestApi;
+
+  beforeAll(async () => {
+    capped = await ProgressHttpTestApi.start({ SCORE_CAP_HEXA_LINES: '1000' });
+  });
+
+  afterAll(async () => {
+    await capped.close();
+  });
+
+  beforeEach(async () => {
+    await capped.reset();
+    await capped.givenTheUsers(ANA);
+  });
+
+  it('should_answer_400_implausible_result_when_a_record_is_over_the_cap_set_in_the_environment', async () => {
+    // Arrange: 1240 is far below the default cap of Hexa Lines, but over the one of this environment
+    const record = ProgressMother.record({ score: 1240, achievedAt: '2026-11-12T18:30:00Z' });
+
+    // Act
+    await capped.whenTheUserSyncs(ANA, record);
+
+    // Assert
+    capped.thenTheAnswerIs(400);
+    capped.thenTheProblemCodeIs('implausible-result');
+    await capped.thenNoProgressIsStored();
+  });
+});

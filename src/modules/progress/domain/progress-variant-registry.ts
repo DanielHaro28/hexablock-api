@@ -16,9 +16,10 @@ export type ScoredGameId = Exclude<GameId, 'hexa-fit'>;
 export type ScoreCaps = Readonly<Record<ScoredGameId, number>>;
 
 /**
- * Starting values of the caps. The documents say "a cap per variant (configurable)" without giving numbers, so
- * these are generous on purpose (the server is not an anti-cheat, SEC-API-06): they only stop absurd values that
- * would put a cheater at the top of a ranking. The team should replace them with what the variants can reach.
+ * Default values of the caps, used when `SCORE_CAP_HEXA_LINES`, `SCORE_CAP_HEXA_MERGE` or `SCORE_CAP_HEXA_SORT`
+ * is not set (`AppConfig`). The documents say "a cap per variant (configurable)" without giving numbers, so these
+ * are generous on purpose (the server is not an anti-cheat, SEC-API-06): they only stop absurd values that would
+ * put a cheater at the top of a ranking. The team can set what the variants really reach without a release.
  */
 export const DEFAULT_SCORE_CAPS: ScoreCaps = {
   'hexa-lines': 1_000_000,

@@ -39,14 +39,17 @@ export class ProgressHttpTestApi {
     private readonly prisma: PrismaClient,
   ) {}
 
-  /** The API with PostgreSQL and limits high enough for any number of requests. Close it with {@link close}. */
-  static async start(): Promise<ProgressHttpTestApi> {
+  /**
+   * The API with PostgreSQL and limits high enough for any number of requests. `env` overrides more of the
+   * environment, e.g. a low `SCORE_CAP_HEXA_LINES`. Close it with {@link close}.
+   */
+  static async start(env: Readonly<Record<string, string>> = {}): Promise<ProgressHttpTestApi> {
     const prisma = createTestPrisma();
     await truncateAll(prisma);
     const contract = await createContractChecker();
     const app = await createTestApp({
       database: true,
-      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' },
+      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000', ...env },
     });
     return new ProgressHttpTestApi(app, contract, prisma);
   }

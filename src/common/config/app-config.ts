@@ -3,6 +3,11 @@
  * missing or invalid the API does not start. Errors name the variable, never its value (JWT_SECRET, passwords).
  */
 
+import {
+  DEFAULT_SCORE_CAPS,
+  type ScoreCaps,
+} from '../../modules/progress/domain/progress-variant-registry.js';
+
 export type NodeEnv = 'development' | 'test' | 'production';
 
 export interface AppConfig {
@@ -23,12 +28,20 @@ export interface AppConfig {
   readonly trustProxyHops: number;
   /** A run of `SyncProgress` or `GetLeaderboard` that takes longer is reported as a warning (D-247). */
   readonly metricsBudgetMs: number;
+  /** The highest score each variant with a score accepts in a sync (RN-COM-108). */
+  readonly scoreCaps: ScoreCaps;
 }
 
 export const MIN_JWT_SECRET_BYTES = 32;
 export const MAX_JWT_LIFETIME_SECONDS = 86_400;
 /** The budget of `MetricsAspect` when `METRICS_BUDGET_MS` is not set (D-247). */
 export const DEFAULT_METRICS_BUDGET_MS = 500;
+
+/**
+ * The largest score cap: `best_attempts.score` is a PostgreSQL `integer`, so a higher cap would let through a score
+ * that the database cannot store.
+ */
+export const MAX_SCORE_CAP = 2_147_483_647;
 
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'test', 'production'];
 const PROBLEM_BASE_URI_PATTERN = /^https:\/\/[^/\s]+\/problems\/$/;
@@ -97,6 +110,21 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
   const throttleAuthLimit = integer('THROTTLE_AUTH_LIMIT', 5, 1, 1_000);
   const trustProxyHops = integer('TRUST_PROXY_HOPS', 0, 0, 5);
   const metricsBudgetMs = integer('METRICS_BUDGET_MS', DEFAULT_METRICS_BUDGET_MS, 1, 60_000);
+  const scoreCaps: ScoreCaps = {
+    'hexa-lines': integer(
+      'SCORE_CAP_HEXA_LINES',
+      DEFAULT_SCORE_CAPS['hexa-lines'],
+      1,
+      MAX_SCORE_CAP,
+    ),
+    'hexa-merge': integer(
+      'SCORE_CAP_HEXA_MERGE',
+      DEFAULT_SCORE_CAPS['hexa-merge'],
+      1,
+      MAX_SCORE_CAP,
+    ),
+    'hexa-sort': integer('SCORE_CAP_HEXA_SORT', DEFAULT_SCORE_CAPS['hexa-sort'], 1, MAX_SCORE_CAP),
+  };
 
   if (problems.length > 0) throw new ConfigError(problems);
 
@@ -111,5 +139,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     throttleAuthLimit,
     trustProxyHops,
     metricsBudgetMs,
+    scoreCaps,
   };
 }
