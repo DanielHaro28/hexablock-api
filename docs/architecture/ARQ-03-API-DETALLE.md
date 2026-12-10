@@ -58,7 +58,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | Error | Lo lanza | HTTP | `code` | Además |
 |---|---|---|---|---|
 | `ValidationError` | `ValidationPipe`, JSON mal formado | 400 | `validation-failed` | `errors` por campo |
-| `InvalidLevelError` | Validador de niveles (RN-COM-71, RN-HF-12, RN-HS-12) | 400 | `invalid-level` | `errors` con la regla que falló (ej. `rn-hf-12-d`) |
+| `InvalidLevelError` | Validador de niveles (RN-COM-71, RN-HF-12, RN-HF-14, RN-HS-12, RN-HS-13) | 400 | `invalid-level` | `errors` con la regla que falló (ej. `rn-hf-12-d`) |
 | `ImplausibleResultError` | Política de plausibilidad (RN-COM-108) | 400 | `implausible-result` | — |
 | `InvalidCredentialsError` | `LoginUseCase`: correo inexistente o contraseña errónea, **la misma respuesta** y en tiempo constante | 401 | `invalid-credentials` | `WWW-Authenticate: Bearer` |
 | `UnauthorizedError` | Guard de JWT: sin token, token vencido o alterado | 401 | `unauthorized` | `WWW-Authenticate: Bearer` y, si llegó un token, `error="invalid_token"` sin descripción (RFC 6750 §3) |
@@ -93,7 +93,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `users` | `User`, `Role` (el rol nunca se acepta del cliente, SEC-API-03) |
 | `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03), `IPlausibilityPolicy` con una implementación por `gameId` |
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
-| `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) |
+| `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19), con los modificadores que declara el nivel (RN-HS-13, RN-HF-14, D-270): `checkSortStructure` y `checkFitStructure` del dominio |
 
 **Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `FileBundledLevelSource`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
 
