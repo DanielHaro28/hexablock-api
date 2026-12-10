@@ -93,6 +93,54 @@ describe('ARQ-04-API §3 · PrismaTransactionRunner (PostgreSQL)', () => {
       await transactions.thenTheOnlyStoredBestAttemptHas({ stars: 1, moves: 9 });
     });
 
+    it('should_store_every_level_and_replace_only_the_ones_sent_when_a_sync_saves_several_levels_at_once', async () => {
+      // Arrange: two levels are stored; the sync sends a new result of one of them and two new levels
+      const transactions = (await ProgressTransactionsTestApi.start()).givenTheSavedBestAttempts(
+        BestAttemptMother.saved({ levelId: 'fit-hex-001', stars: 2 }),
+        BestAttemptMother.saved({ levelId: 'fit-hex-002', stars: 1 }),
+      );
+
+      // Act
+      await transactions.whenTheBestAttemptsAreSaved(
+        BestAttemptMother.saved({ levelId: 'fit-hex-001', stars: 3 }),
+        BestAttemptMother.saved({ levelId: 'fit-hex-003', stars: 2 }),
+        BestAttemptMother.saved({ levelId: 'fit-hex-004', stars: 1 }),
+      );
+
+      // Assert: fit-hex-002 was not sent and stays as it was
+      await transactions.thenTheStoredBestAttemptsAre(
+        ['fit-hex-001', 3, null],
+        ['fit-hex-002', 1, null],
+        ['fit-hex-003', 2, null],
+        ['fit-hex-004', 1, null],
+      );
+    });
+
+    it('should_store_nothing_and_not_fail_when_there_are_no_best_attempts_to_save', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act
+      await transactions.whenTheBestAttemptsAreSaved();
+
+      // Assert
+      await transactions.thenTheNumberOfStoredBestAttemptsIs(0);
+    });
+
+    it('should_keep_the_last_one_and_not_fail_when_the_same_level_comes_twice_in_one_save', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act: PostgreSQL refuses an ON CONFLICT DO UPDATE that touches a row twice in one statement
+      await transactions.whenTheBestAttemptsAreSaved(
+        BestAttemptMother.saved({ stars: 2 }),
+        BestAttemptMother.saved({ stars: 3 }),
+      );
+
+      // Assert
+      await transactions.thenTheOnlyStoredBestAttemptHas({ stars: 3 });
+    });
+
     it('should_store_a_record_with_an_empty_level_id_and_a_score_when_the_variant_has_no_levels', async () => {
       // Arrange
       const transactions = await ProgressTransactionsTestApi.start();

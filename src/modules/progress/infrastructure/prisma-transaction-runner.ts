@@ -9,6 +9,12 @@ import type {
 import type { GameId, GameProgress, Section } from '../domain/progress.js';
 
 /**
+ * Most rows one `INSERT` of best attempts carries. A sync holds at most 1000 levels per topology (the contract),
+ * so it is one statement in practice; the cut keeps every statement far below the 65 535 parameters of PostgreSQL.
+ */
+const BEST_ATTEMPTS_PER_STATEMENT = 1000;
+
+/**
  * Adapter of `ITransactionRunner`: a PostgreSQL transaction (ARQ-04-API §3). Everything the work saves is
  * committed together when it ends well, and rolled back when it throws.
  */
@@ -50,33 +56,50 @@ function unitOfWork(tx: Prisma.TransactionClient): ProgressUnitOfWork {
     },
 
     async saveBestAttempts(userId: string, attempts: readonly BestAttemptRecord[]): Promise<void> {
-      for (const attempt of attempts) {
-        const columns = {
-          stars: attempt.stars ?? null,
-          timeMs: attempt.timeMs ?? null,
-          moves: attempt.moves ?? null,
-          score: attempt.score ?? null,
-          achievedAt: new Date(attempt.achievedAt),
-        };
-        await tx.bestAttempt.upsert({
-          where: {
-            userId_gameId_topology_levelId: {
-              userId,
-              gameId: attempt.gameId,
-              topology: attempt.topology,
-              levelId: attempt.levelId,
-            },
-          },
-          create: {
-            userId,
-            gameId: attempt.gameId,
-            topology: attempt.topology,
-            levelId: attempt.levelId,
-            ...columns,
-          },
-          update: columns,
-        });
+      const rows = lastOfEachKey(attempts);
+      for (let start = 0; start < rows.length; start += BEST_ATTEMPTS_PER_STATEMENT) {
+        await tx.$executeRaw(
+          upsertBestAttempts(userId, rows.slice(start, start + BEST_ATTEMPTS_PER_STATEMENT)),
+        );
       }
     },
   };
+}
+
+/**
+ * One `INSERT … ON CONFLICT DO UPDATE` for several best attempts: a new row for each key of the unique index, or
+ * the stored row replaced by the one sent. Whether a result is better was decided before (`ProgressConsolidator`),
+ * so the row is replaced as it comes. Every value is a parameter (SEC-WEB-05); the id is a random UUID, like the
+ * `@default(uuid())` of the Prisma schema.
+ */
+function upsertBestAttempts(userId: string, attempts: readonly BestAttemptRecord[]): Prisma.Sql {
+  const values = attempts.map(
+    (attempt) => Prisma.sql`(
+      gen_random_uuid(), ${userId}::uuid, ${attempt.gameId}, ${attempt.topology}, ${attempt.levelId},
+      ${attempt.stars ?? null}::int, ${attempt.timeMs ?? null}::int, ${attempt.moves ?? null}::int,
+      ${attempt.score ?? null}::int, ${new Date(attempt.achievedAt)}::timestamptz
+    )`,
+  );
+  return Prisma.sql`
+    INSERT INTO best_attempts
+      (id, user_id, game_id, topology, level_id, stars, time_ms, moves, score, achieved_at)
+    VALUES ${Prisma.join(values)}
+    ON CONFLICT (user_id, game_id, topology, level_id) DO UPDATE SET
+      stars = EXCLUDED.stars,
+      time_ms = EXCLUDED.time_ms,
+      moves = EXCLUDED.moves,
+      score = EXCLUDED.score,
+      achieved_at = EXCLUDED.achieved_at`;
+}
+
+/**
+ * One attempt per key of the unique index, the last one when a key repeats, like the upserts one by one did.
+ * PostgreSQL refuses an `ON CONFLICT DO UPDATE` that touches the same row twice in one statement.
+ */
+function lastOfEachKey(attempts: readonly BestAttemptRecord[]): BestAttemptRecord[] {
+  const byKey = new Map<string, BestAttemptRecord>();
+  for (const attempt of attempts) {
+    byKey.set(JSON.stringify([attempt.gameId, attempt.topology, attempt.levelId]), attempt);
+  }
+  return [...byKey.values()];
 }

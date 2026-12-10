@@ -148,6 +148,32 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       );
     });
 
+    it('should_store_every_level_and_keep_the_better_attempt_of_each_when_a_sync_sends_several_levels', async () => {
+      // Arrange
+      await api.givenTheUserSynced(
+        ANA,
+        ProgressMother.fit({ 'fit-hex-001': { stars: 3 }, 'fit-hex-002': { stars: 1 } }),
+      );
+
+      // Act: fit-hex-001 is worse than the stored one, fit-hex-002 is better and fit-hex-003 is new
+      await api.whenTheUserSyncs(
+        ANA,
+        ProgressMother.fit({
+          'fit-hex-001': { stars: 1 },
+          'fit-hex-002': { stars: 3 },
+          'fit-hex-003': { stars: 2 },
+        }),
+      );
+
+      // Assert
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { levelId: 'fit-hex-001', stars: 3 },
+        { levelId: 'fit-hex-002', stars: 3 },
+        { levelId: 'fit-hex-003', stars: 2 },
+      );
+    });
+
     it('should_store_one_best_attempt_per_topology_when_the_variant_has_a_record', async () => {
       // Act
       await api.whenTheUserSyncs(ANA, PROGRESS_BY_GAME['hexa-lines'] as GameProgress);
