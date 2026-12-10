@@ -8,7 +8,8 @@ Needs: jsonschema >= 4.18 and PyYAML.
 2. Every example validates against its schema; a list of broken variants must fail.
 3. Level examples pass the rules a schema cannot express (RN-HF-12 a-g on hex, RN-HS-12).
 4. E-COM-2: consolidation of device and server gives the expected result, in any order and
-   when repeated (RN-COM-83, 84), also when only the changed results are sent (D-49).
+   when repeated (RN-COM-83, 84), also when only the changed results are sent (D-49). The
+   results without powers ('ranked') are consolidated apart with the same rules (RN-COM-116).
 5. E-COM-3: ranks follow RN-COM-102, 103 and 105.
 6. Problem examples: `code` equals the last segment of `type` (D-51).
 7. openapi.yaml: every $ref resolves, operationIds are unique, every error response is
@@ -113,6 +114,12 @@ x = copy.deepcopy(examples["E-COM-3.sort-level.leaderboard.json"]); x["entries"]
 must_fail("leaderboard", x, "leaderboard entry with email (SEC-API-03)")
 x = copy.deepcopy(examples["E-COM-3.sort-level.leaderboard.json"]); x["entries"][0]["displayName"] = " Caro"
 must_fail("leaderboard", x, "display name with a leading space (RN-COM-109)")
+x = copy.deepcopy(lines); x["sections"]["hex"]["ranked"] = {"levels": {}}
+must_fail("progress", x, "record section with ranked levels (RN-COM-116)")
+x = copy.deepcopy(examples["ranked.progress-update.json"]); x["sections"]["hex"]["ranked"] = {}
+must_fail("progress-update", x, "ranked of a levels section without 'levels'")
+x = copy.deepcopy(examples["ranked.progress-update.json"]); x["sections"]["hex"]["ranked"]["levels"]["fit-hex-002"]["stars"] = 4
+must_fail("progress-update", x, "ranked attempt with 4 stars")
 
 # ---------- 3. rules a schema cannot express ----------
 HEX_DIRS = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)]
@@ -205,21 +212,45 @@ def better(game_id, a, b):
     return a if key(a) <= key(b) else b
 
 
+def merge_levels(gid, a, b):
+    levels = {}
+    for lid in sorted(set(a) | set(b)):
+        la, lb = a.get(lid), b.get(lid)
+        levels[lid] = la if lb is None else lb if la is None else better(gid, la, lb)
+    return levels
+
+
+def ranked_of(section):
+    # Without 'ranked', the results of the section are also the ones without powers (RN-COM-116)
+    if "ranked" in section:
+        return section["ranked"]
+    return {"best": section["best"]} if section["kind"] == "highScore" else {"levels": section["levels"]}
+
+
+def canonical(section):
+    # 'ranked' is left out when it says the same as the results
+    out = {k: v for k, v in section.items() if k != "ranked"}
+    if ranked_of(section) != ranked_of(out):
+        out["ranked"] = section["ranked"]
+    return copy.deepcopy(out)
+
+
 def consolidate(a, b):
     assert a["gameId"] == b["gameId"]
     gid = a["gameId"]; out = {"gameId": gid, "sections": {}}
     for topo in sorted(set(a["sections"]) | set(b["sections"])):
         sa, sb = a["sections"].get(topo), b["sections"].get(topo)
         if sa is None or sb is None:
-            out["sections"][topo] = copy.deepcopy(sa or sb); continue
+            out["sections"][topo] = canonical(sa or sb); continue
+        ra, rb = ranked_of(sa), ranked_of(sb)
         if sa["kind"] == "highScore":
-            out["sections"][topo] = {"kind": "highScore", "best": better(gid, sa["best"], sb["best"])}
+            section = {"kind": "highScore", "best": better(gid, sa["best"], sb["best"])}
+            bests = [r["best"] for r in (ra, rb) if "best" in r]
+            ranked = {"best": better(gid, *bests)} if len(bests) == 2 else {"best": bests[0]} if bests else {}
         else:
-            levels = {}
-            for lid in sorted(set(sa["levels"]) | set(sb["levels"])):
-                la, lb = sa["levels"].get(lid), sb["levels"].get(lid)
-                levels[lid] = la if lb is None else lb if la is None else better(gid, la, lb)
-            out["sections"][topo] = {"kind": "levels", "levels": levels}
+            section = {"kind": "levels", "levels": merge_levels(gid, sa["levels"], sb["levels"])}
+            ranked = {"levels": merge_levels(gid, ra["levels"], rb["levels"])}
+        out["sections"][topo] = canonical({**section, "ranked": ranked})
     return out
 
 
@@ -231,6 +262,24 @@ if consolidate(exp, dev) != exp or consolidate(exp, exp) != exp: fail("E-COM-2: 
 partial = {"gameId": "hexa-fit", "sections": examples["sync.progress-update.json"]["sections"]}
 if consolidate(consolidate(srv, partial), dev) != exp: fail("D-49: sending only the changed level loses progress")
 print("consolidation: E-COM-2 ok (commutative, idempotent, partial sync)")
+
+# Results without powers (RN-COM-116): consolidated apart, with the same rules
+with_powers = {"gameId": "hexa-fit", "sections": examples["ranked.progress-update.json"]["sections"]}
+got = consolidate(exp, with_powers)
+hexs = got["sections"]["hex"]
+if hexs["levels"]["fit-hex-002"]["timeMs"] != 25000 or hexs["levels"]["fit-hex-003"]["stars"] != 3:
+    fail("RN-COM-116: a result with powers must still improve the progress")
+if hexs.get("ranked") != {"levels": exp["sections"]["hex"]["levels"]}:
+    fail("RN-COM-116: a result with powers changed the results without powers")
+if consolidate(with_powers, exp) != got or consolidate(got, with_powers) != got or consolidate(got, exp) != got:
+    fail("RN-COM-116: the results without powers depend on the order or the repetition")
+record = consolidate(lines, examples["lines-ranked.progress.json"])
+if record["sections"]["hex"] != {"kind": "highScore", "best": {"score": 9000, "achievedAt": "2026-11-14T18:00:00Z"},
+                                 "ranked": {"best": {"score": 7500, "achievedAt": "2026-11-12T18:30:00Z"}}}:
+    fail("RN-COM-116: the record without powers must stay 7500 when 9000 used powers")
+if "ranked" in record["sections"]["square"]:
+    fail("RN-COM-116: 'ranked' must be left out when it equals the record")
+print("consolidation: results without powers ok (RN-COM-116)")
 
 # ---------- 5. ranking order (RN-COM-102, 103, 105) ----------
 for name, gid in (("E-COM-3.fit-level.leaderboard.json", "hexa-fit"), ("E-COM-3.sort-level.leaderboard.json", "hexa-sort")):
