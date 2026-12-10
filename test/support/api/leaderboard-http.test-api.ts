@@ -46,6 +46,30 @@ function progressWith(result: StoredResult): { sections: Record<string, unknown>
 }
 
 /**
+ * The body of a sync that reports `withPowers`, a result of a game with powers, and `ranked`, the result without
+ * powers of the same level or record, or none (RN-COM-116), like the app sends them apart.
+ */
+function progressWithPowers(
+  withPowers: StoredResult,
+  ranked: StoredResult | null,
+): { sections: Record<string, unknown> } {
+  const topology = withPowers.scope.topology;
+  const section = progressWith(withPowers).sections[topology] as Record<string, unknown>;
+  const rankedSection =
+    ranked === null
+      ? undefined
+      : (progressWith(ranked).sections[topology] as Record<string, unknown>);
+  const empty = withPowers.scope.levelId === null ? {} : { levels: {} };
+  const rankedPart =
+    rankedSection === undefined
+      ? empty
+      : withPowers.scope.levelId === null
+        ? { best: rankedSection['best'] }
+        : { levels: rankedSection['levels'] };
+  return { sections: { [topology]: { ...section, ranked: rankedPart } } };
+}
+
+/**
  * The rankings as the real API answers them, over HTTP and PostgreSQL (API-04, D-231, ESTRATEGIA-PRUEBAS §5.1).
  *
  * `given…` queues what happened before (players who register and sync, a ranking already read) and returns this
@@ -98,6 +122,25 @@ export class LeaderboardHttpTestApi {
         expect(response.status).toBe(200);
       });
     }
+    return this;
+  }
+
+  /**
+   * The player of `withPowers` registers once and syncs a result reached with powers, and `ranked`, the result
+   * without powers of the same level or record, or `null` when there is none (RN-COM-116).
+   */
+  givenTheSyncedResultWithPowers(
+    withPowers: StoredResult,
+    ranked: StoredResult | null = null,
+  ): this {
+    this.arrangement.push(async () => {
+      const token = await this.tokenOf(withPowers.displayName);
+      const response = await request(this.app.getHttpServer())
+        .put(`/v1/me/progress/${withPowers.scope.gameId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(progressWithPowers(withPowers, ranked));
+      expect(response.status).toBe(200);
+    });
     return this;
   }
 

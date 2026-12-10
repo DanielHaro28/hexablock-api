@@ -1,12 +1,31 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect } from '@jest/globals';
 import type { NewUser } from '../../../src/modules/users/domain/user.js';
-import type { Level, User } from '../../../src/prisma/generated/client.js';
+import { Prisma, type Level, type User } from '../../../src/prisma/generated/client.js';
 import type { PrismaService } from '../../../src/prisma/prisma.service.js';
 import type { LevelJson } from '../mothers/level.mother.js';
 import { IntegrationDatabase, storeLevel } from './integration-database.js';
 
 /** The date of every best attempt of these tests. */
 const ACHIEVED_AT = new Date('2026-11-10T14:00:00Z');
+
+/** The migration that adds the results without powers (ECO-04, RN-COM-116). */
+const RANKED_RESULTS_MIGRATION = resolve(
+  import.meta.dirname,
+  '../../../prisma/migrations/20261210224146_ranked_results/migration.sql',
+);
+
+/** The statement of that migration that copies what was stored before it, between its two markers. */
+function copyOfTheRankedResults(): string {
+  const sql = readFileSync(RANKED_RESULTS_MIGRATION, 'utf8');
+  const copy = /-- copy-ranked-results:start\r?\n([\s\S]*?)-- copy-ranked-results:end/.exec(
+    sql,
+  )?.[1];
+  if (copy === undefined)
+    throw new Error('The migration has no copy of the results without powers');
+  return copy;
+}
 
 /**
  * The tables, constraints and triggers of the migrations, written straight with the Prisma client, as a test sees
@@ -61,6 +80,29 @@ export class DataModelTestApi {
     return this;
   }
 
+  /**
+   * A best attempt of the first user as it was stored before the migration of the results without powers: its
+   * `ranked_*` columns are empty. `levelId` empty is a record of Hexa Lines; otherwise a Hexa Fit level.
+   */
+  givenABestAttemptStoredBeforeTheResultsWithoutPowers(
+    levelId: string,
+    values: { stars?: number; timeMs?: number; moves?: number; score?: number },
+  ): this {
+    this.arrangements.push(async () => {
+      await this.prisma.bestAttempt.create({
+        data: {
+          userId: this.firstUser().id,
+          gameId: levelId === '' ? 'hexa-lines' : 'hexa-fit',
+          topology: 'hex',
+          levelId,
+          ...values,
+          achievedAt: ACHIEVED_AT,
+        },
+      });
+    });
+    return this;
+  }
+
   /** A level stored the way the publisher does, in this order. */
   givenTheLevel(level: LevelJson): this {
     this.arrangements.push(async () => {
@@ -97,6 +139,28 @@ export class DataModelTestApi {
   async whenTheLevelIsUpdated(id: string, version: number): Promise<void> {
     await this.arrange();
     this.level = await this.prisma.level.update({ where: { id }, data: { version } });
+  }
+
+  /** Runs the statement of the migration that copies the stored results as results without powers. */
+  async whenTheMigrationCopiesTheResultsWithoutPowers(): Promise<void> {
+    await this.arrange();
+    // The text is the migration file of the repository, never input from a request (SEC-WEB-05)
+    await this.prisma.$executeRaw(Prisma.raw(copyOfTheRankedResults()));
+  }
+
+  /** Every stored best attempt has the same values, and the same date, as its result without powers. */
+  async thenEveryBestAttemptIsAlsoItsResultWithoutPowers(): Promise<void> {
+    const rows = await this.prisma.bestAttempt.findMany({ orderBy: { levelId: 'asc' } });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows.map((row) => [
+        row.rankedStars,
+        row.rankedTimeMs,
+        row.rankedMoves,
+        row.rankedScore,
+        row.rankedAchievedAt,
+      ]),
+    ).toEqual(rows.map((row) => [row.stars, row.timeMs, row.moves, row.score, row.achievedAt]));
   }
 
   /** PostgreSQL refused the row with a unique constraint (P2002). */
