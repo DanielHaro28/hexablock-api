@@ -835,6 +835,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
 
+### IA-254 · OCP por variante en `progress` (api #93, 1/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 1 de 5 del Issue api #93 (PR apilados, D-137): quitar de `progress` los `switch`/`if` por variante con `IProgressVariantStrategy` y `ProgressVariantRegistry`, aplicar y registrar D-260 y D-261 (elegidas por @DavidCR20), y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `IProgressVariantStrategy` (`sortKey`, `isPlausible`, `toBestAttemptColumns`, `acceptsAnyTopology`) con `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`; `ProgressVariantRegistry` con `satisfies Record<GameId, …>`; `GameId` sale de la lista cerrada `GAME_IDS` (sin `HIGH_SCORE_GAMES` ni `LEVEL_GAMES`). `ProgressConsolidator` pasa a ser una clase con el registro, y `PlausibilityPolicy` recibe el registro en lugar de los topes (los topes van en las estrategias). **Caso de uso:** `SyncProgressUseCase` pide la estrategia de la variante para RN-COM-75 y para las columnas de `best_attempts`; sin `if` por `gameId`. **Capa 4:** el registro es el proveedor `PROGRESS_VARIANTS` de `ProgressModule`. **Pruebas:** unitarias de cada estrategia y del registro (incluida una que no compila si falta una variante, con `@ts-expect-error`), y una 5.ª variante sintética (`FifthVariantStrategy` en `test/support/`) que usan el consolidador, la política y la sincronización sin cambiar código. **Documentos:** D-260 y D-261 en `DECISIONES.md`, ARQ-03-API §3, §5 y §6, y los dos diagramas de clases |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | El Issue proponía centralizar RN-COM-75 en `levels`; eso obligaba a importar entre módulos, y el equipo prefirió repetir el rasgo en cada estrategia (D-260). Con `GameId` cerrado, la 5.ª variante de la prueba solo se puede simular con un *cast*: es la contracara de que el compilador exija registrar una variante real (D-261) |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
