@@ -331,13 +331,12 @@ export class AccountHttpTestApi {
     return request(this.app.getHttpServer());
   }
 
+  /** A `POST`, with the `Authorization` header of the test if it has one (H-09). */
   private async post(path: ContractPath, body: unknown): Promise<request.Response> {
     return this.checked(
       'post',
       path,
-      await this.server()
-        .post(path)
-        .send(body as object),
+      await this.withAuthorization(this.server().post(path)).send(body as object),
     );
   }
 
