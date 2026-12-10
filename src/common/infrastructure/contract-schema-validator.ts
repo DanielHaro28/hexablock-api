@@ -4,6 +4,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ErrorObject, ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import type { FieldError } from '../domain/domain-error.js';
+import { jsonPointer } from '../domain/json-pointer.js';
 import { CONTRACT_DIR } from '../openapi/openapi-document.js';
 
 // ajv-formats is CommonJS: under Node ESM the plugin is the default export or its `default` property.
@@ -45,11 +46,6 @@ const SKIPPED_KEYWORDS = new Set(['if']);
 /** The most problems reported for one body; a body of 100 KB could have thousands. */
 const MAX_ERRORS = 50;
 
-/** RFC 6901: `~` is `~0` and `/` is `~1` (Ajv already does it for the paths it builds). */
-function escapePointerSegment(segment: string): string {
-  return segment.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
 function kebabCase(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 }
@@ -57,11 +53,12 @@ function kebabCase(name: string): string {
 /** Turns an Ajv error into a field error. The submitted value is never copied (D-51, SEC-API-03). */
 function toFieldError(error: ErrorObject): FieldError {
   let pointer = error.instancePath;
-  // For these two the problem is a property, which Ajv gives in `params` and not in the path
+  // For these two the problem is a property, which Ajv gives in `params` and not in the path (Ajv already
+  // escapes the paths it builds, RFC 6901)
   if (error.keyword === 'required') {
-    pointer += `/${escapePointerSegment(String(error.params['missingProperty']))}`;
+    pointer += jsonPointer(String(error.params['missingProperty']));
   } else if (error.keyword === 'additionalProperties') {
-    pointer += `/${escapePointerSegment(String(error.params['additionalProperty']))}`;
+    pointer += jsonPointer(String(error.params['additionalProperty']));
   }
   return { pointer, code: KEYWORD_CODES[error.keyword] ?? kebabCase(error.keyword) };
 }
@@ -109,7 +106,8 @@ export class ContractSchemaValidator {
       if (seen.has(key)) continue;
       seen.add(key);
       errors.push(fieldError);
+      if (errors.length === MAX_ERRORS) break;
     }
-    return errors.slice(0, MAX_ERRORS);
+    return errors;
   }
 }
