@@ -879,6 +879,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
 | Lecciones | Con el adaptador de PostgreSQL de Prisma 7, una violación de clave foránea llega como `P2003` en una consulta tipada, pero como `P2010` con el código de PostgreSQL adentro en una *raw*; hubo que probarlo contra la base antes de escribir la traducción. Un `ON CONFLICT DO UPDATE` falla si la misma fila aparece dos veces en una sentencia, cosa que los *upserts* uno por uno toleraban |
 
+### IA-258 · Limpiezas de código de la API (api #93, 5/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 5 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 4): los hallazgos de limpieza de la sección 3 del Issue, sin cambiar el comportamiento: confirmar que RN-COM-75 ya no se repite por `gameId` (D-260), un solo helper del escape RFC 6901, el comentario de `AuthController`, un `Map` en lugar de `find` en un bucle de `fit-level-rules`, cortar el bucle de `ContractSchemaValidator` al llegar a `MAX_ERRORS` y quitar los `.gitkeep` sobrantes |
+| Resultado | **RN-COM-75:** sin cambios; en `src/` ninguna rama pregunta por `'hexa-sort'` para aceptar `any`, lo resuelve `acceptsAnyTopology` de cada estrategia (D-260). **`common/domain/json-pointer.ts`:** `escapeJsonPointerToken` (`~` → `~0` antes de `/` → `~1`) y `jsonPointer(...segments)`, usados por `fit-level-rules.ts` y `contract-schema-validator.ts` en lugar de sus dos copias; ESLint ya permitía que `levels/domain` importe `common/domain`. **`fit-level-rules.ts`:** la primera pieza de cada `id` sale de un `Map` armado una vez, con la misma semántica que el `find`. **`ContractSchemaValidator.check`:** sale del bucle al reunir 50 problemas, después de quitar los repetidos, así que devuelve los mismos 50 y en el mismo orden que el `.slice` de antes. **`AuthController`:** el comentario dice que registro e inicio de sesión son las rutas públicas de este controlador. **`.gitkeep`:** se quitaron los 8 de `levels` y `progress` (`application`, `domain`, `infrastructure` y `presentation`), todas carpetas con archivos. **Pruebas (D-231):** unitarias del helper (orden del escape, token sin cambios, segmentos con números, raíz vacía, segmento vacío) y, con la Testing API de `progress-schema`, que un cuerpo con 60 campos no permitidos da exactamente los 50 primeros en orden y que el nombre de un campo con `~` y `/` sale escapado. Sin documentos ni decisiones nuevas |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Ajv ya escapa `instancePath`; solo el nombre de propiedad que viene en `params` (`required`, `additionalProperties`) necesita el helper. El corte en `MAX_ERRORS` tiene que ir después del filtro de repetidos para que la salida sea la misma que con `.slice` |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
