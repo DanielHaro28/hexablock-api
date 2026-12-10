@@ -1,4 +1,4 @@
-import { ConflictError } from '../../src/common/domain/domain-error.js';
+import { ConflictError, NotFoundError } from '../../src/common/domain/domain-error.js';
 import type {
   ILevelRepository,
   LevelChange,
@@ -21,6 +21,8 @@ export type StoredLevelChange = LevelChange & { gameId: string; topology: string
 export class InMemoryLevelRepository implements ILevelRepository {
   readonly queries: LevelChangesQuery[] = [];
   readonly published = new Map<string, ValidatedLevel>();
+  /** How many times a stored version was read with `findVersion`. */
+  versionReads = 0;
 
   private readonly changes: StoredLevelChange[] = [];
 
@@ -62,6 +64,7 @@ export class InMemoryLevelRepository implements ILevelRepository {
   }
 
   findVersion(id: string): Promise<number | undefined> {
+    this.versionReads += 1;
     return Promise.resolve(this.published.get(id)?.version);
   }
 
@@ -72,11 +75,14 @@ export class InMemoryLevelRepository implements ILevelRepository {
   }
 
   /**
-   * Stores the level without checking the version: that rule belongs to `UpsertLevelUseCase`, and the real
-   * adapter also guards it against concurrent requests (tested with PostgreSQL). A fake that repeated the rule
-   * would hide a use case that forgot it.
+   * Replaces the level only when its version is higher, and otherwise answers what the port promises: the real
+   * adapter checks the version in the same statement that writes (`version < new`), so the use case relies on it
+   * instead of reading the version first (api #93). The concurrency is tested with PostgreSQL.
    */
   update(level: ValidatedLevel): Promise<void> {
+    const stored = this.published.get(level.id);
+    if (stored === undefined) return Promise.reject(new NotFoundError());
+    if (stored.version >= level.version) return Promise.reject(new ConflictError('stale-version'));
     this.published.set(level.id, level);
     return Promise.resolve();
   }
