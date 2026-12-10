@@ -125,8 +125,14 @@ package "Capa 1 · Entidades (domain/)" {
   class FitLevelRanking
   class SortLevelRanking
   class LevelsGlobalRanking
-  class RankingPolicies <<Factory Method>> {
-    + for(gameId: string, levelId?: string): IRankingPolicy
+  interface IRankingVariantStrategy <<interface>> <<Strategy>> {
+    + global: IRankingPolicy
+    + level: IRankingPolicy?
+    + acceptsAnyTopology: boolean
+  }
+  class RankingPolicyRegistry <<Registry>> {
+    + for(gameId: string): IRankingVariantStrategy
+    + policyFor(gameId: string, levelId: string?): IRankingPolicy
   }
   class LevelDefinition {
     + id: string
@@ -187,7 +193,7 @@ UpsertLevelUseCase --> ILevelRepository
 SyncProgressUseCase --> ProgressConsolidator : usa
 SyncProgressUseCase --> PlausibilityPolicy : usa
 SyncProgressUseCase --> ProgressVariantRegistry : usa
-GetLeaderboardUseCase --> RankingPolicies : usa
+GetLeaderboardUseCase --> RankingPolicyRegistry : usa
 UpsertLevelUseCase --> LevelValidator : usa
 
 ' ===== Dominio =====
@@ -204,7 +210,8 @@ HighScoreVariantStrategy ..|> IProgressVariantStrategy
 FitVariantStrategy ..|> IProgressVariantStrategy
 SortVariantStrategy ..|> IProgressVariantStrategy
 SyncProgressUseCase ..> ImplausibleResultError : lanza
-RankingPolicies ..> IRankingPolicy : crea
+RankingPolicyRegistry o-- IRankingVariantStrategy : una por gameId
+IRankingVariantStrategy --> IRankingPolicy : global y de nivel
 EndlessRanking ..|> IRankingPolicy
 FitLevelRanking ..|> IRankingPolicy
 SortLevelRanking ..|> IRankingPolicy
