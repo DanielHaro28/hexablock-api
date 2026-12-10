@@ -1,0 +1,22 @@
+{
+  "results": [
+    { "id": "7c9e6679-7425-40de-944b-e07fc1f90a01", "status": "rejected", "reason": "price-mismatch" },
+    { "id": "7c9e6679-7425-40de-944b-e07fc1f90a02", "status": "accepted" }
+  ],
+  "wallet": {
+    "earned": 134,
+    "spent": 40,
+    "balance": 94,
+    "inventory": { "avatar-abi-taza": 1, "lines-bomb": 1 },
+    "history": [
+      {
+        "id": "7c9e6679-7425-40de-944b-e07fc1f90a02",
+        "kind": "purchase",
+        "item": "avatar-abi-taza",
+        "jars": 40,
+        "units": 1,
+        "createdAt": "2026-12-10T16:01:00Z"
+      }
+    ]
+  }
+}
