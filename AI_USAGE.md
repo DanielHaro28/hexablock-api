@@ -857,6 +857,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
 | Lecciones | Las políticas no guardan estado, así que el registro las crea una vez y las variantes las comparten, en lugar de crear una por petición como el Factory Method. Para que la 5.ª variante tenga un orden propio hubo que exportar `CriteriaRanking`, que antes era interna del archivo |
 
+### IA-256 · OCP por variante en `levels` (api #93, 3/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 3 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 2): quitar de `levels` los `if` por variante de `topologiesToDeliver` (RN-COM-75) y de `LevelValidator` (reglas estructurales) con un `LevelVariantRegistry` por `LevelGameId`, sacar el `@IsIn` de la consulta de una sola lista de variantes con niveles, según D-260 y D-261, y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `ILevelVariantStrategy` (`acceptsAnyTopology`, `checkStructure`) con `FitLevelVariantStrategy` y `SortLevelVariantStrategy` en `level-variant-strategy.ts`, que llaman a las funciones de reglas que ya había (`checkFitStructure`, `checkSortStructure`), y `LevelVariantRegistry` (`for`) en `level-variant-registry.ts`, con `satisfies Record<LevelGameId, …>`. `LEVEL_GAME_IDS` (`as const`) es la lista de las variantes con niveles: de ella salen `LevelGameId` y el `@IsIn` de `ListLevelsQuery`. `topologiesToDeliver` recibe la estrategia y no el `gameId`. **Casos de uso:** `LevelValidator` y `ListLevelsUseCase` reciben el registro; `levels` no importa las estrategias de `progress` ni de `leaderboard`. **Capa 4:** el registro es el proveedor `LEVEL_VARIANTS` de `LevelsModule` y de `LevelsSeedModule`. Las respuestas HTTP, los códigos y los *pointers* no cambian. **Pruebas:** unitarias del registro (una estrategia por `LevelGameId`, solo Sort acepta `any`, cada estrategia aplica las reglas de su variante, una que no compila si falta una variante con `@ts-expect-error`), Fit pide solo la topología pedida, y una 5.ª variante sintética (`test/support/fifth-variant-level.ts`) que `LevelValidator` valida con su propia regla y `ListLevelsUseCase` entrega con la topología `any` sin cambiar código. **Documentos:** ARQ-03-API §3, §5 y §6, y `clases-dominio.puml` (sin decisiones nuevas) |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | El esquema del contrato (`level.schema.json`) también nombra las variantes, así que la 5.ª variante de la prueba necesita un esquema de prueba que acepte su `gameId`: una variante real con niveles cambia también el contrato con `/paired-change`. `LevelGameId` no se deriva de `GameId` para no importar `progress` desde `levels` (D-260) |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
