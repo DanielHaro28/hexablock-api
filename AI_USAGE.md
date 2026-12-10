@@ -879,6 +879,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59), el contrato y D-277 |
 | Lecciones | El port se comparó línea a línea con el `RewardPolicy` de Dart: los mismos casos, el mismo orden de logros y el mismo error si la configuración no coincide con el progreso. Al validar los gastos se encontró que 02-RN-TIENDA decía que la compra de un artículo desconocido «queda pendiente» y RN-ECO-33 que se rechaza: D-277 deja una sola respuesta. RF-111 decía que el servidor valida con el saldo, y RN-ECO-32 dice que no: se corrigió la frase |
 
+### IA-266 · ECO-03 (2/2): la cartera en Prisma, los endpoints y sus pruebas — API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`, con un subagente para el PR 2) |
+| Prompt | La misma instrucción de @DavidCR20 que IA-265 («Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica)…»); el agente principal delegó el PR 2 de ECO-03 con el módulo `progress` como modelo |
+| Resultado | hexablock-api #103, PR 2 de 2 (cierra el Issue): tabla `spend_entries` (migración `20261210215545_add_spend_entries`, ARQ-04-API §7); `GetWalletUseCase` y `RecordSpendsUseCase` con `WalletCalculator`, los puertos `ISpendHistory`, `ISpendTransactionRunner` (bloquea la fila del usuario con `FOR UPDATE`), `IEconomySource` e `ISpendSchemaChecker`, y `ILevelCatalog.findDetailsByIds` (el `order` y la sección `variant` de los niveles jugados, D-274); `GET /v1/me/wallet` y `POST /v1/me/wallet/spends` con sus aspectos (`RecordSpends` se mide). Pruebas: unitarias de los dos casos de uso y del esquema (`WalletTestApi`, `SpendSchemaTestApi`), integración del historial y del bloqueo (`SpendStoreTestApi`) y e2e (`WalletHttpTestApi`: E-ECO-2, E-TND-3, lote repetido, otro usuario, 401 y 400) |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | La primera prueba de concurrencia (tres lotes a la vez) pasaba también sin el `FOR UPDATE`: las transacciones eran tan cortas que nunca se cruzaban. Se reemplazó por una que deja al primer lote esperando después de leer hasta que el segundo termina o espera un bloqueo, y se comprobó que falla si se quita el bloqueo. La columna `created_at` guarda milisegundos, así que la API responde `…T15:00:00.000Z` aunque el ejemplo del contrato diga `…T15:00:00Z`: es el mismo instante y las pruebas e2e comparan instantes |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
