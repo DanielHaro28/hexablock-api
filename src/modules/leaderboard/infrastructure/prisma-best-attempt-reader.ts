@@ -51,12 +51,19 @@ export class PrismaBestAttemptReader implements IBestAttemptReader {
     offset: number,
   ): Promise<{ total: number; rows: RankedRow[] }> {
     const results = resultsOf(scope, policy);
-    const [counted] = await this.prisma.$queryRaw<{ total: number }[]>`
-      SELECT count(*)::int AS total FROM (${results}) AS results`;
-    const rows = await this.prisma.$queryRaw<ResultRow[]>`
+    // `count(*) OVER ()` is computed before `LIMIT` and `OFFSET`, so every row of the page carries the size of the
+    // whole ranking and one query answers both
+    const rows = await this.prisma.$queryRaw<(ResultRow & { total: number })[]>`
       WITH ranked AS (${ranked(results, policy)})
-      SELECT * FROM ranked ORDER BY rank LIMIT ${limit} OFFSET ${offset}`;
-    return { total: counted?.total ?? 0, rows: rows.map(toRankedRow) };
+      SELECT ranked.*, count(*) OVER ()::int AS total
+      FROM ranked ORDER BY rank LIMIT ${limit} OFFSET ${offset}`;
+    const [first] = rows;
+    if (first !== undefined) return { total: first.total, rows: rows.map(toRankedRow) };
+    // No row carries the total when the page is empty. A page that starts at the first position (the contract asks
+    // for `limit` >= 1) is empty only when the ranking is; one past the end still answers the total, and only this
+    // rare case costs a second query
+    const emptyRanking = offset === 0 && limit > 0;
+    return { total: emptyRanking ? 0 : await this.count(results), rows: [] };
   }
 
   async positionOf(
@@ -69,6 +76,13 @@ export class PrismaBestAttemptReader implements IBestAttemptReader {
       SELECT * FROM ranked WHERE user_id = ${userId}::uuid`;
     const [row] = rows;
     return row === undefined ? null : toRankedRow(row);
+  }
+
+  /** The size of the whole ranking. */
+  private async count(results: Prisma.Sql): Promise<number> {
+    const [counted] = await this.prisma.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM (${results}) AS results`;
+    return counted?.total ?? 0;
   }
 }
 
