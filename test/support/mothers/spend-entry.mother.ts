@@ -39,4 +39,9 @@ export class SpendEntryMother {
   ): SpendEntry {
     return { id, kind: 'power', item, jars: 0, units, createdAt: CREATED_AT };
   }
+
+  /** `entry`, made on the phone at `createdAt` (ISO 8601 UTC). */
+  static madeAt(entry: SpendEntry, createdAt: string): SpendEntry {
+    return { ...entry, createdAt };
+  }
 }

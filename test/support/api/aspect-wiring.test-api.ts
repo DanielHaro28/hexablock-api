@@ -10,6 +10,7 @@ import {
 } from '../../../src/modules/leaderboard/leaderboard.tokens.js';
 import { LIST_LEVELS, UPSERT_LEVEL } from '../../../src/modules/levels/levels.tokens.js';
 import { GET_PROGRESS, SYNC_PROGRESS } from '../../../src/modules/progress/progress.tokens.js';
+import { GET_WALLET, RECORD_SPENDS } from '../../../src/modules/wallet/wallet.tokens.js';
 import { createTestApp } from '../test-app.js';
 
 /** A Nest `LoggerService` that keeps the text of every line of the use cases. */
@@ -44,6 +45,8 @@ const USE_CASES: Readonly<Record<string, symbol>> = {
   SyncProgress: SYNC_PROGRESS,
   GetLeaderboard: GET_LEADERBOARD,
   GetLeaderboardPage: GET_LEADERBOARD_PAGE,
+  GetWallet: GET_WALLET,
+  RecordSpends: RECORD_SPENDS,
 };
 
 /**
