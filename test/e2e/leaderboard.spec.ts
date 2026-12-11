@@ -146,6 +146,64 @@ describe('API-04 · GET /v1/leaderboard/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('RN-COM-100 · the rankings use only the results without powers (RN-COM-116)', () => {
+    it('should_leave_out_a_level_completed_only_with_powers_when_its_ranking_is_read', async () => {
+      // Arrange: Beto was faster than Ana, but only with powers
+      ranking
+        .givenTheSyncedResults(BestAttemptMother.fitLevel({ name: 'Ana', stars: 2, timeMs: 41000 }))
+        .givenTheSyncedResultWithPowers(
+          BestAttemptMother.fitLevel({ name: 'Beto', stars: 3, timeMs: 20000 }),
+        );
+
+      // Act
+      await ranking.whenThePlayerReadsTheRanking(
+        'Beto',
+        'hexa-fit',
+        'topology=hex&levelId=fit-hex-003',
+      );
+
+      // Assert
+      ranking.thenTheRankingShows({
+        total: 1,
+        entries: [{ rank: 1, displayName: 'Ana', stars: 2, timeMs: 41000 }],
+        me: null,
+      });
+    });
+
+    it('should_show_the_record_without_powers_when_a_better_record_used_powers', async () => {
+      // Arrange: Ana reached 9 000 with a Bomba; her record without powers is 7 500 (E-POD-4)
+      ranking.givenTheSyncedResultWithPowers(
+        BestAttemptMother.record({ name: 'Ana', score: 9000 }),
+        BestAttemptMother.record({ name: 'Ana', score: 7500 }),
+      );
+
+      // Act
+      await ranking.whenThePlayerReadsTheRanking('Ana', 'hexa-lines', 'topology=hex');
+
+      // Assert
+      const entry = { rank: 1, displayName: 'Ana', score: 7500 };
+      ranking.thenTheRankingShows({ total: 1, entries: [entry], me: entry });
+    });
+
+    it('should_not_count_a_level_completed_only_with_powers_when_the_global_ranking_is_read', async () => {
+      // Arrange: Ana completed fit-hex-003 without powers and fit-hex-004 only with them
+      ranking
+        .givenTheSyncedResults(BestAttemptMother.fitLevel({ name: 'Ana', stars: 3 }))
+        .givenTheSyncedResultWithPowers(
+          BestAttemptMother.fitLevel({ name: 'Ana', stars: 3, scope: BestAttemptMother.fitHex004 }),
+        );
+
+      // Act
+      await ranking.whenSomeoneReadsTheRanking('hexa-fit', 'topology=hex');
+
+      // Assert
+      ranking.thenTheRankingShows({
+        total: 1,
+        entries: [{ rank: 1, displayName: 'Ana', completedLevels: 1, totalStars: 3 }],
+      });
+    });
+  });
+
   describe('RN-COM-106 · the own position and the public name', () => {
     it('should_answer_the_own_position_when_the_caller_is_outside_the_page', async () => {
       // Arrange: three records; Caro is third and the page has one entry

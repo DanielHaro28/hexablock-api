@@ -3,7 +3,7 @@ import { DataModelTestApi } from '../../support/api/data-model.test-api.js';
 import { LevelMother } from '../../support/mothers/level.mother.js';
 import { UserMother } from '../../support/mothers/user.mother.js';
 
-describe('ARQ-04-API · data model (migration 0001)', () => {
+describe('ARQ-04-API · data model (migrations)', () => {
   afterAll(() => DataModelTestApi.close());
 
   describe('RN-COM-109 · email and display name are unique without regard to case', () => {
@@ -103,6 +103,26 @@ describe('ARQ-04-API · data model (migration 0001)', () => {
 
       // Assert
       model.thenTheLevelComesAfter('fit-hex-002');
+    });
+  });
+
+  describe('RN-COM-116 · the migration of the results without powers (ECO-04)', () => {
+    it('should_copy_every_record_and_best_attempt_as_its_result_without_powers_when_they_were_stored_before', async () => {
+      // Arrange: before the migration there were no powers, and the rows had no result without powers
+      const model = (await DataModelTestApi.start())
+        .givenTheUser(UserMother.newUser())
+        .givenABestAttemptStoredBeforeTheResultsWithoutPowers('', { score: 7500 })
+        .givenABestAttemptStoredBeforeTheResultsWithoutPowers('fit-hex-001', {
+          stars: 3,
+          timeMs: 38000,
+          moves: 3,
+        });
+
+      // Act
+      await model.whenTheMigrationCopiesTheResultsWithoutPowers();
+
+      // Assert (RN-COM-100: they keep counting for the ranking)
+      await model.thenEveryBestAttemptIsAlsoItsResultWithoutPowers();
     });
   });
 });

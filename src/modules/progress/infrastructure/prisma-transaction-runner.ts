@@ -93,8 +93,9 @@ function unitOfWork(tx: Prisma.TransactionClient): ProgressUnitOfWork {
 
 /**
  * One `INSERT … ON CONFLICT DO UPDATE` for several best attempts: a new row for each key of the unique index, or
- * the stored row replaced by the one sent. Whether a result is better was decided before (`ProgressConsolidator`),
- * so the row is replaced as it comes. Every value is a parameter (SEC-WEB-05); the id is a random UUID, like the
+ * the stored row replaced by the one sent, with its result without powers (all `null` when there is none: the
+ * ranking reads only these, RN-COM-100, 116). Whether a result is better was decided before
+ * (`ProgressConsolidator`), so the row is replaced as it comes. Every value is a parameter (SEC-WEB-05); the id is a random UUID, like the
  * `@default(uuid())` of the Prisma schema.
  */
 function upsertBestAttempts(userId: string, attempts: readonly BestAttemptRecord[]): Prisma.Sql {
@@ -102,19 +103,28 @@ function upsertBestAttempts(userId: string, attempts: readonly BestAttemptRecord
     (attempt) => Prisma.sql`(
       gen_random_uuid(), ${userId}::uuid, ${attempt.gameId}, ${attempt.topology}, ${attempt.levelId},
       ${attempt.stars ?? null}::int, ${attempt.timeMs ?? null}::int, ${attempt.moves ?? null}::int,
-      ${attempt.score ?? null}::int, ${new Date(attempt.achievedAt)}::timestamptz
+      ${attempt.score ?? null}::int, ${new Date(attempt.achievedAt)}::timestamptz,
+      ${attempt.ranked?.stars ?? null}::int, ${attempt.ranked?.timeMs ?? null}::int,
+      ${attempt.ranked?.moves ?? null}::int, ${attempt.ranked?.score ?? null}::int,
+      ${attempt.ranked === null ? null : new Date(attempt.ranked.achievedAt)}::timestamptz
     )`,
   );
   return Prisma.sql`
     INSERT INTO best_attempts
-      (id, user_id, game_id, topology, level_id, stars, time_ms, moves, score, achieved_at)
+      (id, user_id, game_id, topology, level_id, stars, time_ms, moves, score, achieved_at,
+       ranked_stars, ranked_time_ms, ranked_moves, ranked_score, ranked_achieved_at)
     VALUES ${Prisma.join(values)}
     ON CONFLICT (user_id, game_id, topology, level_id) DO UPDATE SET
       stars = EXCLUDED.stars,
       time_ms = EXCLUDED.time_ms,
       moves = EXCLUDED.moves,
       score = EXCLUDED.score,
-      achieved_at = EXCLUDED.achieved_at`;
+      achieved_at = EXCLUDED.achieved_at,
+      ranked_stars = EXCLUDED.ranked_stars,
+      ranked_time_ms = EXCLUDED.ranked_time_ms,
+      ranked_moves = EXCLUDED.ranked_moves,
+      ranked_score = EXCLUDED.ranked_score,
+      ranked_achieved_at = EXCLUDED.ranked_achieved_at`;
 }
 
 /**

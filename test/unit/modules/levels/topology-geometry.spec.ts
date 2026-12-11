@@ -3,6 +3,7 @@ import {
   type Cell,
   cellKey,
   isConnected,
+  isTranslationOf,
   neighborsOf,
 } from '../../../../src/modules/levels/domain/topology-geometry.js';
 
@@ -164,5 +165,116 @@ describe('RN-HF-12 b · a group of cells is connected', () => {
   it('should_not_be_connected_when_there_are_no_cells', () => {
     // Act + Assert
     expect(isConnected('hex', [])).toBe(false);
+  });
+});
+
+describe('RN-HF-14 h · a shape moved without turning it (RN-COM-15)', () => {
+  it('should_be_a_move_when_every_cell_has_the_same_offset', () => {
+    // Act
+    const moved = isTranslationOf(
+      'hex',
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+      [
+        [3, -1],
+        [2, 0],
+        [2, -1],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(true);
+  });
+
+  it('should_not_be_a_move_when_the_shape_is_turned', () => {
+    // Act: piece A of E-HF-NIVEL and its cells in the solution
+    const moved = isTranslationOf(
+      'hex',
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+      [
+        [2, -1],
+        [2, 0],
+        [1, 1],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(false);
+  });
+
+  it('should_not_be_a_move_when_the_number_of_cells_is_different', () => {
+    // Act
+    const moved = isTranslationOf(
+      'square',
+      [[0, 0]],
+      [
+        [0, 0],
+        [1, 0],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(false);
+  });
+
+  it('should_be_a_move_when_a_triangle_shape_keeps_the_way_its_cells_point (RN-TRI-07)', () => {
+    // Act: the offset (2, 0) keeps up and down triangles as they were
+    const moved = isTranslationOf(
+      'tri',
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      [
+        [2, 0],
+        [3, 0],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(true);
+  });
+
+  it('should_not_be_a_move_when_a_triangle_shape_is_moved_by_an_odd_offset (RN-TRI-07)', () => {
+    // Act: the offset (1, 0) turns every up triangle into a down one, which is a rotation
+    const moved = isTranslationOf(
+      'tri',
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      [
+        [1, 0],
+        [2, 0],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(false);
+  });
+
+  it('should_be_a_move_when_a_cube_shape_changes_layer', () => {
+    // Act
+    const moved = isTranslationOf(
+      'cube',
+      [
+        [0, 0, 0],
+        [0, 0, 1],
+      ],
+      [
+        [1, 2, 1],
+        [1, 2, 2],
+      ],
+    );
+
+    // Assert
+    expect(moved).toBe(true);
   });
 });
