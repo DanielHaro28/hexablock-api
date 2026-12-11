@@ -111,7 +111,7 @@ Todo ocurre en **una transacción** (`SyncProgressUseCase`):
 
 1. Se valida el cuerpo contra `progressUpdate`. Además se revisa que la forma de cada sección corresponda al `gameId` de la ruta (`highScore` para Lines y Merge, `levels` con intentos de Fit o de Sort) → si no, `400 validation-failed`.
 2. **Plausibilidad (RN-COM-108):**
-   - cada `levelId` existe y es de ese `gameId` y de esa figura (o `any`, en Sort). La API conoce también los 25 niveles incluidos en el APK porque el *seed* los publica (D-61, §5);
+   - cada `levelId` existe y es de ese `gameId` y de esa figura (o `any`, en Sort). La API conoce también los 28 niveles incluidos en el APK porque el *seed* los publica (D-61, §5);
    - las estrellas están entre 1 y 3;
    - el puntaje está entre 0 y el tope de la variante (configurable);
    - `achievedAt` no está en el futuro (con 5 minutos de tolerancia por relojes desfasados).

@@ -12,7 +12,7 @@ describe('D-61 · SeedModule, the composition root of `dist/seed.js`', () => {
     await seed.whenTheBundledLevelsArePublished();
 
     // Assert: the injection and the folder of the copy are the ones the image uses
-    seed.thenTheSummaryIs({ created: 25, updated: 0, unchanged: 0 });
-    await seed.thenTheNumberOfStoredLevelsIs(25);
+    seed.thenTheSummaryIs({ created: 28, updated: 0, unchanged: 0 });
+    await seed.thenTheNumberOfStoredLevelsIs(28);
   });
 });

@@ -4,7 +4,7 @@ import { LevelSeedTestApi } from '../../support/api/level-seed.test-api.js';
 describe('D-61 · publishing the bundled levels (PostgreSQL)', () => {
   afterAll(() => LevelSeedTestApi.close());
 
-  it('should_publish_the_25_levels_when_the_database_has_none', async () => {
+  it('should_publish_the_28_levels_when_the_database_has_none', async () => {
     // Arrange
     const seed = await LevelSeedTestApi.start();
 
@@ -12,8 +12,8 @@ describe('D-61 · publishing the bundled levels (PostgreSQL)', () => {
     await seed.whenTheBundledLevelsArePublished();
 
     // Assert
-    seed.thenTheSummaryIs({ created: 25, updated: 0, unchanged: 0 });
-    await seed.thenTheNumberOfStoredLevelsIs(25);
+    seed.thenTheSummaryIs({ created: 28, updated: 0, unchanged: 0 });
+    await seed.thenTheNumberOfStoredLevelsIs(28);
   });
 
   it('should_let_the_sync_find_a_bundled_level_when_they_are_published (RN-COM-108)', async () => {
@@ -35,7 +35,7 @@ describe('D-61 · publishing the bundled levels (PostgreSQL)', () => {
     await seed.whenTheBundledLevelsArePublished();
 
     // Assert: not even the place in the download order (`change_seq`) moves
-    seed.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 25 });
+    seed.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 28 });
     await seed.thenTheStoredLevelsDidNotChange();
   });
 
@@ -49,7 +49,7 @@ describe('D-61 · publishing the bundled levels (PostgreSQL)', () => {
     await seed.whenTheBundledLevelsArePublished();
 
     // Assert
-    seed.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 25 });
+    seed.thenTheSummaryIs({ created: 0, updated: 0, unchanged: 28 });
     await seed.thenTheStoredVersionOf('fit-hex-001', 5);
   });
 });
