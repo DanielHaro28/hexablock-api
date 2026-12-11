@@ -5,7 +5,7 @@
 | Estado | Borrador para revisión del equipo |
 | Fecha | 2026-11-11 (revisión de coherencia: 12-11; D-27, D-45, D-49 y D-50: 19-11; E-COM-2 y E-COM-3 corregidos: 20-11) |
 | Repositorio | **Compartido:** `hexablock-app` y `hexablock-api`, en `docs/requirements/`. Las dos copias deben ser **idénticas**: se modifica en un PR de cada repo, con el mismo cambio |
-| Relacionados | `02-RN-NIVELES.md`, `docs/security/SECURITY-BASELINE.md` |
+| Relacionados | `02-RN-NIVELES.md`, `02-RN-ECONOMIA.md`, `docs/security/SECURITY-BASELINE.md` |
 
 **Figura de celda (D-25, 11-11):** el jugador elige la figura (hexágonos, cuadrados, triángulos o cubos) antes de jugar y no puede cambiarla durante la partida. Por eso la **topología** es una dimensión más del progreso y del ranking, junto con el `gameId`.
 
@@ -37,6 +37,7 @@ Formato de las reglas y estados (✅ acordada / 🟡 propuesta / ⚠️ decidir)
 | RN-COM-88 | Al **iniciar sesión** en un dispositivo con progreso de invitado: se le pregunta al jugador si quiere **importar** ese progreso a su cuenta. Si acepta, se consolida con el de la cuenta; si no, el progreso de invitado queda intacto en su perfil | Equipo | ✅ D-05 (11-11) |
 | RN-COM-89 | Al **cerrar sesión**, el dispositivo vuelve al perfil **invitado** con su propio progreso. El progreso de la cuenta queda guardado localmente para cuando vuelva a iniciar sesión | Equipo | ✅ D-06 (11-11) |
 | RN-COM-90 | Al iniciar sesión en un dispositivo nuevo, se descarga y consolida el progreso de las 4 variantes, en todas las figuras que tenga | HU API-03 | ✅ |
+| RN-COM-116 | **Resultado sin poderes.** El progreso guarda, además del récord y del mejor intento de cada nivel (RN-COM-80), el **récord sin poderes** y el **mejor intento sin poderes**: los de las partidas en las que no se usó ningún poder (`02-RN-PODERES.md`, RN-POD-30). La consolidación (RN-COM-83) se aplica a cada uno por separado. Un nivel completado solo con poderes cuenta como completado pero no tiene mejor intento sin poderes. La miel se calcula con el progreso completo (RN-ECO-13) | Equipo | ✅ D-265 (10-12) |
 
 **Ejemplo E-COM-2 (consolidación).**
 
@@ -54,7 +55,7 @@ Aplicar la consolidación otra vez con el resultado no cambia nada.
 
 | ID | Regla | Fuente | Estado |
 |---|---|---|---|
-| RN-COM-100 | Hay un ranking global **por `gameId` y por figura de celda** (RN-TOP-33, D-27) y, en las variantes por niveles, también **por nivel** | Enunciado §5.2 | ✅ (por figura: D-27, 19-11) |
+| RN-COM-100 | Hay un ranking global **por `gameId` y por figura de celda** (RN-TOP-33, D-27) y, en las variantes por niveles, también **por nivel**. Todos los rankings usan **solo los resultados sin poderes** (RN-COM-116): un nivel sin mejor intento sin poderes no aparece en el ranking de ese nivel ni cuenta como completado para el ranking global (RN-COM-104) | Enunciado §5.2 | ✅ (por figura: D-27, 19-11; sin poderes: D-265, 10-12) |
 | RN-COM-101 | Variantes sin fin (Lines, Merge): se ordena por **récord descendente** | Enunciado §1.5 | ✅ |
 | RN-COM-102 | Hexa Fit por nivel: **estrellas ↓ → tiempo ↑ → movimientos ↑**, comparando el mejor intento **completo** de cada jugador | Profesor (P-07) | ✅ |
 | RN-COM-103 | Hexa Sort por nivel: **movimientos ↑ → puntaje ↓** (gana quien completa el nivel colocando menos pilas; el puntaje solo desempata). Así el ranking premia la eficiencia y no alargar la partida | Equipo | ✅ D-04 / D-12 (11-11) |

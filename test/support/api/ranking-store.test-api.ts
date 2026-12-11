@@ -65,6 +65,31 @@ export class RankingStoreTestApi {
     return this;
   }
 
+  /**
+   * Best attempts reached only with powers: their results without powers are empty, so no ranking may show them
+   * (RN-COM-100, 116).
+   */
+  givenTheBestAttemptsOnlyWithPowers(...results: readonly StoredResult[]): this {
+    this.arrangements.push(async () => {
+      for (const result of results) await this.store(result, { withPowers: {}, ranked: false });
+    });
+    return this;
+  }
+
+  /**
+   * A best attempt whose values came from a game with powers (`withPowers`), while `result` is its result without
+   * powers, the one the ranking must show (RN-COM-116).
+   */
+  givenTheBestAttemptWithPowers(
+    result: StoredResult,
+    withPowers: Pick<StoredResult, 'stars' | 'timeMs' | 'moves' | 'score'>,
+  ): this {
+    this.arrangements.push(async () => {
+      await this.store(result, { withPowers, ranked: true });
+    });
+    return this;
+  }
+
   /** A page of the ranking, of 100 from the first position unless the test says otherwise. */
   async whenAPageIsRead(
     scope: RankingScope,
@@ -107,6 +132,11 @@ export class RankingStoreTestApi {
 
   thenTheRanksAndNamesAre(...rows: readonly [number, string][]): void {
     expect(this.rows().map((row) => [row.rank, row.displayName])).toEqual(rows);
+  }
+
+  /** The scores the page shows, in order. */
+  thenTheScoresAre(...scores: readonly number[]): void {
+    expect(this.rows().map((row) => row.result.score)).toEqual(scores);
   }
 
   /** The rows of a Hexa Fit level, as `[rank, name, stars, timeMs, moves]`. */
@@ -159,21 +189,44 @@ export class RankingStoreTestApi {
     return this.page?.rows ?? [];
   }
 
-  private async store({ scope, displayName, achievedAt, ...result }: StoredResult): Promise<void> {
+  /**
+   * Stores a best attempt. By default it was reached without powers, so it is also its result without powers; with
+   * `withPowers`, those values replace the ones of the best attempt, and `ranked` says whether it keeps `result` as
+   * its result without powers.
+   */
+  private async store(
+    { scope, displayName, achievedAt, ...result }: StoredResult,
+    { withPowers, ranked }: { withPowers?: Partial<RankedResult>; ranked: boolean } = {
+      ranked: true,
+    },
+  ): Promise<void> {
     const userId = await this.userIdOf(displayName);
     const values = { stars: result.stars, timeMs: result.timeMs, moves: result.moves };
     const at = new Date(achievedAt);
+    const best = { ...values, score: result.score, ...withPowers };
     await this.prisma.bestAttempt.create({
       data: {
         userId,
         gameId: scope.gameId,
         topology: scope.topology,
         levelId: scope.levelId ?? '',
-        ...values,
-        score: result.score,
+        stars: best.stars,
+        timeMs: best.timeMs,
+        moves: best.moves,
+        score: best.score,
         achievedAt: at,
+        ...(ranked
+          ? {
+              rankedStars: values.stars,
+              rankedTimeMs: values.timeMs,
+              rankedMoves: values.moves,
+              rankedScore: result.score,
+              rankedAchievedAt: at,
+            }
+          : {}),
       },
     });
+    if (!ranked) return;
     this.stored.push({
       name: displayName,
       userId,

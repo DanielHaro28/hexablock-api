@@ -148,6 +148,11 @@ export class ProgressTestApi {
     );
   }
 
+  /** The answer of the sync has, in its `hex` section, these best attempts without powers (RN-COM-116). */
+  thenTheAnsweredResultsWithoutPowersAre(levels: LevelsSection['levels']): void {
+    expect(this.answeredHex().ranked).toEqual({ levels });
+  }
+
   thenTheAnswerHasTheSection(topology: string): void {
     expect((this.answer as GameProgress).sections[topology]).toBeDefined();
   }

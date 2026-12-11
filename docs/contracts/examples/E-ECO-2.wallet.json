@@ -1,0 +1,32 @@
+{
+  "earned": 134,
+  "spent": 110,
+  "balance": 24,
+  "inventory": { "lines-bomb": 0, "sort-hammer": 3 },
+  "history": [
+    {
+      "id": "3f2b8c1e-5a47-4d2e-9c61-0b7e4a9d1f01",
+      "kind": "purchase",
+      "item": "pack-sort-hammer-3",
+      "jars": 75,
+      "units": 3,
+      "createdAt": "2026-12-10T15:00:00Z"
+    },
+    {
+      "id": "3f2b8c1e-5a47-4d2e-9c61-0b7e4a9d1f02",
+      "kind": "power",
+      "item": "lines-bomb",
+      "jars": 0,
+      "units": -1,
+      "createdAt": "2026-12-10T15:05:00Z"
+    },
+    {
+      "id": "3f2b8c1e-5a47-4d2e-9c61-0b7e4a9d1f03",
+      "kind": "power",
+      "item": "lines-bomb",
+      "jars": 35,
+      "units": 0,
+      "createdAt": "2026-12-10T15:06:00Z"
+    }
+  ]
+}

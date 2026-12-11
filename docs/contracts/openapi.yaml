@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: HexaBlock API
   version: 1.0.0
-  summary: Accounts, progress sync, leaderboards and levels for the HexaBlock Suite.
+  summary: Accounts, progress sync, leaderboards, levels and the honey wallet for the HexaBlock Suite.
   description: |
     Single source of the contract between `hexablock-app` and `hexablock-api` (D-23).
     The app keeps a byte-identical copy of this folder and its CI fails if the copy differs.
@@ -27,6 +27,7 @@ tags:
   - name: progress
   - name: leaderboard
   - name: levels
+  - name: wallet
 security: []
 
 paths:
@@ -127,6 +128,12 @@ paths:
         transaction, and returns the consolidated value of every level and record that was sent.
         Repeating the same request is safe (RN-COM-84). Results that are not plausible are rejected
         with `implausible-result` (RN-COM-108).
+
+        Each section may carry `ranked`, its results without powers (RN-COM-116), consolidated apart
+        with the same rules; the rankings use only them (RN-COM-100). A level in `ranked` must also be
+        in `levels` (`validation-failed` if not). A section without `ranked` means that its results are
+        also the ones without powers: an app without powers keeps working, because before powers every
+        result was without them. The answer leaves `ranked` out when it equals the results.
       security:
         - bearerAuth: []
       parameters:
@@ -139,12 +146,80 @@ paths:
             examples:
               onlyChangedLevel:
                 externalValue: ./examples/sync.progress-update.json
+              withResultsWithoutPowers:
+                externalValue: ./examples/ranked.progress-update.json
       responses:
         '200':
           description: Consolidated value of what was sent.
           content:
             application/json:
               schema: { $ref: './schemas/progress.schema.json#/$defs/gameProgress' }
+              examples:
+                recordWithPowers:
+                  externalValue: ./examples/lines-ranked.progress.json
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/me/wallet:
+    get:
+      tags: [wallet]
+      operationId: getMyWallet
+      summary: Honey and inventory of the caller (RN-ECO-21, 31, 34). The user comes from the JWT only.
+      description: |
+        `earned` is computed by the server from the caller's consolidated progress with the economy
+        configuration the app also bundles (RN-ECO-10 to 14); the phone never sends it. `spent` adds up
+        the jars of the kept spend entries, `balance` = `earned` - `spent` (negative after two phones
+        spent offline, RN-ECO-32), and `inventory` = gifts of the achievements + bought - used. `history`
+        holds every kept entry, so a new phone recovers it at sign-in (RN-ECO-34).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The wallet of the user.
+          content:
+            application/json:
+              schema: { $ref: './schemas/wallet.schema.json#/$defs/wallet' }
+              examples:
+                afterExampleEco2:
+                  externalValue: ./examples/E-ECO-2.wallet.json
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/me/wallet/spends:
+    post:
+      tags: [wallet]
+      operationId: recordSpends
+      summary: Send a batch of spend entries and get each one accepted or rejected, and the wallet (RN-ECO-30 to 33).
+      description: |
+        Each entry is validated on its own against the shop catalog and the kept entries (RN-ECO-33,
+        RN-TND-03, 04, 12): a rejected entry comes back with its `reason` and does not stop the others.
+        Entries are kept by `id`: an id the server already keeps is `accepted` and changes nothing, so
+        repeating a batch is safe (RN-ECO-30, 32). The server does not check the balance: entries made
+        offline on two phones are both kept and the balance may become negative (RN-ECO-32). A body that
+        breaks the schema is rejected as a whole with `validation-failed`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './schemas/wallet.schema.json#/$defs/spendBatch' }
+            examples:
+              priceMismatch:
+                externalValue: ./examples/E-TND-3.spend-batch.json
+      responses:
+        '200':
+          description: One outcome per entry, in the order of the batch, and the wallet after the accepted ones.
+          content:
+            application/json:
+              schema: { $ref: './schemas/wallet.schema.json#/$defs/spendResult' }
+              examples:
+                priceMismatch:
+                  externalValue: ./examples/E-TND-3.spend-result.json
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }

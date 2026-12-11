@@ -1,16 +1,25 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
 
-/** A best attempt as it is stored in `best_attempts`: one per user, variant, topology and level (`''` for a record). */
-export interface BestAttemptRecord {
-  readonly gameId: GameId;
-  readonly topology: string;
-  /** The level, or the empty string for the record of a variant without levels. */
-  readonly levelId: string;
+/** The values of one result as `best_attempts` keeps them: only the ones of its variant are set. */
+export interface ResultColumns {
   readonly stars?: number;
   readonly timeMs?: number;
   readonly moves?: number;
   readonly score?: number;
   readonly achievedAt: string;
+}
+
+/** A best attempt as it is stored in `best_attempts`: one per user, variant, topology and level (`''` for a record). */
+export interface BestAttemptRecord extends ResultColumns {
+  readonly gameId: GameId;
+  readonly topology: string;
+  /** The level, or the empty string for the record of a variant without levels. */
+  readonly levelId: string;
+  /**
+   * The result without powers, the only one the ranking reads (RN-COM-100, 116), or `null` when the level was
+   * completed only with powers or the record was only reached with them.
+   */
+  readonly ranked: ResultColumns | null;
 }
 
 /** What a sync does inside its transaction. Every call uses the same transaction. */
