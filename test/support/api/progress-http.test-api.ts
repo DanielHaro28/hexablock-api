@@ -251,8 +251,8 @@ export class ProgressHttpTestApi {
   }
 
   /**
-   * The best attempts of `user` the ranking reads (ARQ-04-API §2), by level id; only the columns that the first
-   * expected row names are compared.
+   * The best attempts of `user` the ranking reads (ARQ-04-API §2), by level id and then topology; only the columns
+   * that the first expected row names are compared.
    */
   async thenTheBestAttemptsOf(
     user: RegisterInput,
@@ -261,7 +261,7 @@ export class ProgressHttpTestApi {
     const columns = Object.fromEntries(Object.keys(rows[0] ?? {}).map((column) => [column, true]));
     const stored = await this.prisma.bestAttempt.findMany({
       where: { userId: this.registered(user).id },
-      orderBy: { levelId: 'asc' },
+      orderBy: [{ levelId: 'asc' }, { topology: 'asc' }],
       select: columns as Prisma.BestAttemptSelect,
     });
     expect(stored).toEqual(rows);
