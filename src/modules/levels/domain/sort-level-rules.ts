@@ -8,6 +8,13 @@ export interface SortStack {
   stack: string[];
 }
 
+/** A modifier on one cell that goes away after `goals` goals in the cells next to it (RN-HS-102, RN-HS-104). */
+export interface SortCountdownCell {
+  cell: Cell;
+  /** The n of the rule: 1 to 3 (the schema says so). */
+  goals: number;
+}
+
 /** The `variant` section of a Hexa Sort level (RN-HS-11, `sortVariant` of `level.schema.json`). */
 export interface SortVariant {
   goals: number;
@@ -17,6 +24,12 @@ export interface SortVariant {
   /** A custom board; without it the default board of the topology is used. */
   board?: Cell[];
   initialStacks?: SortStack[];
+  /** Wasps, each on an initial stack (RN-HS-102). */
+  wasps?: SortCountdownCell[];
+  /** Cells where a goal is worth 200 points (RN-HS-103). */
+  honeyCells?: Cell[];
+  /** Covered combs: closed cells (RN-HS-104). */
+  covered?: SortCountdownCell[];
 }
 
 /** A block of this many tiles or more on top of a stack is already complete (RN-HS-12). */
@@ -32,14 +45,45 @@ function topBlockSize(stack: readonly string[]): number {
   return size;
 }
 
+/** One cell named by a modifier of the level, with the JSON Pointer of its address. */
+interface ModifierCell {
+  kind: 'wasp' | 'honey' | 'covered';
+  cell: Cell;
+  at: string;
+}
+
+/** The cells of the modifiers of RN-HS-13, in the order of the level. */
+function modifierCells(variant: SortVariant): ModifierCell[] {
+  return [
+    ...(variant.wasps ?? []).map(({ cell }, index): ModifierCell => ({
+      kind: 'wasp',
+      cell,
+      at: `${VARIANT}/wasps/${index}/cell`,
+    })),
+    ...(variant.honeyCells ?? []).map((cell, index): ModifierCell => ({
+      kind: 'honey',
+      cell,
+      at: `${VARIANT}/honeyCells/${index}`,
+    })),
+    ...(variant.covered ?? []).map(({ cell }, index): ModifierCell => ({
+      kind: 'covered',
+      cell,
+      at: `${VARIANT}/covered/${index}/cell`,
+    })),
+  ];
+}
+
 /**
- * The structural rules of a Hexa Sort level (RN-HS-12; goals and the palette are in the schema): the generation
- * parameters are coherent, and the initial stacks are inside the board, have colours of the palette, none has a
- * top block of 10 tiles or more, and at least one cell stays empty. Each problem has the JSON Pointer of what is
- * wrong and a `code`: `rn-hs-12-<part>`, or `cell-dimension` and `duplicate-cell` for the cells themselves.
+ * The structural rules of a Hexa Sort level (RN-HS-12 and RN-HS-13; goals, the palette and the n of a modifier are
+ * in the schema): the generation parameters are coherent; the initial stacks are inside the board, have colours
+ * of the palette, none has a top block of 10 tiles or more, and at least one cell stays empty; and the modifiers
+ * are on cells of the board, each cell once, a wasp on an initial stack, a honey cell and a covered comb on a cell
+ * without one, and the covered combs leave an empty cell. Each problem has the JSON Pointer of what is wrong and a
+ * `code`: `rn-hs-12-<part>`, `rn-hs-13-<part>`, or `cell-dimension` and `duplicate-cell` for the cells themselves.
  *
- * A level with topology `any` has no board and no stacks (the schema says so), so only the generation counts.
- * When a cell has the wrong number of coordinates only that is reported, because the other rules cannot read it.
+ * A level with topology `any` has no board, no stacks and no modifiers (the schema says so), so only the
+ * generation counts. When a cell has the wrong number of coordinates only that is reported, because the other
+ * rules cannot read it.
  */
 export function checkSortStructure(topology: LevelTopology, variant: SortVariant): FieldError[] {
   const errors: FieldError[] = [];
@@ -50,6 +94,7 @@ export function checkSortStructure(topology: LevelTopology, variant: SortVariant
   if (topology === 'any') return errors;
 
   const stacks = variant.initialStacks ?? [];
+  const modifiers = modifierCells(variant);
   const cellLength = CELL_LENGTH[topology];
 
   const dimensionErrors: FieldError[] = [];
@@ -67,6 +112,9 @@ export function checkSortStructure(topology: LevelTopology, variant: SortVariant
       });
     }
   });
+  for (const { cell, at } of modifiers) {
+    if (cell.length !== cellLength) dimensionErrors.push({ pointer: at, code: 'cell-dimension' });
+  }
   if (dimensionErrors.length > 0) return dimensionErrors;
 
   const board = new Set<string>();
@@ -96,9 +144,43 @@ export function checkSortStructure(topology: LevelTopology, variant: SortVariant
     }
   });
 
-  if (stacks.length > 0 && [...board].every((key) => occupied.has(key))) {
+  const emptyCells = [...board].filter((key) => !occupied.has(key));
+  if (emptyCells.length === 0) {
     errors.push({ pointer: `${VARIANT}/initialStacks`, code: 'rn-hs-12-empty' });
   }
 
+  checkModifiers(modifiers, board, occupied, emptyCells, errors);
+
   return errors;
+}
+
+/**
+ * RN-HS-13: every cell of a modifier is on the board and carries one modifier only; a wasp is on an initial stack,
+ * and a honey cell or a covered comb is on a cell without one; and, not counting the covered combs, a cell stays
+ * empty (RN-HS-12, a covered comb is not an empty cell for the defeat, RN-HS-104). When the stacks alone already
+ * fill the board, only RN-HS-12 is reported.
+ */
+function checkModifiers(
+  modifiers: readonly ModifierCell[],
+  board: ReadonlySet<string>,
+  stacks: ReadonlySet<string>,
+  emptyCells: readonly string[],
+  errors: FieldError[],
+): void {
+  const marked = new Set<string>();
+  const covered = new Set<string>();
+  for (const { kind, cell, at } of modifiers) {
+    const key = cellKey(cell);
+    if (!board.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-board' });
+    if (marked.has(key)) errors.push({ pointer: at, code: 'duplicate-cell' });
+    marked.add(key);
+
+    if (kind === 'wasp' && !stacks.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-wasp' });
+    if (kind !== 'wasp' && stacks.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-stack' });
+    if (kind === 'covered') covered.add(key);
+  }
+
+  if (emptyCells.length > 0 && emptyCells.every((key) => covered.has(key))) {
+    errors.push({ pointer: `${VARIANT}/covered`, code: 'rn-hs-13-empty' });
+  }
 }

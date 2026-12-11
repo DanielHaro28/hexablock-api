@@ -320,10 +320,9 @@ export class AccountHttpTestApi extends HttpTestApi<PrismaClient | undefined> {
 
   // helpers
 
+  /** A `POST`, with the `Authorization` header of the test if it has one (H-09). */
   private async post(path: ContractPath, body: unknown): Promise<request.Response> {
-    const response = await this.server()
-      .post(path)
-      .send(body as object);
+    const response = await this.withAuthorization(this.server().post(path)).send(body as object);
     return this.checked(response, ['post', path]);
   }
 
