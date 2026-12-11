@@ -43,6 +43,11 @@ export class ProgressSchemaTestApi {
     expect(this.reports[0]).toContainEqual(error);
   }
 
+  /** The errors of the first check, all of them and in their order. */
+  thenItReportsExactly(errors: readonly FieldError[]): void {
+    expect(this.reports[0]).toEqual(errors);
+  }
+
   thenTheErrorsNeverShow(text: string): void {
     expect(JSON.stringify(this.reports)).not.toContain(text);
   }
