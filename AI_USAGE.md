@@ -802,17 +802,6 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y pidió tres cambios, que se hicieron: `MetricsAspect` protege sus medidas como `LoggingAspect` protege sus líneas (una métrica que falla no cambia la respuesta ni el error; dos pruebas nuevas), el comentario de `LeaderboardModule` dice qué queda bajo caché y qué se mide, y `AspectsModule` exporta el único `CLOCK` de la API. Las pruebas las escribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Una revisión con los subagentes de arquitectura y seguridad, antes de abrir el PR, encontró que las expresiones regulares del `Redactor` tardaban segundos con un texto de 50 kB y que la redacción corría aunque producción no escribiera la línea: un solo `PUT /v1/me/progress` podía bloquear la API (SEC-API-04). Se corrigió con repeticiones acotadas, un tope de 512 caracteres por texto, redacción solo si la línea se escribe y una prueba de tiempo. También pidió una prueba de que cada caso de uso quede envuelto: sin ella, quitar un aspecto de un módulo no rompía nada |
 
-### IA-230 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
-
-| Campo | Contenido |
-|---|---|
-| Fecha | 09-12-2026 |
-| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
-| Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
-| Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
-| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
-| Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
-
 ### IA-231 · Pruebas de integración de la API con la arquitectura de pruebas del curso (api #85, T-20) — solo API
 
 | Campo | Contenido |
@@ -834,6 +823,94 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | **Testing API por área HTTP** (`test/support/api/`): `AccountHttpTestApi`, `ProgressHttpTestApi`, `LeaderboardHttpTestApi`, `LevelsHttpTestApi` y `PlatformHttpTestApi`. Esconden `createTestApp`, `supertest`, los encabezados, el token y la base, y sus `then…` comprueban el estado, el cuerpo y el contrato. **Mothers:** métodos nuevos, sin cambiar los que había. **Pruebas:** los 12 archivos de `test/e2e/` anteriores migrados; 192 pruebas antes y después, con los mismos nombres e IDs (`API-*`, `SEC-*`, `E-COM-*`). Ahora se comprueba contra el contrato cada respuesta de una ruta que está en él, también las del *Arrange*: suma comprobaciones y no quita ninguna. Una prueba de *throttling* dependía de que la anterior hubiera llegado al límite; ahora llega sola en su *Arrange*. **CI:** regla de ESLint que prohíbe importar `supertest` o `createTestApp` en `test/e2e/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §5.1: los tres niveles quedan migrados |
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
+
+### IA-249 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 09-12-2026 (era IA-230: ese número ya lo usaba HF-01 en la app, y IA-237 lo usa API-08) |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
+| Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
+| Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
+| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
+| Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
+
+### IA-252 · Login, registro y ranking con un token vencido (api #88, H-09) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Opus 5.5) |
+| Prompt | «Toma los issues sin asignar» (api #88 entre ellos) |
+| Resultado | 4 pruebas e2e: con un token vencido o con la firma alterada, `POST /v1/auth/login` responde 200 y `POST /v1/auth/register` 201, como sin cabecera (las versiones de la app anteriores a hexablock-app#287 lo mandan, D-237). `AccountHttpTestApi` manda en sus `POST` la cabecera `Authorization` de la prueba. El contrato dice en `getLeaderboard` que un token inválido o vencido se ignora, sin `me` y sin 401 (SEC-MOB-04), copiado a la app (`/paired-change`). La API no cambia |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Lo que un cliente viejo manda también es parte del contrato: una ruta pública debe ignorar un token que ya no sirve |
+
+### IA-253 · Una base común para los Testing APIs HTTP (seguimiento de api #92, T-21) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Opus 5.5), con un subagente para el refactor |
+| Prompt | Lo que se le prometió a @DanielHaro28 en la revisión de #92: una base común para los Testing APIs HTTP de `test/support/api/` |
+| Resultado | `HttpTestApi`, la clase base abstracta de los 6 Testing APIs HTTP (cuenta, ranking, niveles, plataforma, progreso y registro de casos de uso). Reúne la app, la base de prueba, el verificador del contrato, la última respuesta, `thenTheAnswerIs`/`thenTheProblemIs`/`thenTheProblemCodeIs` y la cola de pasos `given…`. −406/+290 líneas, sin cambiar ninguna prueba. e2e 213/213 y unitarias como antes (las 4 de `deploy-script.spec.ts` fallan solo en Windows) Al integrarlo con `main` (10-12) se pasaron también a la base `WalletHttpTestApi`, que llegó con ECO-03, y el paso nuevo de ECO-04 en `LeaderboardHttpTestApi`. |
+| Modificaciones del equipo | Revisión del diff de la clase base por @DavidCR20 antes de abrir el PR |
+| Lecciones | Lo que no se repite igual (cómo cada API consigue sus tokens y arranca la app) se queda en cada Testing API: forzarlo a la base la haría más difícil de leer |
+
+### IA-254 · OCP por variante en `progress` (api #93, 1/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 1 de 5 del Issue api #93 (PR apilados, D-137): quitar de `progress` los `switch`/`if` por variante con `IProgressVariantStrategy` y `ProgressVariantRegistry`, aplicar y registrar D-260 y D-261 (elegidas por @DavidCR20), y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `IProgressVariantStrategy` (`sortKey`, `isPlausible`, `toBestAttemptColumns`, `acceptsAnyTopology`) con `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`; `ProgressVariantRegistry` con `satisfies Record<GameId, …>`; `GameId` sale de la lista cerrada `GAME_IDS` (sin `HIGH_SCORE_GAMES` ni `LEVEL_GAMES`). `ProgressConsolidator` pasa a ser una clase con el registro, y `PlausibilityPolicy` recibe el registro en lugar de los topes (los topes van en las estrategias). **Caso de uso:** `SyncProgressUseCase` pide la estrategia de la variante para RN-COM-75 y para las columnas de `best_attempts`; sin `if` por `gameId`. **Capa 4:** el registro es el proveedor `PROGRESS_VARIANTS` de `ProgressModule`. **Pruebas:** unitarias de cada estrategia y del registro (incluida una que no compila si falta una variante, con `@ts-expect-error`), y una 5.ª variante sintética (`FifthVariantStrategy` en `test/support/`) que usan el consolidador, la política y la sincronización sin cambiar código. **Documentos:** D-260 y D-261 en `DECISIONES.md`, ARQ-03-API §3, §5 y §6, y los dos diagramas de clases Al integrarlo con `main` (10-12), las estrategias quedaron también debajo del resultado sin poderes de ECO-04 (RN-COM-116): el consolidador, la política y las columnas de `best_attempts` usan la estrategia para el resultado y para su `ranked`. |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | El Issue proponía centralizar RN-COM-75 en `levels`; eso obligaba a importar entre módulos, y el equipo prefirió repetir el rasgo en cada estrategia (D-260). Con `GameId` cerrado, la 5.ª variante de la prueba solo se puede simular con un *cast*: es la contracara de que el compilador exija registrar una variante real (D-261) |
+
+### IA-255 · OCP por variante en `leaderboard` (api #93, 2/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 2 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 1): quitar de `leaderboard` los `if` por variante de `RankingPolicies.for` y de `GetLeaderboardUseCase` (RN-COM-75) con un `RankingPolicyRegistry` por `GameId`, según D-260 y D-261, y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `IRankingVariantStrategy` (`global`, `level?`, `acceptsAnyTopology`) y `RankingPolicyRegistry` (`for`, `policyFor`) en `ranking-policy-registry.ts`, con `satisfies Record<GameId, …>`; se conservan `EndlessRanking`, `LevelsGlobalRanking`, `FitLevelRanking` y `SortLevelRanking`, y `CriteriaRanking` se exporta para que una variante nueva defina su orden. Una variante sin ranking por nivel sigue respondiendo `ValidationError` con `not-allowed` en `/levelId`. **Casos de uso:** `GetLeaderboardPageUseCase` y `GetLeaderboardUseCase` reciben el registro; RN-COM-75 sale de `acceptsAnyTopology` y no de `gameId === 'hexa-sort'`; `leaderboard` no importa las estrategias de `progress`. **Capa 4:** el registro es el proveedor `RANKING_POLICIES` de `LeaderboardModule`. **Pruebas:** unitarias del registro (cada `GameId` con política global, solo Fit y Sort con política de nivel, `not-allowed` en Lines y Merge, solo Sort acepta `any`, una que no compila si falta una variante con `@ts-expect-error`), un nivel `any` de Hexa Fit que da 404, y una 5.ª variante sintética (`test/support/fifth-variant-ranking.ts`) que `GetLeaderboardUseCase` ordena sin cambiar código. **Documentos:** ARQ-03-API §3, §4, §5 y §6, y los dos diagramas de clases (sin decisiones nuevas) |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Las políticas no guardan estado, así que el registro las crea una vez y las variantes las comparten, en lugar de crear una por petición como el Factory Method. Para que la 5.ª variante tenga un orden propio hubo que exportar `CriteriaRanking`, que antes era interna del archivo |
+
+### IA-256 · OCP por variante en `levels` (api #93, 3/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 3 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 2): quitar de `levels` los `if` por variante de `topologiesToDeliver` (RN-COM-75) y de `LevelValidator` (reglas estructurales) con un `LevelVariantRegistry` por `LevelGameId`, sacar el `@IsIn` de la consulta de una sola lista de variantes con niveles, según D-260 y D-261, y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `ILevelVariantStrategy` (`acceptsAnyTopology`, `checkStructure`) con `FitLevelVariantStrategy` y `SortLevelVariantStrategy` en `level-variant-strategy.ts`, que llaman a las funciones de reglas que ya había (`checkFitStructure`, `checkSortStructure`), y `LevelVariantRegistry` (`for`) en `level-variant-registry.ts`, con `satisfies Record<LevelGameId, …>`. `LEVEL_GAME_IDS` (`as const`) es la lista de las variantes con niveles: de ella salen `LevelGameId` y el `@IsIn` de `ListLevelsQuery`. `topologiesToDeliver` recibe la estrategia y no el `gameId`. **Casos de uso:** `LevelValidator` y `ListLevelsUseCase` reciben el registro; `levels` no importa las estrategias de `progress` ni de `leaderboard`. **Capa 4:** el registro es el proveedor `LEVEL_VARIANTS` de `LevelsModule` y de `LevelsSeedModule`. Las respuestas HTTP, los códigos y los *pointers* no cambian. **Pruebas:** unitarias del registro (una estrategia por `LevelGameId`, solo Sort acepta `any`, cada estrategia aplica las reglas de su variante, una que no compila si falta una variante con `@ts-expect-error`), Fit pide solo la topología pedida, y una 5.ª variante sintética (`test/support/fifth-variant-level.ts`) que `LevelValidator` valida con su propia regla y `ListLevelsUseCase` entrega con la topología `any` sin cambiar código. **Documentos:** ARQ-03-API §3, §5 y §6, y `clases-dominio.puml` (sin decisiones nuevas) |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | El esquema del contrato (`level.schema.json`) también nombra las variantes, así que la 5.ª variante de la prueba necesita un esquema de prueba que acepte su `gameId`: una variante real con niveles cambia también el contrato con `/paired-change`. `LevelGameId` no se deriva de `GameId` para no importar `progress` desde `levels` (D-260) |
+
+### IA-257 · Arreglos de lógica de la API (api #93, 4/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 4 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 3): los cinco hallazgos de lógica de la sección 2 del Issue: `saveBestAttempts` en bloque, `count(*) OVER()` en la página del ranking, sin el pre-check de `UpsertLevelUseCase`, la violación de FK de un usuario borrado con JWT vigente como 401 y `ScoreCaps` desde `AppConfig` |
+| Resultado | **`progress`:** `saveBestAttempts` manda un solo `INSERT … ON CONFLICT (user_id, game_id, topology, level_id) DO UPDATE` parametrizado con `Prisma.sql`/`Prisma.join` (SEC-WEB-05), sin consulta si la lista está vacía, con la última fila si una clave se repite y cortes de 1000 filas; la fila se reemplaza tal cual, porque la consolidación ya eligió el mejor intento. `PrismaTransactionRunner` traduce la violación de clave foránea (`P2003`, o `P2010` con el `23503` de PostgreSQL en una consulta *raw*) a `UnauthorizedError(true)`: `401 unauthorized` con `WWW-Authenticate: Bearer error="invalid_token"`, como el guard. **`leaderboard`:** `page()` lee la página y el total en una consulta con `count(*) OVER ()`; una página vacía desde la primera posición es un ranking vacío y una que pasó del final cuenta el total aparte, así que el total sigue siendo correcto. **`levels`:** `UpsertLevelUseCase` ya no lee la versión antes de `update`; el repositorio la compara en la misma sentencia y responde 404 o 409 igual que antes. **Configuración:** `SCORE_CAP_HEXA_LINES`, `SCORE_CAP_HEXA_MERGE` y `SCORE_CAP_HEXA_SORT` (enteros de 1 a 2 147 483 647, por defecto los de `DEFAULT_SCORE_CAPS`) validados al arrancar como `METRICS_BUDGET_MS` (D-22, D-247); `ProgressModule` arma el registro con ellos. **Pruebas (D-231):** integración con PostgreSQL de varios niveles en un guardado, lista vacía, clave repetida, usuario inexistente y totales de página (vacía, en el final, pasada del final, global); unitarias de `UpsertLevelUseCase` sin lectura previa (el *fake* del repositorio ahora aplica la guarda como el adaptador) y de la configuración (valores por defecto, valores propios, 0, negativos, decimales, texto y fuera de rango); e2e del usuario borrado con token vigente (401 con la forma del problema), del mejor intento que se conserva al sincronizar varios niveles y de un tope configurado. **Documentos:** ARQ-04-API §3, §4 y §5, ARQ-03-API (errores y patrones) y `DEPLOY.md` §3 (sin decisiones nuevas) |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Con el adaptador de PostgreSQL de Prisma 7, una violación de clave foránea llega como `P2003` en una consulta tipada, pero como `P2010` con el código de PostgreSQL adentro en una *raw*; hubo que probarlo contra la base antes de escribir la traducción. Un `ON CONFLICT DO UPDATE` falla si la misma fila aparece dos veces en una sentencia, cosa que los *upserts* uno por uno toleraban |
+
+### IA-258 · Limpiezas de código de la API (api #93, 5/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 5 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 4): los hallazgos de limpieza de la sección 3 del Issue, sin cambiar el comportamiento: confirmar que RN-COM-75 ya no se repite por `gameId` (D-260), un solo helper del escape RFC 6901, el comentario de `AuthController`, un `Map` en lugar de `find` en un bucle de `fit-level-rules`, cortar el bucle de `ContractSchemaValidator` al llegar a `MAX_ERRORS` y quitar los `.gitkeep` sobrantes |
+| Resultado | **RN-COM-75:** sin cambios; en `src/` ninguna rama pregunta por `'hexa-sort'` para aceptar `any`, lo resuelve `acceptsAnyTopology` de cada estrategia (D-260). **`common/domain/json-pointer.ts`:** `escapeJsonPointerToken` (`~` → `~0` antes de `/` → `~1`) y `jsonPointer(...segments)`, usados por `fit-level-rules.ts` y `contract-schema-validator.ts` en lugar de sus dos copias; ESLint ya permitía que `levels/domain` importe `common/domain`. **`fit-level-rules.ts`:** la primera pieza de cada `id` sale de un `Map` armado una vez, con la misma semántica que el `find`. **`ContractSchemaValidator.check`:** sale del bucle al reunir 50 problemas, después de quitar los repetidos, así que devuelve los mismos 50 y en el mismo orden que el `.slice` de antes. **`AuthController`:** el comentario dice que registro e inicio de sesión son las rutas públicas de este controlador. **`.gitkeep`:** se quitaron los 8 de `levels` y `progress` (`application`, `domain`, `infrastructure` y `presentation`), todas carpetas con archivos. **Pruebas (D-231):** unitarias del helper (orden del escape, token sin cambios, segmentos con números, raíz vacía, segmento vacío) y, con la Testing API de `progress-schema`, que un cuerpo con 60 campos no permitidos da exactamente los 50 primeros en orden y que el nombre de un campo con `~` y `/` sale escapado. Sin documentos ni decisiones nuevas |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Ajv ya escapa `instancePath`; solo el nombre de propiedad que viene en `params` (`required`, `additionalProperties`) necesita el helper. El corte en `MAX_ERRORS` tiene que ir después del filtro de repetidos para que la salida sea la misma que con `.slice` |
 
 ### IA-259 · Módulos de poderes, miel, tienda y modificadores — compartido
 
@@ -900,6 +977,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | hexablock-api #102: el dominio del módulo `levels` valida los modificadores. Hexa Sort (RN-HS-13): `wasps`, `honeyCells` y `covered` dentro del tablero y sin repetir celda, la avispa sobre una pila inicial, la celda de miel y el panal sin pila, y una celda vacía sin contar los panales (`rn-hs-13-*`). Hexa Fit (RN-HF-14): (a) y (d) sin las piezas de sobra, una pieza de sobra sin celdas en la solución (`rn-hf-14-d`), una pieza `noRotate` en su orientación inicial (`rn-hf-14-h`, con `isTranslationOf`), (i) y `anchored` con `spare` (`rn-hf-14-anchored-spare`). Contrato: `level.schema.json` gana los campos opcionales (n de 1 a 3, nada con la topología `any`) y `check_contracts.py` prueba copias de los ejemplos con modificadores; en la app, solo la copia del contrato. Pruebas con `describe` RN-HS-13, RN-HF-14 y E-HF-7 |
 | Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
 | Lecciones | Los documentos no fijaban la forma JSON de cada modificador: se eligió `{ cell, goals }` para avispas y panales (como `initialStacks`), una lista de celdas para las de miel y booleanos en cada pieza; HS-07 y HF-08 deben leer esos nombres. La regla (h) no necesita girar formas, solo trasladarlas, así que la valida también la API; en triángulos un desplazamiento impar cambia ▲ por ▼ y es un giro (RN-TRI-07), y sin una prueba para eso se habría aceptado |
+
+### IA-271 · ECO-04: el ranking solo cuenta partidas sin poderes — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`) |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | hexablock-api #104: el progreso guarda aparte el resultado sin poderes (RN-COM-116) y los rankings leen solo ese (RN-COM-100). Contrato: cada sección de `progress.schema.json` puede traer `ranked` (`{ best? }` en un récord, `{ levels }` en una sección por niveles); si no lo trae, sus resultados son también los sin poderes, así que una app sin poderes sigue funcionando y contando para el ranking, y el servidor lo deja fuera cuando es igual a los resultados. Ejemplos `ranked.progress-update.json` y `lines-ranked.progress.json`; `check_contracts.py` consolida también `ranked`. Dominio: `RankedResults` y `ProgressConsolidator` (E-COM-2 y E-COM-3 siguen pasando). Prisma: columnas `ranked_*` en `best_attempts` y la migración `20261210224146_ranked_results`, que copia los récords y mejores intentos guardados como resultados sin poderes. 30 pruebas nuevas (14 unitarias, 8 de integración y 8 e2e). En la app, solo la copia del contrato; leer `ranked` es ECO-05 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | La app actual rechaza una sección con una clave de más (`ProgressMapper` exige dos claves), así que agregar `ranked` siempre en la respuesta la habría roto: por eso el servidor lo deja fuera cuando es igual a los resultados, y una sección sin `ranked` quiere decir «todo sin poderes», que es justo lo que pasaba antes de los poderes. Con esa misma lectura la migración no necesita tocar el JSON de `progress` |
 
 ## 4. Evaluación crítica
 

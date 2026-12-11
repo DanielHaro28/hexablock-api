@@ -103,11 +103,20 @@ package "Capa 1 · Entidades (domain/)" {
   class ProgressConsolidator {
     + consolidate(saved: VariantProgress, incoming: VariantProgress): VariantProgress
   }
-  interface IPlausibilityPolicy <<interface>> <<Strategy>> {
-    + check(a: BestAttempt): void
+  class PlausibilityPolicy {
+    + isPlausible(gameId: string, sections, now: Date): boolean
   }
-  class PlausibilityPolicies <<Factory Method>> {
-    + for(gameId: string): IPlausibilityPolicy
+  interface IProgressVariantStrategy <<interface>> <<Strategy>> {
+    + acceptsAnyTopology: boolean
+    + sortKey(r: BestAttempt): number[]
+    + isPlausible(r: BestAttempt): boolean
+    + toBestAttemptColumns(r: BestAttempt): BestAttemptColumns
+  }
+  class HighScoreVariantStrategy
+  class FitVariantStrategy
+  class SortVariantStrategy
+  class ProgressVariantRegistry <<Registry>> {
+    + for(gameId: string): IProgressVariantStrategy
   }
   interface IRankingPolicy <<interface>> <<Strategy>> {
     + compare(a: BestAttempt, b: BestAttempt): number
@@ -116,8 +125,14 @@ package "Capa 1 · Entidades (domain/)" {
   class FitLevelRanking
   class SortLevelRanking
   class LevelsGlobalRanking
-  class RankingPolicies <<Factory Method>> {
-    + for(gameId: string, levelId?: string): IRankingPolicy
+  interface IRankingVariantStrategy <<interface>> <<Strategy>> {
+    + global: IRankingPolicy
+    + level: IRankingPolicy?
+    + acceptsAnyTopology: boolean
+  }
+  class RankingPolicyRegistry <<Registry>> {
+    + for(gameId: string): IRankingVariantStrategy
+    + policyFor(gameId: string, levelId: string?): IRankingPolicy
   }
   class LevelDefinition {
     + id: string
@@ -125,12 +140,18 @@ package "Capa 1 · Entidades (domain/)" {
     + topology: string
     + version: number
   }
-  abstract class LevelValidator <<Template Method>> {
+  class LevelValidator <<Template Method>> {
     + validate(l: LevelDefinition): void
-    # validateSection(l: LevelDefinition): void
   }
-  class FitLevelValidator
-  class SortLevelValidator
+  interface ILevelVariantStrategy <<interface>> <<Strategy>> {
+    + acceptsAnyTopology: boolean
+    + checkStructure(topology: string, variant: unknown): FieldError[]
+  }
+  class FitLevelVariantStrategy
+  class SortLevelVariantStrategy
+  class LevelVariantRegistry <<Registry>> {
+    + for(gameId: string): ILevelVariantStrategy
+  }
   abstract class DomainError {
     + code: string
   }
@@ -176,9 +197,11 @@ UpsertLevelUseCase --> ILevelRepository
 
 ' ===== Capa 2 → capa 1 =====
 SyncProgressUseCase --> ProgressConsolidator : usa
-SyncProgressUseCase --> PlausibilityPolicies : usa
-GetLeaderboardUseCase --> RankingPolicies : usa
+SyncProgressUseCase --> PlausibilityPolicy : usa
+SyncProgressUseCase --> ProgressVariantRegistry : usa
+GetLeaderboardUseCase --> RankingPolicyRegistry : usa
 UpsertLevelUseCase --> LevelValidator : usa
+ListLevelsUseCase --> LevelVariantRegistry : usa
 
 ' ===== Dominio =====
 User *-- Role
@@ -187,15 +210,23 @@ User "1" o-- "0..*" BestAttempt
 BestAttempt --> LevelDefinition : sobre (opcional)
 ProgressConsolidator ..> VariantProgress
 ProgressConsolidator ..> BestAttempt
-PlausibilityPolicies ..> IPlausibilityPolicy : crea
-PlausibilityPolicies ..> ImplausibleResultError : lanza
-RankingPolicies ..> IRankingPolicy : crea
+ProgressConsolidator --> ProgressVariantRegistry
+PlausibilityPolicy --> ProgressVariantRegistry
+ProgressVariantRegistry o-- IProgressVariantStrategy : una por gameId
+HighScoreVariantStrategy ..|> IProgressVariantStrategy
+FitVariantStrategy ..|> IProgressVariantStrategy
+SortVariantStrategy ..|> IProgressVariantStrategy
+SyncProgressUseCase ..> ImplausibleResultError : lanza
+RankingPolicyRegistry o-- IRankingVariantStrategy : una por gameId
+IRankingVariantStrategy --> IRankingPolicy : global y de nivel
 EndlessRanking ..|> IRankingPolicy
 FitLevelRanking ..|> IRankingPolicy
 SortLevelRanking ..|> IRankingPolicy
 LevelsGlobalRanking ..|> IRankingPolicy
-FitLevelValidator --|> LevelValidator
-SortLevelValidator --|> LevelValidator
+LevelValidator --> LevelVariantRegistry : usa
+LevelVariantRegistry o-- ILevelVariantStrategy : una por gameId
+FitLevelVariantStrategy ..|> ILevelVariantStrategy
+SortLevelVariantStrategy ..|> ILevelVariantStrategy
 ConflictError --|> DomainError
 ImplausibleResultError --|> DomainError
 

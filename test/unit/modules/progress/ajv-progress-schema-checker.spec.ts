@@ -79,6 +79,35 @@ describe('RN-COM-86 · AjvProgressSchemaChecker (progress.schema.json)', () => {
       // Assert
       schema.thenTheErrorsNeverShow('SECRET');
     });
+
+    it('should_report_only_the_first_50_problems_in_their_order_when_the_body_has_more', async () => {
+      // Arrange: 60 fields that are not allowed, each one a different problem
+      const schema = new ProgressSchemaTestApi();
+      const names = Array.from({ length: 60 }, (_, index) => `extra${index}`);
+      const body = {
+        sections: ProgressMother.record().sections,
+        ...Object.fromEntries(names.map((name) => [name, 1])),
+      };
+
+      // Act
+      await schema.whenTheBodyIsChecked(body);
+
+      // Assert
+      schema.thenItReportsExactly(
+        names.slice(0, 50).map((name) => ({ pointer: `/${name}`, code: 'not-allowed' })),
+      );
+    });
+
+    it('should_escape_the_name_of_the_field_when_a_field_that_is_not_allowed_has_a_tilde_and_a_slash', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
+      // Act
+      await schema.whenTheBodyIsChecked({ sections: ProgressMother.record().sections, 'a/b~c': 1 });
+
+      // Assert
+      schema.thenItReportsExactly([{ pointer: '/a~1b~0c', code: 'not-allowed' }]);
+    });
   });
 
   describe('the progress that results for the variant of the route (gameProgress)', () => {

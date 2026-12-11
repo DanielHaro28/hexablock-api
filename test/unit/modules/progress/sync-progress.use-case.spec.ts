@@ -4,6 +4,12 @@ import {
   ValidationError,
 } from '../../../../src/common/domain/domain-error.js';
 import { ProgressTestApi } from '../../../support/api/progress.test-api.js';
+import type {
+  FitAttempt,
+  LevelsSection,
+} from '../../../../src/modules/progress/domain/progress.js';
+import { BestAttemptMother } from '../../../support/mothers/best-attempt.mother.js';
+import { FIFTH_GAME_ID, FIFTH_SCORE_CAP } from '../../../support/fifth-variant-strategy.js';
 import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 describe('API-03 · SyncProgressUseCase', () => {
@@ -106,15 +112,15 @@ describe('API-03 · SyncProgressUseCase', () => {
 
       // Assert: the three levels that were sent, with the values that won
       progress.thenTheBestAttemptsAreOfTheLevels('fit-hex-001', 'fit-hex-002', 'fit-hex-003');
-      progress.thenTheBestAttemptOf('fit-hex-001', {
-        gameId: 'hexa-fit',
-        topology: 'hex',
-        levelId: 'fit-hex-001',
-        stars: 3,
-        timeMs: 38000,
-        moves: 3,
-        achievedAt: '2026-11-09T20:00:00Z',
-      });
+      progress.thenTheBestAttemptOf(
+        'fit-hex-001',
+        BestAttemptMother.saved({
+          stars: 3,
+          timeMs: 38000,
+          moves: 3,
+          achievedAt: '2026-11-09T20:00:00Z',
+        }),
+      );
     });
 
     it('should_store_the_record_with_an_empty_level_id_when_the_variant_has_no_levels', async () => {
@@ -126,13 +132,9 @@ describe('API-03 · SyncProgressUseCase', () => {
 
       // Assert
       progress.thenTheNumberOfBestAttemptsIs(2);
-      progress.thenABestAttemptIs({
-        gameId: 'hexa-lines',
-        topology: 'hex',
-        levelId: '',
-        score: 1240,
-        achievedAt: '2026-11-12T18:30:00Z',
-      });
+      progress.thenABestAttemptIs(
+        BestAttemptMother.savedRecord({ score: 1240, achievedAt: '2026-11-12T18:30:00Z' }),
+      );
     });
 
     it('should_not_duplicate_the_best_attempts_when_the_same_progress_is_sent_twice', async () => {
@@ -147,6 +149,136 @@ describe('API-03 · SyncProgressUseCase', () => {
 
       // Assert
       progress.thenTheNumberOfBestAttemptsIs(3);
+    });
+  });
+
+  describe('RN-COM-116 · the results without powers are synced apart', () => {
+    it('should_save_the_best_attempt_without_powers_apart_when_a_better_attempt_used_powers', async () => {
+      // Arrange: everything stored in E-COM-2 was reached without powers
+      const progress = new ProgressTestApi().givenTheStoredProgressOf(
+        'user-1',
+        ProgressMother.consolidated(),
+      );
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', ProgressMother.withPowers());
+
+      // Assert: 25 s with powers for the progress, 28 s without them for the ranking
+      progress.thenTheBestAttemptOf(
+        'fit-hex-002',
+        BestAttemptMother.saved({
+          levelId: 'fit-hex-002',
+          timeMs: 25000,
+          achievedAt: '2026-11-10T15:00:00Z',
+          ranked: { stars: 3, timeMs: 28000, moves: 3, achievedAt: '2026-11-09T20:10:00Z' },
+        }),
+      );
+    });
+
+    it('should_save_a_best_attempt_without_a_result_without_powers_when_the_level_was_completed_only_with_powers', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', ProgressMother.withPowers());
+
+      // Assert (RN-COM-100: the ranking of fit-hex-003 will not show it)
+      progress.thenTheBestAttemptOf(
+        'fit-hex-003',
+        BestAttemptMother.saved({
+          levelId: 'fit-hex-003',
+          stars: 3,
+          timeMs: 55000,
+          moves: 4,
+          achievedAt: '2026-11-10T15:20:00Z',
+          ranked: null,
+        }),
+      );
+    });
+
+    it('should_save_the_record_without_powers_apart_when_the_record_used_powers', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', ProgressMother.linesWithPowers());
+
+      // Assert
+      progress.thenABestAttemptIs(
+        BestAttemptMother.savedRecord({
+          score: 9000,
+          achievedAt: '2026-11-14T18:00:00Z',
+          ranked: { score: 7500, achievedAt: '2026-11-12T18:30:00Z' },
+        }),
+      );
+    });
+
+    it('should_take_the_results_as_without_powers_when_the_app_does_not_send_them_apart', async () => {
+      // Arrange: an app without powers sends a section without `ranked`
+      const progress = new ProgressTestApi();
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', ProgressMother.record({ score: 1240 }));
+
+      // Assert: the record is also the record without powers, and the answer is the one an old app reads
+      progress.thenABestAttemptIs(
+        BestAttemptMother.savedRecord({ score: 1240, achievedAt: '2026-11-10T14:12:00Z' }),
+      );
+      progress.thenTheAnswerIs(ProgressMother.record({ score: 1240 }));
+    });
+
+    it('should_answer_the_results_without_powers_of_only_the_levels_that_were_sent', async () => {
+      // Arrange: fit-hex-001 and fit-hex-004 are stored too, but not sent
+      const progress = new ProgressTestApi().givenTheStoredProgressOf(
+        'user-1',
+        ProgressMother.consolidated(),
+      );
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', ProgressMother.withPowers());
+
+      // Assert
+      const stored = ProgressMother.consolidated().sections['hex'] as LevelsSection;
+      progress.thenTheAnsweredResultsWithoutPowersAre({
+        'fit-hex-002': stored.levels['fit-hex-002'] as FitAttempt,
+        'fit-hex-003': stored.levels['fit-hex-003'] as FitAttempt,
+      });
+    });
+
+    it('should_reject_with_validation_failed_and_save_nothing_when_a_level_without_powers_is_not_completed', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+
+      // Act: fit-hex-002 has a result without powers but is not among the levels
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fitWithPowers({ 'fit-hex-001': {} }, { 'fit-hex-002': {} }),
+      );
+
+      // Assert
+      progress.thenItIsRejectedWith(ValidationError);
+      progress.thenTheErrorsAre({
+        pointer: '/sections/hex/ranked/levels/fit-hex-002',
+        code: 'rn-com-116',
+      });
+      progress.thenTheSyncNeverStarted();
+    });
+
+    it('should_reject_with_implausible_result_when_a_result_without_powers_cannot_happen (RN-COM-108)', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+
+      // Act: a record without powers above the cap of Hexa Lines
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.recordWithPowers({
+          ranked: { score: 99_999_999, achievedAt: '2026-11-10T14:12:00Z' },
+        }),
+      );
+
+      // Assert
+      progress.thenItIsRejectedWith(ImplausibleResultError);
+      progress.thenThereIsNoStoredProgress();
     });
   });
 
@@ -364,6 +496,82 @@ describe('API-03 · SyncProgressUseCase', () => {
 
       // Assert
       progress.thenTheCatalogWasNotAsked();
+    });
+  });
+
+  describe('D-261 · a fifth variant is registered without changing the use case (api #93)', () => {
+    it('should_store_the_better_attempt_by_the_rule_of_the_new_variant_when_it_is_registered', async () => {
+      // Arrange: the Sort rule would keep the 1 move; the fifth variant orders only by score
+      const progress = new ProgressTestApi()
+        .givenAFifthVariant()
+        .givenTheUserAlreadySynced(
+          'user-1',
+          ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 1, score: 10 } }),
+        );
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 9, score: 20 } }),
+      );
+
+      // Assert
+      progress.thenTheStoredProgressIs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 9, score: 20 } }),
+      );
+    });
+
+    it('should_reject_and_save_nothing_when_the_score_is_above_the_cap_of_the_new_variant', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { score: FIFTH_SCORE_CAP + 1 } }),
+      );
+
+      // Assert
+      progress.thenItIsRejectedWith(ImplausibleResultError);
+      progress.thenTheSyncNeverStarted();
+    });
+
+    it('should_accept_a_level_of_topology_any_in_another_section_when_the_new_variant_allows_it (RN-COM-75)', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': {} }, 'square'),
+      );
+
+      // Assert
+      progress.thenTheAnswerHasTheSection('square');
+    });
+
+    it('should_store_only_the_columns_of_the_new_variant_when_its_best_attempt_is_saved', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({
+          'fifth-any-001': { moves: 7, score: 30, achievedAt: '2026-11-20T10:00:00Z' },
+        }),
+      );
+
+      // Assert: the moves are not a column of the fifth variant, neither of the result without powers (RN-COM-116)
+      progress.thenTheBestAttemptOf('fifth-any-001', {
+        gameId: FIFTH_GAME_ID,
+        topology: 'hex',
+        levelId: 'fifth-any-001',
+        score: 30,
+        achievedAt: '2026-11-20T10:00:00Z',
+        ranked: { score: 30, achievedAt: '2026-11-20T10:00:00Z' },
+      });
     });
   });
 });

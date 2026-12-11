@@ -148,6 +148,32 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       );
     });
 
+    it('should_store_every_level_and_keep_the_better_attempt_of_each_when_a_sync_sends_several_levels', async () => {
+      // Arrange
+      await api.givenTheUserSynced(
+        ANA,
+        ProgressMother.fit({ 'fit-hex-001': { stars: 3 }, 'fit-hex-002': { stars: 1 } }),
+      );
+
+      // Act: fit-hex-001 is worse than the stored one, fit-hex-002 is better and fit-hex-003 is new
+      await api.whenTheUserSyncs(
+        ANA,
+        ProgressMother.fit({
+          'fit-hex-001': { stars: 1 },
+          'fit-hex-002': { stars: 3 },
+          'fit-hex-003': { stars: 2 },
+        }),
+      );
+
+      // Assert
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { levelId: 'fit-hex-001', stars: 3 },
+        { levelId: 'fit-hex-002', stars: 3 },
+        { levelId: 'fit-hex-003', stars: 2 },
+      );
+    });
+
     it('should_store_one_best_attempt_per_topology_when_the_variant_has_a_record', async () => {
       // Act
       await api.whenTheUserSyncs(ANA, PROGRESS_BY_GAME['hexa-lines'] as GameProgress);
@@ -274,6 +300,81 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('RN-COM-116 · the results without powers are synced apart', () => {
+    it('should_answer_and_store_the_records_without_powers_when_the_app_sends_them_apart', async () => {
+      // Act: 9 000 with a power and 7 500 without on `hex`; 860 only with powers on `square`
+      await api.whenTheUserSyncs(ANA, ProgressMother.linesWithPowers());
+
+      // Assert: the answer and what is read back meet the contract
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsTheProgress(ProgressMother.linesWithPowers());
+      await api.thenTheStoredProgressOf(ANA, ProgressMother.linesWithPowers());
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { topology: 'hex', score: 9000, rankedScore: 7500 },
+        { topology: 'square', score: 860, rankedScore: null },
+      );
+    });
+
+    it('should_keep_answering_without_ranked_and_count_the_results_without_powers_when_an_app_without_powers_syncs', async () => {
+      // Act: the body of an app that does not know powers
+      await api.whenTheUserSyncs(ANA, ProgressMother.linesExample());
+
+      // Assert: the same answer as before powers, and the records count for the ranking
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsTheProgress(ProgressMother.linesExample());
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { topology: 'hex', score: 1240, rankedScore: 1240 },
+        { topology: 'square', score: 860, rankedScore: 860 },
+      );
+    });
+
+    it('should_store_a_level_completed_only_with_powers_as_completed_without_a_result_without_powers', async () => {
+      // Act: fit-hex-003 was completed only with powers
+      await api.whenTheUserSyncs(ANA, ProgressMother.withPowers());
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      await api.thenTheStoredLevelsOf(ANA, 'hex', ['fit-hex-002', 'fit-hex-003']);
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { levelId: 'fit-hex-002', timeMs: 25000, rankedTimeMs: 28000 },
+        { levelId: 'fit-hex-003', timeMs: 55000, rankedTimeMs: null },
+      );
+    });
+
+    it('should_answer_400_validation_failed_and_store_nothing_when_a_level_without_powers_is_not_completed', async () => {
+      // Act
+      await api.whenTheUserSyncs(
+        ANA,
+        ProgressMother.fitWithPowers({ 'fit-hex-001': {} }, { 'fit-hex-002': {} }),
+      );
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+      await api.thenNoProgressIsStored();
+    });
+
+    it('should_answer_400_when_ranked_has_a_field_that_the_contract_does_not_have', async () => {
+      // Act
+      await api.whenTheUserSends(ANA, 'hexa-lines', {
+        sections: {
+          hex: {
+            kind: 'highScore',
+            best: { score: 10, achievedAt: '2026-11-12T18:30:00Z' },
+            ranked: { best: { score: 10, achievedAt: '2026-11-12T18:30:00Z' }, powers: 0 },
+          },
+        },
+      });
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+    });
+  });
+
   describe('SEC-API-01 · the progress is always the one of the user of the token', () => {
     it('should_answer_400_when_the_body_names_a_user', async () => {
       // Act: the body cannot choose whose progress it changes
@@ -314,6 +415,22 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('API-03 · the user of a valid token no longer exists', () => {
+    it('should_answer_401_with_invalid_token_and_store_nothing_when_the_user_was_deleted_after_the_token_was_issued', async () => {
+      // Arrange: the token of Ana is still valid, but her account is gone
+      await api.givenTheUserWasDeleted(ANA);
+
+      // Act
+      await api.whenTheUserSyncs(ANA, ProgressMother.fit({ 'fit-hex-001': {} }));
+
+      // Assert
+      api.thenTheAnswerIs(401);
+      api.thenTheProblemCodeIs('unauthorized');
+      api.thenItSaysTheTokenIsInvalid();
+      await api.thenNoProgressIsStored();
+    });
+  });
+
   describe('ARQ-04-API §3 · syncs of the same user at the same time', () => {
     it('should_keep_every_level_when_8_syncs_of_the_same_variant_arrive_at_once', async () => {
       // Arrange: 8 devices, each with a different level, and no stored progress yet
@@ -327,5 +444,35 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       await api.thenTheStoredLevelsOf(ANA, 'hex', FIT_HEX_LEVELS);
       await api.thenTheNumberOfBestAttemptsOf(ANA, 8);
     });
+  });
+});
+
+describe('RN-COM-108 · PUT /v1/me/progress/{gameId} with the score caps of the configuration', () => {
+  let capped: ProgressHttpTestApi;
+
+  beforeAll(async () => {
+    capped = await ProgressHttpTestApi.start({ SCORE_CAP_HEXA_LINES: '1000' });
+  });
+
+  afterAll(async () => {
+    await capped.close();
+  });
+
+  beforeEach(async () => {
+    await capped.reset();
+    await capped.givenTheUsers(ANA);
+  });
+
+  it('should_answer_400_implausible_result_when_a_record_is_over_the_cap_set_in_the_environment', async () => {
+    // Arrange: 1240 is far below the default cap of Hexa Lines, but over the one of this environment
+    const record = ProgressMother.record({ score: 1240, achievedAt: '2026-11-12T18:30:00Z' });
+
+    // Act
+    await capped.whenTheUserSyncs(ANA, record);
+
+    // Assert
+    capped.thenTheAnswerIs(400);
+    capped.thenTheProblemCodeIs('implausible-result');
+    await capped.thenNoProgressIsStored();
   });
 });

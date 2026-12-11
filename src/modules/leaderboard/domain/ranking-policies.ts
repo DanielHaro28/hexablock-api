@@ -1,6 +1,3 @@
-import { ValidationError } from '../../../common/domain/domain-error.js';
-import type { GameId } from '../../progress/domain/progress.js';
-
 /** The four kinds of ranking of the contract (`kind` of `leaderboard.schema.json`). */
 export type RankingKind = 'highScore' | 'fitLevel' | 'sortLevel' | 'levelsGlobal';
 
@@ -50,8 +47,11 @@ export interface IRankingPolicy {
   toEntry(rank: number, displayName: string, result: RankedResult): LeaderboardEntry;
 }
 
-/** The order of every policy: its criteria, then the date (RN-COM-105), then the user id (ARQ-04-API §4). */
-abstract class CriteriaRanking implements IRankingPolicy {
+/**
+ * The order of every policy: its criteria, then the date (RN-COM-105), then the user id (ARQ-04-API §4). A policy
+ * only names its kind and its criteria, so the one of a new variant is a subclass with its own list (api #93).
+ */
+export abstract class CriteriaRanking implements IRankingPolicy {
   abstract readonly kind: RankingKind;
   abstract readonly criteria: readonly RankingCriterion[];
 
@@ -116,17 +116,3 @@ export class LevelsGlobalRanking extends CriteriaRanking {
       : [{ field: 'completedLevels', direction: 'desc' }];
   }
 }
-
-/** Factory Method of the ranking of a request (ARQ-03-API §5): by variant, and by whether a level was asked for. */
-export const RankingPolicies = {
-  for(gameId: GameId, levelId: string | null): IRankingPolicy {
-    if (gameId === 'hexa-lines' || gameId === 'hexa-merge') {
-      // A variant without levels has no ranking by level
-      if (levelId !== null)
-        throw new ValidationError([{ pointer: '/levelId', code: 'not-allowed' }]);
-      return new EndlessRanking();
-    }
-    if (levelId === null) return new LevelsGlobalRanking(gameId === 'hexa-fit');
-    return gameId === 'hexa-fit' ? new FitLevelRanking() : new SortLevelRanking();
-  },
-};

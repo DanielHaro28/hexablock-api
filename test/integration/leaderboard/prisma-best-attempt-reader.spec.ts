@@ -174,6 +174,77 @@ describe('API-04 · PrismaBestAttemptReader (PostgreSQL)', () => {
     });
   });
 
+  describe('RN-COM-100 · only the results without powers (RN-COM-116)', () => {
+    it('should_leave_out_a_level_completed_only_with_powers_when_its_ranking_is_read', async () => {
+      // Arrange: Beto completed fit-hex-003 better than Ana, but only with powers
+      const ranking = (await RankingStoreTestApi.start())
+        .givenTheBestAttempts(BestAttemptMother.fitLevel({ name: 'Ana', stars: 2 }))
+        .givenTheBestAttemptsOnlyWithPowers(BestAttemptMother.fitLevel({ name: 'Beto', stars: 3 }));
+
+      // Act
+      await ranking.whenAPageIsRead(FIT_HEX_003, new FitLevelRanking());
+
+      // Assert
+      ranking.thenTheTotalIs(1);
+      ranking.thenTheNamesAre('Ana');
+    });
+
+    it('should_show_the_record_without_powers_and_not_the_one_with_powers_when_the_record_used_powers', async () => {
+      // Arrange: Ana reached 9 000 with a power; without powers her record is 7 500 (E-POD-4); Beto has 8 000
+      const ranking = (await RankingStoreTestApi.start())
+        .givenTheBestAttemptWithPowers(BestAttemptMother.record({ name: 'Ana', score: 7500 }), {
+          score: 9000,
+        })
+        .givenTheBestAttempts(BestAttemptMother.record({ name: 'Beto', score: 8000 }));
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking());
+
+      // Assert
+      ranking.thenTheRanksAndNamesAre([1, 'Beto'], [2, 'Ana']);
+      ranking.thenTheScoresAre(8000, 7500);
+    });
+
+    it('should_not_count_a_level_completed_only_with_powers_when_the_global_ranking_is_read', async () => {
+      // Arrange: Ana completed fit-hex-004 only with powers; Beto completed both without them
+      const level = { stars: 3, timeMs: 1, moves: 1 };
+      const ranking = (await RankingStoreTestApi.start())
+        .givenTheBestAttempts(
+          BestAttemptMother.fitLevel({ name: 'Ana', ...level }),
+          BestAttemptMother.fitLevel({ name: 'Beto', ...level }),
+          BestAttemptMother.fitLevel({
+            name: 'Beto',
+            scope: FIT_HEX_004,
+            stars: 1,
+            timeMs: 1,
+            moves: 1,
+          }),
+        )
+        .givenTheBestAttemptsOnlyWithPowers(
+          BestAttemptMother.fitLevel({ name: 'Ana', scope: FIT_HEX_004, ...level }),
+        );
+
+      // Act
+      await ranking.whenAPageIsRead(FIT_GLOBAL_HEX, new LevelsGlobalRanking(true));
+
+      // Assert: Ana counts one level and three stars
+      ranking.thenTheGlobalRowsAre([1, 'Beto', 2, 4], [2, 'Ana', 1, 3]);
+    });
+
+    it('should_not_give_a_position_to_a_player_whose_only_result_used_powers', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttemptsOnlyWithPowers(
+        BestAttemptMother.fitLevel({ name: 'Ana' }),
+      );
+
+      // Act
+      await ranking.whenThePositionIsAskedOf('Ana', FIT_HEX_003, new FitLevelRanking());
+
+      // Assert
+      ranking.thenThereIsNoOwnPosition();
+    });
+  });
+
   describe('D-46 · pages and the own position', () => {
     function fiveRecords(): StoredResult[] {
       return (
@@ -208,6 +279,57 @@ describe('API-04 · PrismaBestAttemptReader (PostgreSQL)', () => {
 
       // Assert
       ranking.thenThePageIs({ total: 5, rows: [] });
+    });
+
+    it('should_answer_the_total_and_no_rows_when_the_offset_is_exactly_the_number_of_results', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(...fiveRecords());
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 20, 5);
+
+      // Assert
+      ranking.thenThePageIs({ total: 5, rows: [] });
+    });
+
+    it('should_answer_a_total_of_zero_and_no_rows_when_nobody_has_a_result_in_that_ranking', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(
+        BestAttemptMother.record({ name: 'Ana', score: 10, scope: BestAttemptMother.mergeHex }),
+      );
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 20, 0);
+
+      // Assert
+      ranking.thenThePageIs({ total: 0, rows: [] });
+    });
+
+    it('should_answer_the_total_of_the_whole_ranking_when_the_page_is_the_last_and_shorter', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(...fiveRecords());
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 3, 3);
+
+      // Assert
+      ranking.thenTheTotalIs(5);
+      ranking.thenTheRanksAndNamesAre([4, 'Eli'], [5, 'Ana']);
+    });
+
+    it('should_count_players_and_not_levels_when_a_global_page_is_past_the_end', async () => {
+      // Arrange: Ana has two levels and Beto one, so the global ranking has two players
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(
+        BestAttemptMother.fitLevel({ name: 'Ana' }),
+        BestAttemptMother.fitLevel({ name: 'Ana', scope: FIT_HEX_004 }),
+        BestAttemptMother.fitLevel({ name: 'Beto' }),
+      );
+
+      // Act
+      await ranking.whenAPageIsRead(FIT_GLOBAL_HEX, new LevelsGlobalRanking(true), 20, 10);
+
+      // Assert
+      ranking.thenThePageIs({ total: 2, rows: [] });
     });
 
     it('should_answer_the_position_of_a_user_in_the_whole_ranking_when_they_have_a_result', async () => {

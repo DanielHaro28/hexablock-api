@@ -17,7 +17,7 @@
 |---|---|---|
 | `users` | cuenta | Correo y nombre visible únicos sin distinguir mayúsculas (`citext`); contraseña con argon2id (SEC-WEB-04); rol `USER` o `ADMIN` (el admin inicial sale de un *seed*, SEC-API-05) |
 | `progress` | usuario y `gameId` | La "entrada de progreso por usuario y por variante" del enunciado §5.2 (D-27). `sections` es el JSON de `progress.schema.json`: una sección por figura, con forma `highScore` o `levels` (D-45) |
-| `best_attempts` | usuario, `gameId`, figura y nivel | El mejor intento con columnas, para ordenar el ranking sin abrir el JSON. El récord de Lines y Merge usa `level_id = ''` (vacío) para que la clave única funcione: en PostgreSQL dos `NULL` no chocan |
+| `best_attempts` | usuario, `gameId`, figura y nivel | El mejor intento con columnas, para ordenar el ranking sin abrir el JSON. El récord de Lines y Merge usa `level_id = ''` (vacío) para que la clave única funcione: en PostgreSQL dos `NULL` no chocan. Las columnas `ranked_*` guardan aparte el **resultado sin poderes** (RN-COM-116), el único que lee el ranking (RN-COM-100); están vacías si el nivel se completó solo con poderes o el récord solo se alcanzó con ellos |
 | `levels` | nivel | El nivel completo y validado en `data`; `change_seq` es el orden de cambio que codifica el cursor de descarga (D-48) |
 | `spend_entries` | usuario y entrada de gasto | El historial de gastos de la cartera (RN-ECO-20): solo se agregan filas, nunca se cambian ni se borran. La miel ganada **no** se guarda: se calcula con el progreso cada vez (RN-ECO-10, 31). Diseño en §7; migración `20261210215545_add_spend_entries` (ECO-03) |
 
@@ -77,6 +77,12 @@ model BestAttempt {
   moves      Int?
   score      Int?
   achievedAt DateTime @map("achieved_at") @db.Timestamptz(3)
+  // Resultado sin poderes (RN-COM-116, ECO-04): todas vacías si no hay
+  rankedStars      Int?      @map("ranked_stars")
+  rankedTimeMs     Int?      @map("ranked_time_ms")
+  rankedMoves      Int?      @map("ranked_moves")
+  rankedScore      Int?      @map("ranked_score")
+  rankedAchievedAt DateTime? @map("ranked_achieved_at") @db.Timestamptz(3)
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, gameId, topology, levelId])
@@ -104,38 +110,39 @@ Notas:
 - `change_seq` toma su valor de una secuencia de PostgreSQL (`levels_change_seq`) en cada `INSERT` y `UPDATE`. En el `INSERT` lo asigna el valor por defecto de la columna (`nextval`, que Prisma lee como `autoincrement()`); en el `UPDATE`, un *trigger* `BEFORE UPDATE`. Ambos están en el SQL de la migración inicial, porque Prisma no asigna una secuencia en un `UPDATE`. La aplicación nunca escribe este campo.
 - `gameId` y `topology` son `text` y no `enum` de PostgreSQL. La lista cerrada vive en el contrato (`common.schema.json`) y la valida el `ValidationPipe`. Así, agregar una variante o una figura no exige una migración (EXTENSIBILITY.md).
 - Ninguna consulta de un usuario usa un id que venga de la URL o del cuerpo. El `userId` siempre sale del `sub` del JWT (SEC-API-01).
+- **Resultado sin poderes (ECO-04, D-265).** La migración `20261210224146_ranked_results` agrega las columnas `ranked_*` y **copia** en ellas los récords y mejores intentos que ya estaban guardados, porque antes no había poderes: todos se lograron sin ellos y siguen contando para el ranking. El JSON de `progress` no se toca: una sección sin `ranked` ya quiere decir que sus resultados son también los sin poderes (`progress.schema.json`). Una prueba de integración corre la copia de la migración (`test/integration/prisma/data-model.spec.ts`).
 
 ## 3. Sincronizar el progreso (`PUT /v1/me/progress/{gameId}`)
 
 Todo ocurre en **una transacción** (`SyncProgressUseCase`):
 
-1. Se valida el cuerpo contra `progressUpdate`. Además se revisa que la forma de cada sección corresponda al `gameId` de la ruta (`highScore` para Lines y Merge, `levels` con intentos de Fit o de Sort) → si no, `400 validation-failed`.
+1. Se valida el cuerpo contra `progressUpdate`. Además se revisa que la forma de cada sección corresponda al `gameId` de la ruta (`highScore` para Lines y Merge, `levels` con intentos de Fit o de Sort) → si no, `400 validation-failed`. También, que cada nivel del resultado sin poderes (`ranked.levels`) esté en `levels`: un resultado sin poderes es un resultado, así que su nivel está completado (RN-COM-116) → si no, `400 validation-failed` con el puntero al nivel y el código `rn-com-116`. La plausibilidad del paso 2 se revisa también en los resultados sin poderes.
 2. **Plausibilidad (RN-COM-108):**
    - cada `levelId` existe y es de ese `gameId` y de esa figura (o `any`, en Sort). La API conoce también los 28 niveles incluidos en el APK porque el *seed* los publica (D-61, §5);
    - las estrellas están entre 1 y 3;
-   - el puntaje está entre 0 y el tope de la variante (configurable);
+   - el puntaje está entre 0 y el tope de la variante, que se configura con `SCORE_CAP_HEXA_LINES`, `SCORE_CAP_HEXA_MERGE` y `SCORE_CAP_HEXA_SORT` (enteros desde 1, validados al arrancar; `DEPLOY.md` §3);
    - `achievedAt` no está en el futuro (con 5 minutos de tolerancia por relojes desfasados).
 
    Si algo falla → `400 implausible-result`, y no se guarda nada.
-3. `SELECT … FROM progress WHERE user_id = $1 AND game_id = $2 FOR UPDATE`. El bloqueo de la fila evita que dos teléfonos del mismo usuario, sincronizando a la vez, se pisen. Igualmente sería seguro reintentar, porque la consolidación da lo mismo sin importar el orden (RN-COM-84).
-4. Se consolida sección por sección con lo recibido (RN-COM-83): unión de niveles, máximo del récord y mejor intento según el criterio de la variante. El empate final lo gana el `achievedAt` más antiguo.
-5. `UPSERT` de la fila de `progress` y de cada fila de `best_attempts` que cambió.
-6. Se responde el valor consolidado de **lo que se envió** (D-49).
+3. `SELECT … FROM progress WHERE user_id = $1 AND game_id = $2 FOR UPDATE`. El bloqueo de la fila evita que dos teléfonos del mismo usuario, sincronizando a la vez, se pisen. Igualmente sería seguro reintentar, porque la consolidación da lo mismo sin importar el orden (RN-COM-84). Si el usuario del token ya no existe (se borró con el token aún vigente), PostgreSQL rechaza la fila por la clave foránea de `user_id` (`23503`); `PrismaTransactionRunner` lo traduce a `UnauthorizedError` y se responde `401 unauthorized` con `WWW-Authenticate: Bearer error="invalid_token"`, igual que un token que ya no sirve, en lugar de un `500`.
+4. Se consolida sección por sección con lo recibido (RN-COM-83): unión de niveles, máximo del récord y mejor intento según el criterio de la variante. El empate final lo gana el `achievedAt` más antiguo. El **resultado sin poderes** (`ranked` de cada sección) se consolida aparte, con la misma regla (RN-COM-116). Una sección sin `ranked` cuenta como lograda sin poderes: así se lee el progreso de una app sin poderes, que sigue funcionando y contando para el ranking; y el servidor guarda y responde la sección sin `ranked` cuando es igual a sus resultados, así que una app sin poderes recibe lo mismo que antes.
+5. `UPSERT` de la fila de `progress` y un solo `INSERT … ON CONFLICT (user_id, game_id, topology, level_id) DO UPDATE` con todas las filas de `best_attempts` de lo enviado, cada una con su resultado sin poderes en las columnas `ranked_*` (vacías si no lo hay), en lugar de un `UPSERT` por fila dentro de la transacción bloqueada. Las filas ya vienen consolidadas en el paso 4, así que la existente se reemplaza tal cual. Todos los valores van como parámetros (SEC-WEB-05).
+6. Se responde el valor consolidado de **lo que se envió** (D-49), con el resultado sin poderes de esos mismos niveles.
 
 `GET /v1/me/progress` lee las filas de `progress` del usuario. Las secciones salen tal cual están guardadas.
 
 ## 4. Ranking (`GET /v1/leaderboard/{gameId}`)
 
-Todas las consultas filtran por `game_id` y `topology`. El orden final siempre se desempata por `achieved_at` y, al final, por `user_id`, así las posiciones son únicas y estables.
+Todas las consultas filtran por `game_id` y `topology` y leen **solo el resultado sin poderes** (RN-COM-100, 116): las columnas `ranked_*`, con `ranked_achieved_at IS NOT NULL`. Un nivel completado solo con poderes no aparece en el ranking de ese nivel ni cuenta en el global, y un récord logrado con poderes no reemplaza al récord sin poderes. El orden final siempre se desempata por `ranked_achieved_at` y, al final, por `user_id`, así las posiciones son únicas y estables.
 
 | Tipo | Filas | Orden |
 |---|---|---|
-| `highScore` (Lines, Merge) | `level_id = ''` | `score DESC, achieved_at ASC` (RN-COM-101, 105) |
-| `fitLevel` | `level_id = $levelId` | `stars DESC, time_ms ASC, moves ASC, achieved_at ASC` (RN-COM-102, 105) |
-| `sortLevel` | `level_id = $levelId` | `moves ASC, score DESC, achieved_at ASC` (RN-COM-103, 105) |
-| `levelsGlobal` (Fit, Sort sin `levelId`) | `GROUP BY user_id` | `count(*) DESC`, `sum(stars) DESC` (solo Fit), `max(achieved_at) ASC` (RN-COM-104, 105) |
+| `highScore` (Lines, Merge) | `level_id = ''` | `ranked_score DESC, ranked_achieved_at ASC` (RN-COM-101, 105) |
+| `fitLevel` | `level_id = $levelId` | `ranked_stars DESC, ranked_time_ms ASC, ranked_moves ASC, ranked_achieved_at ASC` (RN-COM-102, 105) |
+| `sortLevel` | `level_id = $levelId` | `ranked_moves ASC, ranked_score DESC, ranked_achieved_at ASC` (RN-COM-103, 105) |
+| `levelsGlobal` (Fit, Sort sin `levelId`) | `GROUP BY user_id` | `count(*) DESC`, `sum(ranked_stars) DESC` (solo Fit), `max(ranked_achieved_at) ASC` (RN-COM-104, 105) |
 
-- La página usa `LIMIT`/`OFFSET` (D-46).
+- La página usa `LIMIT`/`OFFSET` (D-46) en **una sola consulta**: `count(*) OVER ()` se calcula antes del `LIMIT`, así que cada fila trae el total del ranking. Una página vacía no trae ninguna fila con el total: si empieza en la primera posición, el ranking está vacío (total 0); si el `offset` pasó del final, una segunda consulta cuenta el total, que se sigue respondiendo bien. Solo ese caso raro cuesta dos consultas.
 - La posición propia (`me`) se calcula con `ROW_NUMBER() OVER (…)` sobre el mismo orden, solo si llegó un token válido.
 - Se une con `users` **solo** para traer `display_name`; el correo nunca entra en la consulta (SEC-API-03).
 - El resultado se guarda en caché 30 segundos (D-42).
@@ -148,7 +155,7 @@ Para el tamaño del proyecto basta el índice `(game_id, topology, level_id)`. C
 - **Por qué una secuencia y no la fecha:** dos cambios en el mismo milisegundo tendrían la misma fecha; la secuencia nunca se repite. Un riesgo conocido de los cursores es que una transacción que tomó un número menor confirme después de que alguien ya leyó uno mayor. Aquí es despreciable, porque solo el administrador publica y lo hace de a uno.
 - **Publicar:** el nivel pasa por el esquema y por las reglas estructurales (D-19, RN-COM-76); la geométrica la revisa antes el validador de la app.
   - `POST` con un `id` existente → `409 level-exists`.
-  - `PUT` con una `version` que no es mayor → `409 stale-version`.
+  - `PUT` con una `version` que no es mayor → `409 stale-version`. La versión se compara en la misma sentencia que escribe (`UPDATE … WHERE id = $1 AND version < $2`), sin leerla antes; si no actualiza ninguna fila, se mira si el nivel existe para responder `404 not-found` o `409 stale-version`.
   - El `id` del cuerpo distinto del de la ruta → `400 validation-failed`.
 - **No hay borrado.** Un nivel publicado solo se actualiza (RN-COM-73, 74).
 - **Niveles incluidos en el APK (D-61):** la fuente es `hexablock-app/app/assets/levels/`. La API guarda una copia en `prisma/seed/levels/`. Al arrancar, el contenedor corre `dist/seed.js` después de `prisma migrate deploy` y antes de la API: `PublishBundledLevelsUseCase` valida todos los niveles con el `LevelValidator` de LVL-02 antes de escribir (si uno falla, no publica ninguno y el contenedor no arranca), crea los que faltan y actualiza un nivel solo si el archivo trae una `version` mayor, así que nunca baja la versión que haya publicado un administrador. Correrlo de nuevo no cambia nada, ni el `change_seq`. El CI de la API compara la copia con la del repo de la app y falla si difieren, como el contrato (D-23) pero al revés.

@@ -1,16 +1,25 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
+import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
+
+/**
+ * The values of one result as `best_attempts` keeps them: the columns its variant fills (the strategy of the
+ * variant, api #93) and the instant.
+ */
+export interface ResultColumns extends BestAttemptColumns {
+  readonly achievedAt: string;
+}
 
 /** A best attempt as it is stored in `best_attempts`: one per user, variant, topology and level (`''` for a record). */
-export interface BestAttemptRecord {
+export interface BestAttemptRecord extends ResultColumns {
   readonly gameId: GameId;
   readonly topology: string;
   /** The level, or the empty string for the record of a variant without levels. */
   readonly levelId: string;
-  readonly stars?: number;
-  readonly timeMs?: number;
-  readonly moves?: number;
-  readonly score?: number;
-  readonly achievedAt: string;
+  /**
+   * The result without powers, the only one the ranking reads (RN-COM-100, 116), or `null` when the level was
+   * completed only with powers or the record was only reached with them.
+   */
+  readonly ranked: ResultColumns | null;
 }
 
 /** What a sync does inside its transaction. Every call uses the same transaction. */
@@ -31,5 +40,10 @@ export interface ProgressUnitOfWork {
 
 /** Port that runs a piece of work in one transaction: all of it is saved or none of it (ARQ-04-API §3). */
 export interface ITransactionRunner {
+  /**
+   * Runs the work and commits what it saved, or rolls all of it back when it throws.
+   * @throws UnauthorizedError (with `invalidToken`) when the user no longer exists: it was deleted while its token
+   *   was still valid, so the database refuses its rows.
+   */
   run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>): Promise<T>;
 }

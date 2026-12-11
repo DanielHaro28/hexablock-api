@@ -72,6 +72,32 @@ describe('API-01 · POST /v1/auth/register (PostgreSQL)', () => {
     });
   });
 
+  describe('H-09 · a token sent with the new account is ignored', () => {
+    it('should_answer_201_as_without_a_token_when_the_request_carries_an_expired_one', async () => {
+      // Arrange: an app before hexablock-app#287 sends the token it kept (D-237)
+      api.givenAnExpiredToken();
+
+      // Act
+      await api.whenSomeoneRegisters(UserMother.account());
+
+      // Assert
+      api.thenTheAnswerIs(201);
+      api.thenTheAnswerIsATokenFor('AnaP');
+    });
+
+    it('should_answer_201_as_without_a_token_when_the_request_carries_an_invalid_one', async () => {
+      // Arrange
+      api.givenATokenWithAnAlteredSignature();
+
+      // Act
+      await api.whenSomeoneRegisters(UserMother.account());
+
+      // Assert
+      api.thenTheAnswerIs(201);
+      api.thenTheAnswerIsATokenFor('AnaP');
+    });
+  });
+
   describe('409 · the email or the display name is taken', () => {
     it('should_answer_409_email_taken_when_the_email_exists_with_other_capitals (D-03)', async () => {
       // Arrange

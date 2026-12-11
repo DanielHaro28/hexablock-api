@@ -233,6 +233,8 @@ paths:
       summary: Global ranking by variant and topology, and by level in level-based variants (RN-COM-100 to 107).
       description: |
         Public. With a valid token the response also includes the caller's own position in `me`.
+        An invalid or expired token is ignored: the answer is the same as without one, with no `me`
+        and never a 401, so a client does not lose its session over the ranking (SEC-MOB-04, H-09).
         Without `levelId`, Lines and Merge rank by high score and Fit and Sort by completed levels
         (and total stars in Fit). Results are cached for 30 seconds (D-42).
       security:

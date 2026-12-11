@@ -1,5 +1,6 @@
 import { describe, it } from '@jest/globals';
 import { LevelsTestApi } from '../../../support/api/levels.test-api.js';
+import { FIFTH_LEVEL_GAME_ID } from '../../../support/fifth-variant-level.js';
 import { LevelMother } from '../../../support/mothers/level.mother.js';
 
 describe('LVL-01 · ListLevelsUseCase', () => {
@@ -118,6 +119,37 @@ describe('LVL-01 · ListLevelsUseCase', () => {
 
       // Assert
       levels.thenTheLevelsAre('sort-any-001', 'sort-hex-001');
+    });
+
+    it('should_ask_only_for_the_topology_when_the_variant_is_hexa_fit', async () => {
+      // Arrange
+      const levels = new LevelsTestApi();
+
+      // Act
+      await levels.whenTheAppDownloads({ gameId: 'hexa-fit', topology: 'square' });
+
+      // Assert
+      levels.thenTheStoreWasAskedForTheTopologies('square');
+    });
+  });
+
+  describe('D-261 · a fifth variant with levels is registered without changing the code (api #93)', () => {
+    it('should_return_the_levels_of_topology_any_when_the_strategy_of_the_new_variant_accepts_them', async () => {
+      // Arrange
+      const levels = new LevelsTestApi()
+        .givenAFifthVariant()
+        .givenTheLevelChanges(
+          LevelMother.change(1n, 'fifth-any-001'),
+          LevelMother.change(2n, 'fifth-tri-001'),
+          LevelMother.change(3n, 'fifth-hex-001'),
+        );
+
+      // Act
+      await levels.whenTheAppDownloads({ gameId: FIFTH_LEVEL_GAME_ID, topology: 'tri' });
+
+      // Assert
+      levels.thenTheLevelsAre('fifth-any-001', 'fifth-tri-001');
+      levels.thenTheStoreWasAskedForTheTopologies('tri', 'any');
     });
   });
 

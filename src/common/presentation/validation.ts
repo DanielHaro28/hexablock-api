@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { ValidationError as ClassValidatorError } from 'class-validator';
 import { type FieldError, ValidationError } from '../domain/domain-error.js';
+import { escapeJsonPointerToken } from '../domain/json-pointer.js';
 import { MAX_FIELD_ERRORS } from './problem-details.js';
 
 /**
@@ -26,11 +27,6 @@ function kebabCase(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 }
 
-/** RFC 6901: `~` is `~0` and `/` is `~1`. */
-function escapePointerSegment(segment: string): string {
-  return segment.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
 /**
  * Converts the errors of class-validator to `{ pointer, code }`. The submitted value is never copied: only
  * the field and the rule that failed (D-51, SEC-API-03).
@@ -38,7 +34,7 @@ function escapePointerSegment(segment: string): string {
 export function toFieldErrors(errors: readonly ClassValidatorError[], parent = ''): FieldError[] {
   const result: FieldError[] = [];
   for (const error of errors) {
-    const pointer = `${parent}/${escapePointerSegment(error.property)}`;
+    const pointer = `${parent}/${escapeJsonPointerToken(error.property)}`;
     for (const constraint of Object.keys(error.constraints ?? {})) {
       result.push({ pointer, code: CONSTRAINT_CODES[constraint] ?? kebabCase(constraint) });
     }

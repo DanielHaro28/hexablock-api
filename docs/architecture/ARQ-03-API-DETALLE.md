@@ -61,7 +61,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `InvalidLevelError` | Validador de niveles (RN-COM-71, RN-HF-12, RN-HF-14, RN-HS-12, RN-HS-13) | 400 | `invalid-level` | `errors` con la regla que falló (ej. `rn-hf-12-d`) |
 | `ImplausibleResultError` | Política de plausibilidad (RN-COM-108) | 400 | `implausible-result` | — |
 | `InvalidCredentialsError` | `LoginUseCase`: correo inexistente o contraseña errónea, **la misma respuesta** y en tiempo constante | 401 | `invalid-credentials` | `WWW-Authenticate: Bearer` |
-| `UnauthorizedError` | Guard de JWT: sin token, token vencido o alterado | 401 | `unauthorized` | `WWW-Authenticate: Bearer` y, si llegó un token, `error="invalid_token"` sin descripción (RFC 6750 §3) |
+| `UnauthorizedError` | Guard de JWT: sin token, token vencido o alterado; `PrismaTransactionRunner`, cuando el usuario de un token vigente ya no existe (clave foránea `23503` al sincronizar) | 401 | `unauthorized` | `WWW-Authenticate: Bearer` y, si llegó un token, `error="invalid_token"` sin descripción (RFC 6750 §3) |
 | `ForbiddenError` | Guard de roles | 403 | `forbidden` | — |
 | `NotFoundError` | Repositorios; ruta inexistente | 404 | `not-found` | — |
 | `ConflictError` | `RegisterUserUseCase` | 409 | `email-taken` (D-03) o `display-name-taken` (RN-COM-109) | — |
@@ -78,8 +78,8 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `auth` | `RegisterUserUseCase` | `RegisterInput` → `AuthResult` (JWT) | `IUserRepository`, `IPasswordHasher`, `ITokenIssuer` | `POST /v1/auth/register` |
 | `auth` | `LoginUseCase` | `Credentials` → `AuthResult` | `IUserRepository`, `IPasswordHasher`, `ITokenIssuer` | `POST /v1/auth/login` |
 | `progress` | `GetProgressUseCase` | `{ userId }` → progreso de las 4 variantes | `IProgressRepository` | `GET /v1/me/progress` |
-| `progress` | `SyncProgressUseCase` | `{ userId, gameId, body }` → valor consolidado de lo enviado (D-27); el cuerpo se valida en el caso de uso con `progressUpdate` y la forma de la variante | `IProgressSchemaChecker`, `ILevelCatalog` (de `levels`), `ITransactionRunner` (su unidad de trabajo bloquea la fila y guarda el progreso y los mejores intentos), `IClock` | `PUT /v1/me/progress/{gameId}` |
-| `leaderboard` | `GetLeaderboardPageUseCase` | `LeaderboardQuery` → página, igual para todos (la que se guarda en caché) | `IBestAttemptReader` | — |
+| `progress` | `SyncProgressUseCase` | `{ userId, gameId, body }` → valor consolidado de lo enviado (D-27); el cuerpo se valida en el caso de uso con `progressUpdate` y la forma de la variante. El resultado sin poderes (`ranked`) se consolida aparte y se guarda en las columnas `ranked_*` de cada mejor intento; un nivel con resultado sin poderes que no está completado en su sección es `400 validation-failed` (RN-COM-116, ECO-04) | `IProgressSchemaChecker`, `ILevelCatalog` (de `levels`), `ITransactionRunner` (su unidad de trabajo bloquea la fila y guarda el progreso y los mejores intentos), `IClock` | `PUT /v1/me/progress/{gameId}` |
+| `leaderboard` | `GetLeaderboardPageUseCase` | `LeaderboardQuery` → página, igual para todos (la que se guarda en caché); solo con los resultados sin poderes (RN-COM-100, 116) | `IBestAttemptReader` | — |
 | `leaderboard` | `GetLeaderboardUseCase` | `LeaderboardQuery` (+ `userId?`) → página + posición propia; 400 si se pide un nivel en Lines o Merge, 404 si el nivel no está publicado para esa variante y figura | `IBestAttemptReader`, `ILevelCatalog` (de `levels`), la página en caché | `GET /v1/leaderboard/{gameId}` |
 | `levels` | `ListLevelsUseCase` | `{ gameId, topology, cursor?, limit }` → página de niveles cambiados + `nextCursor` (D-48) | `ILevelRepository` | `GET /v1/levels` |
 | `levels` | `UpsertLevelUseCase` (admin) | `LevelDefinition` → nivel guardado | `ILevelRepository` | `POST /v1/levels`, `PUT /v1/levels/{id}` |
@@ -93,9 +93,9 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | Módulo | Clases de dominio |
 |---|---|
 | `users` | `User`, `Role` (el rol nunca se acepta del cliente, SEC-API-03) |
-| `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03), `IPlausibilityPolicy` con una implementación por `gameId` |
-| `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
-| `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19), con los modificadores que declara el nivel (RN-HS-13, RN-HF-14, D-270): `checkSortStructure` y `checkFitStructure` del dominio |
+| `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03; consolida aparte el resultado sin poderes, RN-COM-116), `RankedResults` (el resultado sin poderes de una sección: su `ranked` o, si no lo trae, sus propios resultados; la forma que se guarda sin `ranked` cuando es igual; los niveles sin poderes que no están completados), `PlausibilityPolicy` (RN-COM-108) e `IProgressVariantStrategy` con tres estrategias reutilizables: `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`. Cada una da el orden de dos resultados (`sortKey`), lo que es plausible (`isPlausible`), las columnas de `best_attempts` (`toBestAttemptColumns`) y si acepta la topología `any` (`acceptsAnyTopology`, RN-COM-75, D-260). `ProgressVariantRegistry` las guarda por `gameId` con `satisfies Record<GameId, …>` (D-261); el consolidador, la política y `SyncProgressUseCase` le piden la de la variante y no preguntan por el `gameId` |
+| `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104). `IRankingVariantStrategy` reúne lo que cambia entre variantes: la política global (`global`), la de un nivel (`level`, solo en Fit y Sort) y si acepta la topología `any` (`acceptsAnyTopology`, RN-COM-75, D-260). `RankingPolicyRegistry` las guarda por `gameId` con `satisfies Record<GameId, …>` (D-261); `policyFor(gameId, levelId)` da la política de la petición, o 400 (`not-allowed` en `/levelId`) si se pide un nivel a una variante sin ranking por nivel. Los casos de uso no preguntan por el `gameId` |
+| `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) e `ILevelVariantStrategy` con `FitLevelVariantStrategy` y `SortLevelVariantStrategy`. Cada una da las reglas estructurales de la variante (`checkStructure`: RN-HF-12 o RN-HS-12, con los modificadores que declara el nivel, RN-HF-14 y RN-HS-13, D-270; delegan en `checkFitStructure` y `checkSortStructure` del dominio) y si acepta la topología `any` (`acceptsAnyTopology`, RN-COM-75, D-260). `LevelVariantRegistry` las guarda por `gameId` con `satisfies Record<LevelGameId, …>` (D-261); `LevelGameId` sale de `LEVEL_GAME_IDS`, la misma lista que valida la consulta de `GET /v1/levels`. `LevelValidator` y `topologiesToDeliver` (que usa `ListLevelsUseCase`) le piden la de la variante y no preguntan por el `gameId` |
 | `wallet` | `EconomyConfig` (`LevelReward`, `RecordReward`, logros), `rewardOf` (RN-ECO-10 a 14, D-274), `ShopCatalog` y `ShopItem` (RN-TND-01 a 03), `Wallet` y `SpendEntry` (RN-ECO-20, 21, 32), `validateSpends` (RN-ECO-33, RN-TND-03, 04, 12; motivos en `kebab-case`) y los lectores puros `parseEconomyConfig` y `parseShopCatalog` (RN-TND-04). Es un port de la capa 2 de la app (`hexa_application`): la misma configuración y los mismos ejemplos (E-ECO-1 a 5, E-TND-1 a 3) |
 
 **Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `FileBundledLevelSource`, `PrismaSpendHistory`, `PrismaSpendTransactionRunner`, `FileEconomySource` y `AjvSpendSchemaChecker` (`wallet`, ECO-03), `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
@@ -150,18 +150,19 @@ export class LoggingAspect<I, O> implements UseCase<I, O> {
 
 ```ts
 // src/modules/leaderboard/leaderboard.module.ts
+{ provide: RANKING_POLICIES, useFactory: () => RankingPolicyRegistry.ofTheSuite() },
 {
   provide: GET_LEADERBOARD_PAGE,
-  inject: [BEST_ATTEMPT_READER, CLOCK, USE_CASE_ASPECTS],
-  useFactory: (reader, clock, aspects: UseCaseAspects) =>
-    new CacheAspect(aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader)), clock,
-      { ttlSeconds: 30, maxEntries: 1000 }),
+  inject: [BEST_ATTEMPT_READER, RANKING_POLICIES, CLOCK, USE_CASE_ASPECTS],
+  useFactory: (reader, rankings, clock, aspects: UseCaseAspects) =>
+    new CacheAspect(aspects.logged('GetLeaderboardPage', new GetLeaderboardPageUseCase(reader, rankings)),
+      clock, { ttlSeconds: 30, maxEntries: 1000 }),
 },
 {
   provide: GET_LEADERBOARD,
-  inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG, USE_CASE_ASPECTS],
-  useFactory: (page, reader, catalog, aspects: UseCaseAspects) =>
-    aspects.measured('GetLeaderboard', new GetLeaderboardUseCase(page, reader, catalog)),
+  inject: [GET_LEADERBOARD_PAGE, BEST_ATTEMPT_READER, LEVEL_CATALOG, RANKING_POLICIES, USE_CASE_ASPECTS],
+  useFactory: (page, reader, catalog, rankings, aspects: UseCaseAspects) =>
+    aspects.measured('GetLeaderboard', new GetLeaderboardUseCase(page, reader, catalog, rankings)),
 }
 ```
 
@@ -185,13 +186,13 @@ El orden es el mismo que en la app: Cache → Metrics → Logging → caso de us
 
 | Patrón | Categoría | Dónde (ruta prevista) |
 |---|---|---|
-| Factory Method | Creacional | `RankingPolicies.for(gameId)`, `PlausibilityPolicies.for(gameId)`: crean la política de cada variante |
+| Registry | Creacional | `ProgressVariantRegistry.for(gameId)`: la estrategia del progreso de cada variante, armada una vez en `ProgressModule` con los topes de puntaje de `AppConfig` (`SCORE_CAP_*`, RN-COM-108); `RankingPolicyRegistry.policyFor(gameId, levelId)`: la política del ranking de cada variante, armada una vez en `LeaderboardModule`; `LevelVariantRegistry.for(gameId)`: las reglas de los niveles de cada variante, armada en `LevelsModule` y en `LevelsSeedModule` (D-261) |
 | Singleton (por inyección) | Creacional | Proveedores de NestJS (alcance por defecto) |
 | Decorator | Estructural | `LoggingAspect`, `MetricsAspect` |
 | Proxy | Estructural | `CacheAspect` |
 | Adapter | Estructural | Repositorios Prisma, `Argon2PasswordHasher`, `JwtTokenIssuer` |
-| Strategy | Comportamiento | `IRankingPolicy`, `IPlausibilityPolicy`, validadores de sección por `gameId` |
-| Template Method | Comportamiento | `LevelValidator.validate()`: esquema común fijo y un *hook* por variante |
+| Strategy | Comportamiento | `IRankingPolicy`, `IRankingVariantStrategy`, `IProgressVariantStrategy`, `ILevelVariantStrategy` (la validación de la sección de cada `gameId`) |
+| Template Method | Comportamiento | `LevelValidator.validate()`: pasos fijos (esquema común, luego el id) y un paso por variante, que da la `ILevelVariantStrategy` de su `gameId` |
 | Chain of Responsibility | Comportamiento | La tubería de NestJS: throttler → guard → pipe → controlador (la provee el framework) |
 
 ## 6. SOLID, con un ejemplo cada uno
@@ -199,7 +200,7 @@ El orden es el mismo que en la app: Cache → Metrics → Logging → caso de us
 | Principio | Ejemplo | Por qué lo cumple |
 |---|---|---|
 | **S** | `SyncProgressUseCase` solo orquesta; `ProgressConsolidator` consolida; `PrismaProgressRepository` guarda | Cambiar la regla de consolidación no toca la persistencia |
-| **O** | Una variante nueva agrega su `IRankingPolicy` y su `IPlausibilityPolicy` y se registra por `gameId` | `GetLeaderboardUseCase` no cambia |
+| **O** | Una variante nueva agrega su `IRankingVariantStrategy` (con sus `IRankingPolicy`), su `IProgressVariantStrategy` y, si tiene niveles, su `ILevelVariantStrategy`, y se registra por `gameId`; el compilador exige registrarla (D-261) | `GetLeaderboardUseCase`, `GetLeaderboardPageUseCase`, `SyncProgressUseCase`, `ProgressConsolidator`, `PlausibilityPolicy`, `LevelValidator` y `ListLevelsUseCase` no cambian |
 | **L** | `GetLeaderboardUseCase` ordena con cualquier `IRankingPolicy` | No pregunta por la variante |
 | **I** | `IBestAttemptReader` (lectura, `leaderboard`) separado de `IBestAttemptRepository` (escritura, `progress`) | `leaderboard` no puede escribir intentos |
 | **D** | Los casos de uso dependen de `IPasswordHasher` y de `IUserRepository`; `Argon2PasswordHasher` y `PrismaUserRepository` los implementan en `infrastructure/` | ESLint impide que `domain/` y `application/` importen Prisma (ARQ-01-API §8) |

@@ -9,8 +9,15 @@ import type {
   LeaderboardEntry,
   RankingKind,
 } from '../../../src/modules/leaderboard/domain/ranking-policies.js';
+import {
+  type IRankingVariantStrategy,
+  RankingPolicyRegistry,
+  rankingVariantStrategies,
+} from '../../../src/modules/leaderboard/domain/ranking-policy-registry.js';
 import type { CatalogEntry } from '../../../src/modules/levels/application/level-catalog.js';
+import type { GameId } from '../../../src/modules/progress/domain/progress.js';
 import { InMemoryLevelCatalog } from '../fake-level-catalog.js';
+import { FIFTH_GAME_ID, fifthVariantRanking } from '../fifth-variant-ranking.js';
 import { InMemoryBestAttemptReader, type StoredResult } from '../in-memory-best-attempt-reader.js';
 import { BestAttemptMother } from '../mothers/best-attempt.mother.js';
 
@@ -27,11 +34,13 @@ export interface RankingRequest extends RankingScope {
  *
  * `given…` stores the best attempts of the players and publishes levels, and returns this API so the calls chain;
  * a single `when…` asks for one ranking; `then…` checks the answer or the error. It hides the fakes and the
- * construction of `GetLeaderboardUseCase` and its page.
+ * construction of `GetLeaderboardUseCase` and its page. The variants are the four of the suite, unless
+ * `givenAFifthVariant` adds one.
  */
 export class LeaderboardTestApi {
   private readonly reader = new InMemoryBestAttemptReader();
   private readonly catalog = new InMemoryLevelCatalog();
+  private readonly extraVariants: Partial<Record<GameId, IRankingVariantStrategy>> = {};
   private answer: Leaderboard | undefined;
   private error: unknown;
 
@@ -43,6 +52,16 @@ export class LeaderboardTestApi {
       BestAttemptMother.fitLevel({ name: 'Beto', stars: 3, timeMs: 50000, moves: 3 }),
       BestAttemptMother.fitLevel({ name: 'Caro', stars: 2, timeMs: 30000, moves: 6 }),
     );
+  }
+
+  /**
+   * A fifth variant is registered with its own ranking strategy (`fifthVariantRanking`), and its level
+   * `fifth-any-001` is published with topology `any` (api #93, D-261). Nothing else of `leaderboard` changes.
+   */
+  givenAFifthVariant(): this {
+    this.extraVariants[FIFTH_GAME_ID] = fifthVariantRanking();
+    this.catalog.publish('fifth-any-001', FIFTH_GAME_ID as CatalogEntry['gameId'], 'any');
+    return this;
   }
 
   givenTheBestAttempts(...results: readonly StoredResult[]): this {
@@ -65,10 +84,15 @@ export class LeaderboardTestApi {
     offset = 0,
     ...request
   }: RankingRequest): Promise<void> {
+    const rankings = new RankingPolicyRegistry({
+      ...rankingVariantStrategies(),
+      ...this.extraVariants,
+    });
     const leaderboard = new GetLeaderboardUseCase(
-      new GetLeaderboardPageUseCase(this.reader),
+      new GetLeaderboardPageUseCase(this.reader, rankings),
       this.reader,
       this.catalog,
+      rankings,
     );
     try {
       this.answer = await leaderboard.execute({ ...request, limit, offset });

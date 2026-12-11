@@ -88,6 +88,29 @@ describe('LVL-02 · UpsertLevelUseCase', () => {
       levels.thenItAnswersStaleVersion();
     });
 
+    it('should_leave_the_version_check_to_the_store_when_a_level_is_updated', async () => {
+      // Arrange: the store checks the version in the statement that writes, so a read before would be redundant
+      const levels = new LevelsTestApi().givenThePublishedLevel(LevelMother.fit({ version: 1 }));
+
+      // Act
+      await levels.whenTheAdministratorUpdates(LevelMother.fit({ version: 2 }));
+
+      // Assert
+      levels.thenTheStoredVersionWasNotReadBeforeTheUpdate();
+    });
+
+    it('should_answer_stale_version_without_reading_the_version_first_when_it_is_not_higher', async () => {
+      // Arrange
+      const levels = new LevelsTestApi().givenThePublishedLevel(LevelMother.fit({ version: 2 }));
+
+      // Act
+      await levels.whenTheAdministratorUpdates(LevelMother.fit({ version: 2 }));
+
+      // Assert
+      levels.thenItAnswersStaleVersion();
+      levels.thenTheStoredVersionWasNotReadBeforeTheUpdate();
+    });
+
     it('should_answer_not_found_when_no_level_has_the_id_of_the_route', async () => {
       // Arrange
       const levels = new LevelsTestApi().givenThePublishedLevel(LevelMother.fit({ version: 1 }));

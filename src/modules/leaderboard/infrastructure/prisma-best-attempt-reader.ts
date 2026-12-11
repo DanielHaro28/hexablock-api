@@ -51,12 +51,19 @@ export class PrismaBestAttemptReader implements IBestAttemptReader {
     offset: number,
   ): Promise<{ total: number; rows: RankedRow[] }> {
     const results = resultsOf(scope, policy);
-    const [counted] = await this.prisma.$queryRaw<{ total: number }[]>`
-      SELECT count(*)::int AS total FROM (${results}) AS results`;
-    const rows = await this.prisma.$queryRaw<ResultRow[]>`
+    // `count(*) OVER ()` is computed before `LIMIT` and `OFFSET`, so every row of the page carries the size of the
+    // whole ranking and one query answers both
+    const rows = await this.prisma.$queryRaw<(ResultRow & { total: number })[]>`
       WITH ranked AS (${ranked(results, policy)})
-      SELECT * FROM ranked ORDER BY rank LIMIT ${limit} OFFSET ${offset}`;
-    return { total: counted?.total ?? 0, rows: rows.map(toRankedRow) };
+      SELECT ranked.*, count(*) OVER ()::int AS total
+      FROM ranked ORDER BY rank LIMIT ${limit} OFFSET ${offset}`;
+    const [first] = rows;
+    if (first !== undefined) return { total: first.total, rows: rows.map(toRankedRow) };
+    // No row carries the total when the page is empty. A page that starts at the first position (the contract asks
+    // for `limit` >= 1) is empty only when the ranking is; one past the end still answers the total, and only this
+    // rare case costs a second query
+    const emptyRanking = offset === 0 && limit > 0;
+    return { total: emptyRanking ? 0 : await this.count(results), rows: [] };
   }
 
   async positionOf(
@@ -70,30 +77,41 @@ export class PrismaBestAttemptReader implements IBestAttemptReader {
     const [row] = rows;
     return row === undefined ? null : toRankedRow(row);
   }
+
+  /** The size of the whole ranking. */
+  private async count(results: Prisma.Sql): Promise<number> {
+    const [counted] = await this.prisma.$queryRaw<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM (${results}) AS results`;
+    return counted?.total ?? 0;
+  }
 }
 
 /**
- * One row per player with the values the policy compares. By level or record: the best attempt of that level (a
- * record has `level_id = ''`). Global: the totals of the levels of the variant and topology (RN-COM-104), dated
- * with the last of them.
+ * One row per player with the values the policy compares. Only the results without powers count (RN-COM-100, 116):
+ * the `ranked_*` columns, and a row without them (a level completed only with powers, a record only reached with
+ * them) is left out. By level or record: the best attempt without powers of that level (a record has
+ * `level_id = ''`). Global: the totals of the levels of the variant and topology (RN-COM-104), dated with the last
+ * of them.
  */
 function resultsOf(scope: RankingScope, policy: IRankingPolicy): Prisma.Sql {
   if (policy.kind === 'levelsGlobal') {
     return Prisma.sql`
       SELECT b.user_id, u.display_name,
              NULL::int AS score, NULL::int AS stars, NULL::int AS time_ms, NULL::int AS moves,
-             count(*)::int AS completed_levels, COALESCE(sum(b.stars), 0)::int AS total_stars,
-             max(b.achieved_at) AS achieved_at
+             count(*)::int AS completed_levels, COALESCE(sum(b.ranked_stars), 0)::int AS total_stars,
+             max(b.ranked_achieved_at) AS achieved_at
       FROM best_attempts b JOIN users u ON u.id = b.user_id
       WHERE b.game_id = ${scope.gameId} AND b.topology = ${scope.topology} AND b.level_id <> ''
+        AND b.ranked_achieved_at IS NOT NULL
       GROUP BY b.user_id, u.display_name`;
   }
   return Prisma.sql`
-    SELECT b.user_id, u.display_name, b.score, b.stars, b.time_ms, b.moves,
-           NULL::int AS completed_levels, NULL::int AS total_stars, b.achieved_at
+    SELECT b.user_id, u.display_name, b.ranked_score AS score, b.ranked_stars AS stars,
+           b.ranked_time_ms AS time_ms, b.ranked_moves AS moves,
+           NULL::int AS completed_levels, NULL::int AS total_stars, b.ranked_achieved_at AS achieved_at
     FROM best_attempts b JOIN users u ON u.id = b.user_id
     WHERE b.game_id = ${scope.gameId} AND b.topology = ${scope.topology}
-      AND b.level_id = ${scope.levelId ?? ''}`;
+      AND b.level_id = ${scope.levelId ?? ''} AND b.ranked_achieved_at IS NOT NULL`;
 }
 
 /** The results with their position. A missing value counts as 0, like in `compare` of the domain. */

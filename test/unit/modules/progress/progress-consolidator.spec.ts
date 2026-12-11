@@ -6,9 +6,11 @@ import type {
   SortAttempt,
 } from '../../../../src/modules/progress/domain/progress.js';
 import { ProgressConsolidator } from '../../../../src/modules/progress/domain/progress-consolidator.js';
+import { ProgressVariantRegistry } from '../../../../src/modules/progress/domain/progress-variant-registry.js';
 import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
-const consolidate = (a: GameProgress, b: GameProgress) => ProgressConsolidator.consolidate(a, b);
+const consolidator = new ProgressConsolidator(ProgressVariantRegistry.withCaps());
+const consolidate = (a: GameProgress, b: GameProgress) => consolidator.consolidate(a, b);
 
 /** The attempt of one level of the `hex` section of `progress`. */
 const levelOf = <T>(progress: GameProgress, levelId: string) =>

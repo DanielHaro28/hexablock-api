@@ -14,7 +14,13 @@ import {
 import { UpsertLevelUseCase } from '../../../src/modules/levels/application/upsert-level.use-case.js';
 import { LevelCursor } from '../../../src/modules/levels/domain/level-cursor.js';
 import type { LevelGameId, Topology } from '../../../src/modules/levels/domain/level-topologies.js';
+import {
+  LevelVariantRegistry,
+  levelVariantStrategies,
+} from '../../../src/modules/levels/domain/level-variant-registry.js';
+import type { ILevelVariantStrategy } from '../../../src/modules/levels/domain/level-variant-strategy.js';
 import { InMemoryLevelRepository, type StoredLevelChange } from '../fake-level-repository.js';
+import { FIFTH_LEVEL_GAME_ID, FifthLevelVariantStrategy } from '../fifth-variant-level.js';
 import type { LevelJson } from '../mothers/level.mother.js';
 import { levelValidator } from './level-validation.test-api.js';
 
@@ -31,14 +37,24 @@ interface Download {
  *
  * `given…` chooses the levels already stored and returns this API so the calls chain; a single `when…` runs one
  * download or one publication on an in-memory repository; `then…` checks the pages answered, the error, and the
- * levels that stay stored.
+ * levels that stay stored. The variants are the ones of the suite, unless `givenAFifthVariant` adds one.
  */
 export class LevelsTestApi {
   private readonly repository = new InMemoryLevelRepository();
+  private readonly extraVariants: Partial<Record<LevelGameId, ILevelVariantStrategy>> = {};
   private readonly pages: LevelsPage[] = [];
   private sentCursor: string | undefined;
   private answer: LevelDocument | undefined;
   private error: unknown;
+
+  /**
+   * The synthetic fifth variant is registered with its own level strategy (`FifthLevelVariantStrategy`, api #93,
+   * D-261). Nothing else of `levels` changes.
+   */
+  givenAFifthVariant(): this {
+    this.extraVariants[FIFTH_LEVEL_GAME_ID] = new FifthLevelVariantStrategy();
+    return this;
+  }
 
   /** Levels in the download order: each at the position of its last change. */
   givenTheLevelChanges(...changes: readonly StoredLevelChange[]): this {
@@ -145,6 +161,11 @@ export class LevelsTestApi {
     expect(this.error).toMatchObject({ code: 'stale-version' });
   }
 
+  /** The use case left the version check to the store, which does it in the same statement that writes. */
+  thenTheStoredVersionWasNotReadBeforeTheUpdate(): void {
+    expect(this.repository.versionReads).toBe(0);
+  }
+
   thenItAnswersNotFound(): void {
     expect(this.error).toBeInstanceOf(NotFoundError);
   }
@@ -175,8 +196,12 @@ export class LevelsTestApi {
       limit: download.limit ?? 100,
       ...(cursor === undefined ? {} : { cursor }),
     };
+    const variants = new LevelVariantRegistry({
+      ...levelVariantStrategies(),
+      ...this.extraVariants,
+    });
     try {
-      this.pages.push(await new ListLevelsUseCase(this.repository).execute(input));
+      this.pages.push(await new ListLevelsUseCase(this.repository, variants).execute(input));
     } catch (error) {
       this.error = error;
     }

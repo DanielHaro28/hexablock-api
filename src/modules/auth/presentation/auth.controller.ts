@@ -27,7 +27,7 @@ function toAuthResponse(result: AuthResult): AuthResponse {
 
 /**
  * Thin controller: validates the DTO, calls the use case and answers what the contract says (ARQ-03-API §2).
- * Register and login are the only routes of the application that are open to callers without a token.
+ * Every route of this controller, register and login, is open to callers without a token (`@Public()`).
  */
 @Public()
 @Controller('v1/auth')

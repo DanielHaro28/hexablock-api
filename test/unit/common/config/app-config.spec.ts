@@ -1,5 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
-import { ConfigError, loadConfig } from '../../../../src/common/config/app-config.js';
+import {
+  ConfigError,
+  loadConfig,
+  MAX_SCORE_CAP,
+} from '../../../../src/common/config/app-config.js';
+import { DEFAULT_SCORE_CAPS } from '../../../../src/modules/progress/domain/progress-variant-registry.js';
 
 const SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
 
@@ -44,6 +49,7 @@ describe('SEC-API-02 · configuration validated at startup (ARQ-01-API §7)', ()
       throttleAuthLimit: 5,
       trustProxyHops: 0,
       metricsBudgetMs: 500,
+      scoreCaps: { 'hexa-lines': 1_000_000, 'hexa-merge': 10_000_000, 'hexa-sort': 1_000_000 },
     });
   });
 
@@ -220,5 +226,66 @@ describe('SEC-API-02 · configuration validated at startup (ARQ-01-API §7)', ()
 
     // Assert
     expect(problems).toHaveLength(3);
+  });
+
+  describe('RN-COM-108 · score caps', () => {
+    it('should_use_the_default_cap_of_each_variant_when_no_score_cap_is_set', () => {
+      // Arrange
+      const env = validEnv();
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.scoreCaps).toEqual(DEFAULT_SCORE_CAPS);
+    });
+
+    it('should_read_the_cap_of_each_variant_when_the_score_caps_are_set', () => {
+      // Arrange
+      const env = {
+        ...validEnv(),
+        SCORE_CAP_HEXA_LINES: '5000',
+        SCORE_CAP_HEXA_MERGE: '1',
+        SCORE_CAP_HEXA_SORT: String(MAX_SCORE_CAP),
+      };
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.scoreCaps).toEqual({
+        'hexa-lines': 5000,
+        'hexa-merge': 1,
+        'hexa-sort': MAX_SCORE_CAP,
+      });
+    });
+
+    it('should_keep_the_default_of_the_other_variants_when_only_one_cap_is_set', () => {
+      // Arrange
+      const env = { ...validEnv(), SCORE_CAP_HEXA_MERGE: '250000' };
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.scoreCaps).toEqual({ ...DEFAULT_SCORE_CAPS, 'hexa-merge': 250_000 });
+    });
+
+    it.each([
+      ['SCORE_CAP_HEXA_LINES', '0'],
+      ['SCORE_CAP_HEXA_MERGE', '-5'],
+      ['SCORE_CAP_HEXA_SORT', '1000.5'],
+      ['SCORE_CAP_HEXA_LINES', 'many'],
+      ['SCORE_CAP_HEXA_SORT', String(MAX_SCORE_CAP + 1)],
+    ])('should_fail_when_%s_is_%s', (name, value) => {
+      // Arrange
+      const env = { ...validEnv(), [name]: value };
+
+      // Act
+      const problems = problemsOf(env);
+
+      // Assert
+      expect(problems).toEqual([`${name}: must be an integer from 1 to ${MAX_SCORE_CAP}`]);
+    });
   });
 });
