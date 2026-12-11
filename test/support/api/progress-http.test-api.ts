@@ -1,14 +1,18 @@
 import { expect } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
+import type request from 'supertest';
 import type { RegisterInput } from '../../../src/modules/auth/application/register-user.use-case.js';
 import type { GameProgress, LevelsSection } from '../../../src/modules/progress/domain/progress.js';
 import type { Prisma, PrismaClient } from '../../../src/prisma/generated/client.js';
-import { createContractChecker } from '../contract.js';
 import { createTestApp } from '../test-app.js';
-import { createTestPrisma, truncateAll } from '../test-database.js';
-
-type ContractChecker = Awaited<ReturnType<typeof createContractChecker>>;
+import { truncateAll } from '../test-database.js';
+import {
+  contractChecker,
+  emptyDatabase,
+  HIGH_LIMITS,
+  HttpTestApi,
+  type ContractChecker,
+} from './http.test-api.js';
 
 /** A user the test registered: its id in the database and the token of its registration. */
 interface Registered {
@@ -29,25 +33,22 @@ const GAME_BY_PREFIX: Readonly<Record<string, string>> = {
  * read back with `GET /v1/me/progress` and the stored rows. A user is named by its account (`UserMother`). Every
  * answer of `GET /v1/me/progress` and `PUT /v1/me/progress/{gameId}` is checked against the contract.
  */
-export class ProgressHttpTestApi {
+export class ProgressHttpTestApi extends HttpTestApi<PrismaClient> {
   private readonly users = new Map<string, Registered>();
-  private answers: request.Response[] = [];
 
   private constructor(
-    private readonly app: NestExpressApplication,
-    private readonly contract: ContractChecker,
-    private readonly prisma: PrismaClient,
-  ) {}
+    app: NestExpressApplication,
+    contract: ContractChecker,
+    prisma: PrismaClient,
+  ) {
+    super(app, prisma, contract);
+  }
 
   /** The API with PostgreSQL and limits high enough for any number of requests. Close it with {@link close}. */
   static async start(): Promise<ProgressHttpTestApi> {
-    const prisma = createTestPrisma();
-    await truncateAll(prisma);
-    const contract = await createContractChecker();
-    const app = await createTestApp({
-      database: true,
-      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' },
-    });
+    const prisma = await emptyDatabase();
+    const contract = await contractChecker();
+    const app = await createTestApp({ database: true, env: HIGH_LIMITS });
     return new ProgressHttpTestApi(app, contract, prisma);
   }
 
@@ -61,11 +62,6 @@ export class ProgressHttpTestApi {
     await truncateAll(this.prisma);
     this.users.clear();
     this.answers = [];
-  }
-
-  async close(): Promise<void> {
-    await this.app.close();
-    await this.prisma.$disconnect();
   }
 
   // given…
@@ -200,10 +196,6 @@ export class ProgressHttpTestApi {
 
   // then…
 
-  thenTheAnswerIs(status: number): void {
-    expect(this.last().status).toBe(status);
-  }
-
   /** The answers of the syncs sent at once, in order. */
   thenEveryAnswerIs(status: number): void {
     expect(this.answers.map((answer) => answer.status)).toEqual(this.answers.map(() => status));
@@ -217,10 +209,6 @@ export class ProgressHttpTestApi {
   /** The answer of a sync: the consolidated value of what was sent. */
   thenTheAnswerIsTheProgress(progress: GameProgress): void {
     expect(this.last().body).toEqual(progress);
-  }
-
-  thenTheProblemCodeIs(code: string): void {
-    expect((this.last().body as { code: string }).code).toBe(code);
   }
 
   thenItAsksForABearerToken(): void {
@@ -283,16 +271,9 @@ export class ProgressHttpTestApi {
 
   // helpers
 
-  private server() {
-    return request(this.app.getHttpServer());
-  }
-
   private async get(token?: string, query = ''): Promise<request.Response> {
-    const call = this.server().get(`/v1/me/progress${query}`);
-    const response = await (token === undefined
-      ? call
-      : call.set('Authorization', `Bearer ${token}`));
-    return this.checked('get', '/v1/me/progress', response);
+    const response = await this.withToken(this.server().get(`/v1/me/progress${query}`), token);
+    return this.checked(response, ['get', '/v1/me/progress']);
   }
 
   private async put(
@@ -302,26 +283,8 @@ export class ProgressHttpTestApi {
     query = '',
   ): Promise<request.Response> {
     const call = this.server().put(`/v1/me/progress/${gameId}${query}`);
-    const response = await (token === undefined
-      ? call.send(body)
-      : call.set('Authorization', `Bearer ${token}`).send(body));
-    return this.checked('put', '/v1/me/progress/{gameId}', response);
-  }
-
-  /** Checks the answer against the contract and returns it. */
-  private checked(
-    method: 'get' | 'put',
-    path: string,
-    response: request.Response,
-  ): request.Response {
-    expect(
-      this.contract.check(method, path, {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
-    return response;
+    const response = await this.withToken(call, token).send(body);
+    return this.checked(response, ['put', '/v1/me/progress/{gameId}']);
   }
 
   private async readBack(user: RegisterInput): Promise<GameProgress[]> {
@@ -334,11 +297,5 @@ export class ProgressHttpTestApi {
     if (registered === undefined)
       throw new Error(`${user.email} was not registered with givenTheUsers`);
     return registered;
-  }
-
-  private last(): request.Response {
-    const answer = this.answers.at(-1);
-    expect(answer).toBeDefined();
-    return answer as request.Response;
   }
 }

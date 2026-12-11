@@ -1,17 +1,21 @@
 import { expect } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
+import type request from 'supertest';
 import type { RegisterInput } from '../../../src/modules/auth/application/register-user.use-case.js';
 import type { GameProgress } from '../../../src/modules/progress/domain/progress.js';
 import type { RewardLevel } from '../../../src/modules/wallet/domain/reward-policy.js';
 import type { SpendEntry } from '../../../src/modules/wallet/domain/wallet.js';
 import type { Prisma, PrismaClient } from '../../../src/prisma/generated/client.js';
-import { createContractChecker } from '../contract.js';
 import type { SpendResultJson, WalletJson } from '../mothers/wallet.mother.js';
 import { createTestApp } from '../test-app.js';
-import { createTestPrisma, truncateAll } from '../test-database.js';
-
-type ContractChecker = Awaited<ReturnType<typeof createContractChecker>>;
+import { truncateAll } from '../test-database.js';
+import {
+  contractChecker,
+  emptyDatabase,
+  HIGH_LIMITS,
+  HttpTestApi,
+  type ContractChecker,
+} from './http.test-api.js';
 
 /** A user the test registered: its id in the database and the token of its registration. */
 interface Registered {
@@ -32,25 +36,22 @@ const SPENDS = '/v1/me/wallet/spends';
  * The API answers every `createdAt` with milliseconds (the precision of the column, ARQ-04-API §7), so the dates of
  * an expected wallet are compared as instants: `…T15:00:00Z` is the same as `…T15:00:00.000Z`.
  */
-export class WalletHttpTestApi {
+export class WalletHttpTestApi extends HttpTestApi<PrismaClient> {
   private readonly users = new Map<string, Registered>();
-  private answers: request.Response[] = [];
 
   private constructor(
-    private readonly app: NestExpressApplication,
-    private readonly contract: ContractChecker,
-    private readonly prisma: PrismaClient,
-  ) {}
+    app: NestExpressApplication,
+    contract: ContractChecker,
+    prisma: PrismaClient,
+  ) {
+    super(app, prisma, contract);
+  }
 
   /** The API with PostgreSQL and limits high enough for any number of requests. Close it with {@link close}. */
   static async start(): Promise<WalletHttpTestApi> {
-    const prisma = createTestPrisma();
-    await truncateAll(prisma);
-    const contract = await createContractChecker();
-    const app = await createTestApp({
-      database: true,
-      env: { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' },
-    });
+    const prisma = await emptyDatabase();
+    const contract = await contractChecker();
+    const app = await createTestApp({ database: true, env: HIGH_LIMITS });
     return new WalletHttpTestApi(app, contract, prisma);
   }
 
@@ -59,11 +60,6 @@ export class WalletHttpTestApi {
     await truncateAll(this.prisma);
     this.users.clear();
     this.answers = [];
-  }
-
-  async close(): Promise<void> {
-    await this.app.close();
-    await this.prisma.$disconnect();
   }
 
   // given…
@@ -169,14 +165,6 @@ export class WalletHttpTestApi {
 
   // then…
 
-  thenTheAnswerIs(status: number): void {
-    expect(this.last().status).toBe(status);
-  }
-
-  thenTheProblemCodeIs(code: string): void {
-    expect((this.last().body as { code: string }).code).toBe(code);
-  }
-
   /** The Problem Details of the answer names this error. */
   thenTheProblemHasTheError(error: { pointer: string; code: string }): void {
     expect((this.last().body as { errors?: unknown[] }).errors).toContainEqual(error);
@@ -234,40 +222,15 @@ export class WalletHttpTestApi {
 
   // helpers
 
-  private server() {
-    return request(this.app.getHttpServer());
-  }
-
   private async get(token?: string): Promise<request.Response> {
-    const call = this.server().get(WALLET);
-    const response = await (token === undefined
-      ? call
-      : call.set('Authorization', `Bearer ${token}`));
-    return this.checked('get', WALLET, response);
+    return this.checked(await this.withToken(this.server().get(WALLET), token), ['get', WALLET]);
   }
 
   private async post(body: object, token?: string): Promise<request.Response> {
-    const call = this.server().post(SPENDS);
-    const response = await (token === undefined
-      ? call.send(body)
-      : call.set('Authorization', `Bearer ${token}`).send(body));
-    return this.checked('post', SPENDS, response);
-  }
-
-  /** Checks the answer against the contract and returns it. */
-  private checked(
-    method: 'get' | 'post',
-    path: string,
-    response: request.Response,
-  ): request.Response {
-    expect(
-      this.contract.check(method, path, {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
-    return response;
+    return this.checked(await this.withToken(this.server().post(SPENDS), token).send(body), [
+      'post',
+      SPENDS,
+    ]);
   }
 
   private registered(user: RegisterInput): Registered {
@@ -275,12 +238,6 @@ export class WalletHttpTestApi {
     if (registered === undefined)
       throw new Error(`${user.email} was not registered with givenTheUsers`);
     return registered;
-  }
-
-  private last(): request.Response {
-    const answer = this.answers.at(-1);
-    expect(answer).toBeDefined();
-    return answer as request.Response;
   }
 }
 
