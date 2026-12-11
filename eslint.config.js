@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 // Business modules (ARQ-01-API §3). `health` has no layers of its own beyond its module.
-const MODULES = ['auth', 'users', 'progress', 'leaderboard', 'levels', 'health'];
+const MODULES = ['auth', 'users', 'progress', 'leaderboard', 'levels', 'health', 'wallet'];
 
 const NEST_PRISMA_AND_LIBRARIES = [
   '@nestjs/*',

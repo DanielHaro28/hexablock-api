@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hexablock-api.example/contracts/schemas/level.schema.json",
   "title": "Level",
-  "description": "A level of a level-based variant (RN-COM-70 to 77, D-47). One common part plus a 'variant' section whose content depends on gameId. The same schema validates the levels bundled in the app (CI) and the ones sent to POST/PUT /v1/levels. Structural and geometric rules that a schema cannot express (RN-HF-12, RN-HS-12) are checked by the level validators (D-19).",
+  "description": "A level of a level-based variant (RN-COM-70 to 77, D-47). One common part plus a 'variant' section whose content depends on gameId. The same schema validates the levels bundled in the app (CI) and the ones sent to POST/PUT /v1/levels. Structural and geometric rules that a schema cannot express (RN-HF-12, RN-HF-14, RN-HS-12, RN-HS-13) are checked by the level validators (D-19).",
   "type": "object",
   "properties": {
     "id": { "$ref": "common.schema.json#/$defs/levelId" },
@@ -43,7 +43,13 @@
       "then": {
         "properties": {
           "variant": {
-            "properties": { "initialStacks": { "maxItems": 0 } },
+            "description": "A level with topology 'any' names no cells: no initial stacks (RN-COM-75), no board and no modifiers (RN-HS-13).",
+            "properties": {
+              "initialStacks": { "maxItems": 0 },
+              "wasps": { "maxItems": 0 },
+              "honeyCells": { "maxItems": 0 },
+              "covered": { "maxItems": 0 }
+            },
             "not": { "required": ["board"] }
           }
         }
@@ -52,6 +58,16 @@
   ],
   "$defs": {
     "pieceId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,8}$" },
+    "countdownCell": {
+      "description": "A Hexa Sort modifier on one cell with its n (RN-HS-102, RN-HS-104): each goal met in a cell next to it lowers n by 1.",
+      "type": "object",
+      "properties": {
+        "cell": { "$ref": "common.schema.json#/$defs/cell" },
+        "goals": { "type": "integer", "minimum": 1, "maximum": 3 }
+      },
+      "required": ["cell", "goals"],
+      "additionalProperties": false
+    },
     "fitVariant": {
       "description": "Hexa Fit section (RN-HF-11): the figure to cover, the pieces, the star thresholds (RN-HF-62) and the reference solution (absolute cells per piece). The solution is never shown to the player (RN-HF-13).",
       "type": "object",
@@ -71,6 +87,18 @@
                 "$ref": "common.schema.json#/$defs/cellList",
                 "minItems": 1,
                 "maxItems": 6
+              },
+              "anchored": {
+                "description": "Anchored piece (RN-HF-100): it starts placed in its cells of the solution and cannot be moved. Not together with 'spare' (RN-HF-14).",
+                "type": "boolean"
+              },
+              "spare": {
+                "description": "Spare piece (RN-HF-101): it does not go in the figure, so it has no entry in the solution (RN-HF-14).",
+                "type": "boolean"
+              },
+              "noRotate": {
+                "description": "Piece without rotation (RN-HF-102): the solution places it in its initial orientation (RN-HF-14 h).",
+                "type": "boolean"
               }
             },
             "required": ["id", "color", "shape"],
@@ -88,7 +116,7 @@
           "additionalProperties": false
         },
         "solution": {
-          "description": "Piece id -> absolute cells it covers in the figure (RN-HF-11).",
+          "description": "Piece id -> absolute cells it covers in the figure (RN-HF-11). Every piece has an entry except the spare ones (RN-HF-14).",
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/pieceId" },
           "additionalProperties": { "$ref": "common.schema.json#/$defs/cellList", "minItems": 1, "maxItems": 6 },
@@ -146,6 +174,23 @@
             "required": ["cell", "stack"],
             "additionalProperties": false
           }
+        },
+        "wasps": {
+          "description": "Wasps (RN-HS-102), each on an initial stack. The validator checks the cells (RN-HS-13).",
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/countdownCell" }
+        },
+        "honeyCells": {
+          "description": "Honey cells (RN-HS-103): a goal met in one of them is worth 200 points. Cells without an initial stack (RN-HS-13).",
+          "$ref": "common.schema.json#/$defs/cellList",
+          "maxItems": 64
+        },
+        "covered": {
+          "description": "Covered combs (RN-HS-104): closed cells without an initial stack, which open after n goals next to them. The validator checks that an empty cell is left (RN-HS-13).",
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/countdownCell" }
         }
       },
       "required": ["goals", "palette", "seed", "generation"],

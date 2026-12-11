@@ -54,3 +54,50 @@ describe('RN-COM-108 · PrismaLevelCatalog (PostgreSQL)', () => {
     levels.thenTheCatalogFoundNothing();
   });
 });
+
+describe('D-274 · PrismaLevelCatalog reads the details the honey needs (PostgreSQL)', () => {
+  afterAll(() => LevelStoreTestApi.close());
+
+  it('should_return_the_order_and_the_variant_section_of_the_published_levels_when_their_ids_are_asked', async () => {
+    // Arrange
+    const levels = (await LevelStoreTestApi.start())
+      .givenThePublishedLevel(LevelMother.fit())
+      .givenThePublishedLevel(LevelMother.sortWithStacks({ order: 7 }));
+
+    // Act
+    await levels.whenTheDetailsAreAskedFor('fit-hex-001', 'sort-hex-007');
+
+    // Assert
+    levels.thenTheDetailsAre(
+      { id: 'fit-hex-001', gameId: 'hexa-fit', order: 1, variant: LevelMother.fitVariant() },
+      {
+        id: 'sort-hex-007',
+        gameId: 'hexa-sort',
+        order: 7,
+        variant: LevelMother.sortVariantWithStacks(),
+      },
+    );
+  });
+
+  it('should_leave_out_the_ids_that_are_not_published_when_their_details_are_asked', async () => {
+    // Arrange
+    const levels = (await LevelStoreTestApi.start()).givenThePublishedLevel(LevelMother.fit());
+
+    // Act
+    await levels.whenTheDetailsAreAskedFor('fit-hex-999');
+
+    // Assert
+    levels.thenTheDetailsAre();
+  });
+
+  it('should_answer_no_details_when_no_id_is_asked', async () => {
+    // Arrange
+    const levels = (await LevelStoreTestApi.start()).givenThePublishedLevel(LevelMother.fit());
+
+    // Act
+    await levels.whenTheDetailsAreAskedFor();
+
+    // Assert
+    levels.thenTheDetailsAre();
+  });
+});

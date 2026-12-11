@@ -25,7 +25,8 @@ import {
 
 /**
  * Composition root of `progress` (layer 4): the ports are wired to their adapters, and the use cases to the ports.
- * The sync reads the published levels through the `ILevelCatalog` that `levels` exports.
+ * The sync reads the published levels through the `ILevelCatalog` that `levels` exports. The stored progress is
+ * exported, read only, for the honey of `wallet` (ARQ-03-API §3).
  */
 @Module({
   imports: [LevelsModule],
@@ -65,5 +66,6 @@ import {
         ),
     },
   ],
+  exports: [PROGRESS_REPOSITORY],
 })
 export class ProgressModule {}

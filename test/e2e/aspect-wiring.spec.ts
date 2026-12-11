@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, it } from '@jest/globals';
 import { AspectWiringTestApi } from '../support/api/aspect-wiring.test-api.js';
 
+/** The costly use cases, measured as well as logged (ARQ-03-API §4). */
+const MEASURED = ['SyncProgress', 'GetLeaderboard', 'RecordSpends'];
+
 describe('D-42 · every use case goes through its aspects', () => {
   let api: AspectWiringTestApi;
 
@@ -21,17 +24,16 @@ describe('D-42 · every use case goes through its aspects', () => {
     api.thenItLogged(useCase);
   });
 
-  it.each(['SyncProgress', 'GetLeaderboard'])('should_measure_%s_when_it_runs', (useCase) => {
+  it.each(MEASURED)('should_measure_%s_when_it_runs', (useCase) => {
     // Assert
     api.thenItWasMeasured(useCase);
   });
 
-  it.each(
-    AspectWiringTestApi.useCaseNames().filter(
-      (name) => !['SyncProgress', 'GetLeaderboard'].includes(name),
-    ),
-  )('should_not_measure_%s_when_it_runs', (useCase) => {
-    // Assert
-    api.thenItWasNotMeasured(useCase);
-  });
+  it.each(AspectWiringTestApi.useCaseNames().filter((name) => !MEASURED.includes(name)))(
+    'should_not_measure_%s_when_it_runs',
+    (useCase) => {
+      // Assert
+      api.thenItWasNotMeasured(useCase);
+    },
+  );
 });

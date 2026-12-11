@@ -78,6 +78,39 @@ export function isConnected(topology: Topology, cells: readonly Cell[]): boolean
   return pending.size === 0;
 }
 
+/** Reading order of cells: by the first number, then the second, then the third. */
+function compareCells(a: Cell, b: Cell): number {
+  for (let index = 0; index < Math.max(a.length, b.length); index++) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/**
+ * True when `placed` is `shape` moved without turning it (RN-COM-15): the same cells plus one offset, which is
+ * how a piece without rotation goes in the solution (RN-HF-14 h). In triangles the offset keeps every cell
+ * pointing the same way (`x + y` changes by an even number, RN-TRI-07); an odd one turns ▲ into ▼, which is a
+ * rotation. The cells of each list are expected to be different, as the other rules check.
+ */
+export function isTranslationOf(
+  topology: Topology,
+  shape: readonly Cell[],
+  placed: readonly Cell[],
+): boolean {
+  const from = [...shape].sort(compareCells)[0];
+  const to = [...placed].sort(compareCells)[0];
+  if (from === undefined || to === undefined || shape.length !== placed.length) return false;
+
+  const offset = to.map((value, index) => value - (from[index] ?? 0));
+  if (topology === 'tri' && Math.abs((offset[0] ?? 0) + (offset[1] ?? 0)) % 2 === 1) return false;
+
+  const moved = new Set(
+    shape.map((cell) => cellKey(cell.map((value, index) => value + (offset[index] ?? 0)))),
+  );
+  return placed.every((cell) => moved.has(cellKey(cell)));
+}
+
 /** All the integers from `from` to `to`, both included. */
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, index) => from + index);

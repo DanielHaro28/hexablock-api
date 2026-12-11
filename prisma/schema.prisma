@@ -25,6 +25,7 @@ model User {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   progress     Progress[]
   bestAttempts BestAttempt[]
+  spendEntries SpendEntry[]
 
   @@map("users")
 }
@@ -74,4 +75,20 @@ model Level {
 
   @@index([gameId, topology, changeSeq])
   @@map("levels")
+}
+
+// The spend history of the honey wallet (RN-ECO-20, ARQ-04-API §7): only accepted entries, never changed nor
+// deleted. `id` is the UUID made on the phone, so the key `(user_id, id)` makes a repeated batch change nothing.
+model SpendEntry {
+  userId    String   @map("user_id") @db.Uuid
+  id        String   @db.Uuid
+  kind      String
+  item      String
+  jars      Int
+  units     Int
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@map("spend_entries")
 }
