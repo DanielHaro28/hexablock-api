@@ -85,6 +85,8 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `levels` | `UpsertLevelUseCase` (admin) | `LevelDefinition` → nivel guardado | `ILevelRepository` | `POST /v1/levels`, `PUT /v1/levels/{id}` |
 | `levels` | `PublishBundledLevelsUseCase` | — → cuántos niveles creó, actualizó o dejó igual (D-61) | `IBundledLevelSource`, `ILevelRepository` | — (lo corre `src/seed.ts` al arrancar el contenedor) |
 | `health` | `CheckHealthUseCase` | — → estado | `IHealthProbe` | `GET /health` |
+| `wallet` | `GetWalletUseCase` | `{ userId }` → miel ganada (`rewardOf` sobre el progreso consolidado), gastada, saldo, inventario e historial (RN-ECO-21, 31, 34) | `ISpendHistory` (lectura), `IProgressRepository` (de `progress`, solo lectura), `ILevelCatalog` (de `levels`, con el `order` y la sección `variant` de cada nivel jugado, D-274), `IEconomySource` (copias de `economy.json` y `catalog.json` en `prisma/seed/`) | `GET /v1/me/wallet` |
+| `wallet` | `RecordSpendsUseCase` | `{ userId, entries }` → resultado por entrada (aceptada o rechazada con su motivo) + la cartera (RN-ECO-30 a 33); valida con `validateSpends` y guarda solo las entradas nuevas, en una unidad de trabajo que bloquea el historial del usuario para que dos lotes a la vez no compren dos veces el mismo cosmético | Los de `GetWalletUseCase` + `ITransactionRunner` | `POST /v1/me/wallet/spends` |
 
 **Dominio de cada módulo** (sin NestJS ni Prisma, D-22):
 
@@ -94,8 +96,9 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03), `IPlausibilityPolicy` con una implementación por `gameId` |
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
 | `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19) |
+| `wallet` | `EconomyConfig` (`LevelReward`, `RecordReward`, logros), `rewardOf` (RN-ECO-10 a 14, D-274), `ShopCatalog` y `ShopItem` (RN-TND-01 a 03), `Wallet` y `SpendEntry` (RN-ECO-20, 21, 32), `validateSpends` (RN-ECO-33, RN-TND-03, 04, 12; motivos en `kebab-case`) y los lectores puros `parseEconomyConfig` y `parseShopCatalog` (RN-TND-04). Es un port de la capa 2 de la app (`hexa_application`): la misma configuración y los mismos ejemplos (E-ECO-1 a 5, E-TND-1 a 3) |
 
-**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `FileBundledLevelSource`, `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
+**Adaptadores** (`infrastructure/`, capa 3): `PrismaUserRepository`, `PrismaProgressRepository`, `PrismaBestAttemptRepository`, `PrismaBestAttemptReader`, `PrismaLevelRepository`, `PrismaLevelCatalog`, `FileBundledLevelSource`, `PrismaSpendHistory` y `FileEconomySource` (`wallet`, ECO-03), `PrismaTransactionRunner`, `AjvProgressSchemaChecker`, `AjvLevelSchemaChecker`, `SystemClock`, `Argon2PasswordHasher`, `JwtTokenIssuer`, `PrismaHealthProbe`. **Capa 4**: `main.ts`, `PrismaService`, los `*.module.ts` y la configuración (D-22).
 
 ## 4. Aspectos AOP (D-42)
 

@@ -11,6 +11,8 @@ Needs: jsonschema >= 4.18 and PyYAML.
    when repeated (RN-COM-83, 84), also when only the changed results are sent (D-49).
 5. E-COM-3: ranks follow RN-COM-102, 103 and 105.
 6. Problem examples: `code` equals the last segment of `type` (D-51).
+   Wallet examples: balance = earned - spent, spent = the jars of the history, one result per
+   entry of the batch in its order (RN-ECO-21, 33).
 7. openapi.yaml: every $ref resolves, operationIds are unique, every error response is
    application/problem+json, every externalValue file exists and validates.
 """
@@ -63,6 +65,9 @@ V = {
     "progress-update": validator(BASE + "schemas/progress.schema.json#/$defs/progressUpdate"),
     "leaderboard": validator(BASE + "schemas/leaderboard.schema.json"),
     "problem": validator(BASE + "schemas/problem.schema.json"),
+    "wallet": validator(BASE + "schemas/wallet.schema.json#/$defs/wallet"),
+    "spend-batch": validator(BASE + "schemas/wallet.schema.json#/$defs/spendBatch"),
+    "spend-result": validator(BASE + "schemas/wallet.schema.json#/$defs/spendResult"),
 }
 print(f"schemas: {len(schemas)} valid")
 
@@ -250,6 +255,30 @@ print("ranking: E-COM-3 ok")
 for name, doc in examples.items():
     if name.endswith(".problem.json") and doc["type"].rsplit("/", 1)[-1] != doc["code"]:
         fail(f"{name}: code differs from the end of type")
+
+# ---------- 6b. wallet ----------
+def check_wallet(name, w):
+    if w["balance"] != w["earned"] - w["spent"]:
+        fail(f"{name}: balance is not earned - spent (RN-ECO-21)")
+    if w["spent"] != sum(e["jars"] for e in w["history"]):
+        fail(f"{name}: spent is not the jars of the history (RN-ECO-21)")
+    if len({e["id"] for e in w["history"]}) != len(w["history"]):
+        fail(f"{name}: the history repeats an id (RN-ECO-30)")
+
+
+for name, doc in examples.items():
+    if name.endswith(".wallet.json"):
+        check_wallet(name, doc)
+    if name.endswith(".spend-result.json"):
+        check_wallet(name, doc["wallet"])
+        batch = examples.get(name.replace(".spend-result.json", ".spend-batch.json"))
+        if batch is None or [r["id"] for r in doc["results"]] != [e["id"] for e in batch["entries"]]:
+            fail(f"{name}: results do not follow the entries of its batch (RN-ECO-33)")
+x = copy.deepcopy(examples["E-TND-3.spend-batch.json"]); x["entries"][0]["id"] = "a1"; must_fail("spend-batch", x, "an id that is not a UUID")
+x = copy.deepcopy(examples["E-TND-3.spend-batch.json"]); x["entries"][0]["earned"] = 500; must_fail("spend-batch", x, "a phone that sends earned honey (RN-ECO-31)")
+x = copy.deepcopy(examples["E-TND-3.spend-result.json"]); del x["results"][0]["reason"]; must_fail("spend-result", x, "a rejection without its reason")
+x = copy.deepcopy(examples["E-TND-3.spend-result.json"]); x["results"][0]["reason"] = "too-expensive"; must_fail("spend-result", x, "an unknown reason")
+print("wallet: examples ok")
 
 # ---------- 7. openapi ----------
 def walk(node, path="#"):

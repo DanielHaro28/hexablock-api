@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hexablock-api.example/contracts/schemas/wallet.schema.json",
+  "title": "Wallet",
+  "description": "The honey and the inventory of an account (RN-ECO-20 to 22, 30 to 34; D-263). The phone never sends earned honey: the server computes it from the consolidated progress with the same economy configuration as the app (RN-ECO-31). Spends are entries of an append-only history, kept by their UUID: sending one twice changes nothing (RN-ECO-30, 32).",
+  "$ref": "#/$defs/wallet",
+  "$defs": {
+    "itemId": {
+      "description": "Readable id of a shop item or of a power, as in the catalog and the economy configuration (RN-TND-03).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "spendId": {
+      "description": "UUID made on the phone (RN-ECO-20).",
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "spendEntry": {
+      "description": "One spend (RN-ECO-20): a 'purchase' of a shop item, or a 'power' used in a game, paid with 'jars' (0 if it was paid with the inventory) and adding 'units' to the inventory (-1 when a power uses one). The range of 'jars' and 'units' allows the values the server rejects entry by entry with a reason, instead of rejecting the whole batch (RN-ECO-33).",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/spendId" },
+        "kind": { "type": "string", "enum": ["purchase", "power"] },
+        "item": { "$ref": "#/$defs/itemId" },
+        "jars": { "type": "integer", "minimum": -100000, "maximum": 100000 },
+        "units": { "type": "integer", "minimum": -100, "maximum": 100 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/dateTime" }
+      },
+      "required": ["id", "kind", "item", "jars", "units", "createdAt"],
+      "additionalProperties": false
+    },
+    "inventory": {
+      "description": "Units of each power, theme and avatar (RN-ECO-21): gifts of the achievements + bought - used. A unit count may be 0, or negative after two phones spent offline (RN-ECO-32).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/itemId" },
+      "additionalProperties": { "type": "integer" },
+      "maxProperties": 200
+    },
+    "wallet": {
+      "description": "Response of GET /v1/me/wallet, also inside the response of POST /v1/me/wallet/spends (RN-ECO-31, 34). 'balance' = 'earned' - 'spent', and may be negative (RN-ECO-32). 'history' holds the kept entries, oldest first (by 'createdAt', then 'id').",
+      "type": "object",
+      "properties": {
+        "earned": { "type": "integer", "minimum": 0 },
+        "spent": { "type": "integer", "minimum": 0 },
+        "balance": { "type": "integer" },
+        "inventory": { "$ref": "#/$defs/inventory" },
+        "history": { "type": "array", "items": { "$ref": "#/$defs/spendEntry" } }
+      },
+      "required": ["earned", "spent", "balance", "inventory", "history"],
+      "additionalProperties": false
+    },
+    "spendBatch": {
+      "description": "Body of POST /v1/me/wallet/spends: the entries of the phone's queue (RN-ECO-30). Each one is validated on its own.",
+      "type": "object",
+      "properties": {
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/spendEntry" }, "minItems": 1, "maxItems": 100 }
+      },
+      "required": ["entries"],
+      "additionalProperties": false
+    },
+    "spendOutcome": {
+      "description": "What happened to one entry (RN-ECO-33). 'accepted': the server keeps it, or already kept that id. 'rejected': the server does not keep it and says why; the app removes it from its history.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/spendId" },
+            "status": { "const": "accepted" }
+          },
+          "required": ["id", "status"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/spendId" },
+            "status": { "const": "rejected" },
+            "reason": {
+              "description": "negative-jars, negative-units (a purchase), unknown-item, item-retired, unknown-power, price-mismatch (jars other than the catalog price: the item's price; 0 or the price of one use for a power), units-mismatch, cosmetic-already-bought (RN-TND-12).",
+              "type": "string",
+              "enum": [
+                "negative-jars", "negative-units", "unknown-item", "item-retired", "unknown-power",
+                "price-mismatch", "units-mismatch", "cosmetic-already-bought"
+              ]
+            }
+          },
+          "required": ["id", "status", "reason"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "spendResult": {
+      "description": "Response of POST /v1/me/wallet/spends: one outcome per entry, in the order of the batch, and the wallet after keeping the accepted ones.",
+      "type": "object",
+      "properties": {
+        "results": { "type": "array", "items": { "$ref": "#/$defs/spendOutcome" }, "maxItems": 100 },
+        "wallet": { "$ref": "#/$defs/wallet" }
+      },
+      "required": ["results", "wallet"],
+      "additionalProperties": false
+    }
+  }
+}

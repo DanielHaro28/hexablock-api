@@ -58,8 +58,8 @@ Formato de las reglas y estados: ver `02-RN-COMUNES.md` §0 en el repo de la app
 
 | Caso | Resultado |
 |---|---|
-| La app tiene un catálogo más nuevo que el servidor | No pasa si el servidor se despliega primero (el CI despliega la API antes de publicar la app). Si pasa, la compra queda pendiente en la cola y el servidor la acepta cuando conozca el artículo |
-| Un artículo se retira mientras el jugador lo tiene en el carrito de la pantalla | La compra con el `id` retirado se rechaza con «Este artículo ya no se vende»; nada cambia |
+| La app tiene un catálogo más nuevo que el servidor | No pasa si el servidor se despliega primero (el CI despliega la API antes de publicar la app). Si pasa, el servidor rechaza la compra con `unknown-item` y la app la deshace, como cualquier rechazada (RN-ECO-33, D-277) |
+| Un artículo se retira mientras el jugador lo tiene en el carrito de la pantalla | La compra con el `id` retirado se rechaza con «Este artículo ya no se vende» (`item-retired`); nada cambia. También se rechaza una compra hecha sin conexión antes del retiro que llega después: la app la deshace y los tarros vuelven al saldo (D-277) |
 | Comprar dos veces el mismo tema desde dos teléfonos sin conexión | El servidor acepta la primera y rechaza la segunda (RN-ECO-33); la app quita la segunda y devuelve sus tarros |
 
 ## 5. Ejemplos (se convierten en pruebas)

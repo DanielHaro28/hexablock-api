@@ -868,6 +868,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) y la corrección de E-ECO-2 |
 | Lecciones | Probar E-ECO-1 con la configuración real mostró que el récord de 12 850 en Lines también regala una Bomba (RN-ECO-14), y que E-ECO-2 usaba con ese perfil una Bomba «pagando su precio», cuando RN-POD-11 gasta primero el inventario. Se corrigió el ejemplo sin cambiar sus números (dos Bombas: la del regalo y una pagada). La historia pasó de 2 a 3 PR para que cada uno se pueda revisar (D-137) |
 
+### IA-265 · ECO-03 (1/2): el dominio de la cartera en la API y su contrato — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`, con un subagente para el port a TypeScript) |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | hexablock-api #103, PR 1 de 2: módulo `wallet` (dominio): `rewardOf` (port de `RewardPolicy`), `Wallet.of`, `validateSpends` (RN-ECO-33, RN-TND-03, 04, 12, 13) y los lectores de `economy.json` y `catalog.json`, copiados en `prisma/seed/`. Pruebas de E-ECO-1 a 5 y E-TND-1 a 3 (se borró `pending-examples.spec.ts`). Contrato: `GET /v1/me/wallet` y `POST /v1/me/wallet/spends` con `wallet.schema.json` y sus ejemplos. En la app, la copia del contrato y `check_shared.py` compara también las copias de la economía y del catálogo. D-277 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59), el contrato y D-277 |
+| Lecciones | El port se comparó línea a línea con el `RewardPolicy` de Dart: los mismos casos, el mismo orden de logros y el mismo error si la configuración no coincide con el progreso. Al validar los gastos se encontró que 02-RN-TIENDA decía que la compra de un artículo desconocido «queda pendiente» y RN-ECO-33 que se rechaza: D-277 deja una sola respuesta. RF-111 decía que el servidor valida con el saldo, y RN-ECO-32 dice que no: se corrigió la frase |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia

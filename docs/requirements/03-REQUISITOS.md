@@ -52,7 +52,7 @@
 
 | ID | La API… | Reglas | Fuente | Prioridad |
 |---|---|---|---|---|
-| RF-111 | Guarda la **cartera** de cada cuenta: calcula la miel ganada con el progreso que ya tiene (nunca la recibe), recibe los gastos en lotes idempotentes por id, valida cada uno con su copia del catálogo y del saldo, y devuelve saldo, ganada, gastada, inventario e historial (`GET /v1/me/wallet`, `POST /v1/me/wallet/spends`) | RN-ECO-10 a 14, 20 a 22, 30 a 36, RN-TND-02 a 04, 10 a 13 | D-262, D-263, D-264, D-269 · ECO-03 | Should |
+| RF-111 | Guarda la **cartera** de cada cuenta: calcula la miel ganada con el progreso que ya tiene (nunca la recibe), recibe los gastos en lotes idempotentes por id, valida cada uno con su copia del catálogo (no con el saldo, que puede quedar negativo, RN-ECO-32), y devuelve saldo, ganada, gastada, inventario e historial (`GET /v1/me/wallet`, `POST /v1/me/wallet/spends`) | RN-ECO-10 a 14, 20 a 22, 30 a 36, RN-TND-02 a 04, 10 a 13 | D-262, D-263, D-264, D-269 · ECO-03 | Should |
 | RF-112 | Guarda y consolida aparte el **resultado sin poderes** (récord y mejor intento) y arma los rankings solo con él | RN-COM-100, 116 | D-265 · ECO-04 | Should |
 
 ### 1.5 Transversales
