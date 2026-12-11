@@ -1,0 +1,87 @@
+{
+  "id": "sort-hex-011",
+  "gameId": "hexa-sort",
+  "topology": "hex",
+  "order": 11,
+  "version": 1,
+  "name": {
+    "es": "Panal quebrado",
+    "en": "Broken comb"
+  },
+  "variant": {
+    "goals": 12,
+    "palette": [
+      "red",
+      "green",
+      "blue",
+      "yellow",
+      "purple",
+      "orange"
+    ],
+    "seed": 402016,
+    "generation": {
+      "minHeight": 2,
+      "maxHeight": 6,
+      "maxBlocks": 3
+    },
+    "initialStacks": [
+      {
+        "cell": [
+          2,
+          -1
+        ],
+        "stack": [
+          "yellow",
+          "yellow",
+          "orange",
+          "orange",
+          "orange",
+          "yellow"
+        ]
+      },
+      {
+        "cell": [
+          1,
+          -1
+        ],
+        "stack": [
+          "green",
+          "green",
+          "green"
+        ]
+      },
+      {
+        "cell": [
+          -2,
+          1
+        ],
+        "stack": [
+          "yellow",
+          "purple",
+          "purple"
+        ]
+      },
+      {
+        "cell": [
+          -1,
+          2
+        ],
+        "stack": [
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow"
+        ]
+      }
+    ],
+    "board": [
+      [0, -2], [1, -2], [2, -2],
+      [-1, -1], [0, -1], [1, -1], [2, -1],
+      [-1, 0], [0, 0], [1, 0],
+      [-2, 1], [-1, 1], [0, 1], [1, 1],
+      [-2, 2], [-1, 2], [0, 2]
+    ]
+  }
+}
