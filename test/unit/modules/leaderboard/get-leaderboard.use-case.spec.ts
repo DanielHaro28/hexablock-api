@@ -5,6 +5,7 @@ import { BestAttemptMother } from '../../../support/mothers/best-attempt.mother.
 
 const FIT_HEX_003 = BestAttemptMother.fitHex003;
 const LINES_HEX = BestAttemptMother.linesHex;
+const FIFTH_ANY_001_ON_HEX = BestAttemptMother.fifthAny001OnHex;
 
 /** The records of Hexa Lines on the hexagon board. */
 const LINES_RECORDS = [
@@ -144,13 +145,20 @@ describe('API-04 · GetLeaderboardUseCase', () => {
       ['a level that is not published', 'hexa-fit', 'hex', 'fit-hex-999'],
       ['a level of another topology', 'hexa-fit', 'hex', 'fit-square-001'],
       ['a level of another variant', 'hexa-sort', 'hex', 'fit-hex-003'],
+      [
+        'a level of topology any of a variant that does not accept it',
+        'hexa-fit',
+        'hex',
+        'fit-any-001',
+      ],
     ] as const)(
       'should_answer_not_found_when_the_request_names_%s',
       async (_name, gameId, topology, levelId) => {
         // Arrange
         const leaderboard = new LeaderboardTestApi()
           .givenAPublishedLevel('fit-hex-003', 'hexa-fit', 'hex')
-          .givenAPublishedLevel('fit-square-001', 'hexa-fit', 'square');
+          .givenAPublishedLevel('fit-square-001', 'hexa-fit', 'square')
+          .givenAPublishedLevel('fit-any-001', 'hexa-fit', 'any');
 
         // Act
         await leaderboard.whenTheRankingIsAsked({ gameId, topology, levelId });
@@ -177,6 +185,65 @@ describe('API-04 · GetLeaderboardUseCase', () => {
 
       // Assert
       leaderboard.thenTheKindIs('sortLevel');
+    });
+  });
+  describe('D-261 · a fifth variant is ranked without changing the use case (api #93)', () => {
+    it('should_rank_by_the_rule_of_the_new_variant_when_one_of_its_levels_is_asked', async () => {
+      // Arrange: the Sort rule would put Ana first for her fewer moves; the fifth variant orders only by score
+      const leaderboard = new LeaderboardTestApi().givenAFifthVariant().givenTheBestAttempts(
+        BestAttemptMother.sortLevel({
+          name: 'Ana',
+          moves: 1,
+          score: 10,
+          scope: FIFTH_ANY_001_ON_HEX,
+        }),
+        BestAttemptMother.sortLevel({
+          name: 'Beto',
+          moves: 9,
+          score: 20,
+          scope: FIFTH_ANY_001_ON_HEX,
+        }),
+      );
+
+      // Act
+      await leaderboard.whenTheRankingIsAsked({ ...FIFTH_ANY_001_ON_HEX, userId: 'ana' });
+
+      // Assert
+      leaderboard.thenTheAnswerIs({
+        ...FIFTH_ANY_001_ON_HEX,
+        kind: 'sortLevel',
+        total: 2,
+        limit: 20,
+        offset: 0,
+        entries: [
+          { rank: 1, displayName: 'Beto', score: 20 },
+          { rank: 2, displayName: 'Ana', score: 10 },
+        ],
+        me: { rank: 2, displayName: 'Ana', score: 10 },
+      });
+    });
+
+    it('should_answer_the_global_ranking_of_the_new_variant_when_no_level_is_asked', async () => {
+      // Arrange
+      const leaderboard = new LeaderboardTestApi().givenAFifthVariant();
+
+      // Act
+      await leaderboard.whenTheRankingIsAsked({ ...FIFTH_ANY_001_ON_HEX, levelId: null });
+
+      // Assert
+      leaderboard.thenTheKindIs('levelsGlobal');
+    });
+
+    it('should_answer_the_ranking_when_a_level_of_topology_any_of_the_new_variant_is_asked_with_a_topology (RN-COM-75)', async () => {
+      // Arrange: `fifth-any-001` is published with topology `any`
+      const leaderboard = new LeaderboardTestApi().givenAFifthVariant();
+
+      // Act
+      await leaderboard.whenTheRankingIsAsked({ ...FIFTH_ANY_001_ON_HEX, topology: 'square' });
+
+      // Assert
+      leaderboard.thenTheKindIs('sortLevel');
+      leaderboard.thenTheTotalIs(0);
     });
   });
 });

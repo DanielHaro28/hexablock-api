@@ -868,6 +868,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
 | Lecciones | El Issue proponía centralizar RN-COM-75 en `levels`; eso obligaba a importar entre módulos, y el equipo prefirió repetir el rasgo en cada estrategia (D-260). Con `GameId` cerrado, la 5.ª variante de la prueba solo se puede simular con un *cast*: es la contracara de que el compilador exija registrar una variante real (D-261) |
 
+### IA-255 · OCP por variante en `leaderboard` (api #93, 2/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 2 de 5 del Issue api #93 (PR apilados, D-137, sobre la rama del PR 1): quitar de `leaderboard` los `if` por variante de `RankingPolicies.for` y de `GetLeaderboardUseCase` (RN-COM-75) con un `RankingPolicyRegistry` por `GameId`, según D-260 y D-261, y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `IRankingVariantStrategy` (`global`, `level?`, `acceptsAnyTopology`) y `RankingPolicyRegistry` (`for`, `policyFor`) en `ranking-policy-registry.ts`, con `satisfies Record<GameId, …>`; se conservan `EndlessRanking`, `LevelsGlobalRanking`, `FitLevelRanking` y `SortLevelRanking`, y `CriteriaRanking` se exporta para que una variante nueva defina su orden. Una variante sin ranking por nivel sigue respondiendo `ValidationError` con `not-allowed` en `/levelId`. **Casos de uso:** `GetLeaderboardPageUseCase` y `GetLeaderboardUseCase` reciben el registro; RN-COM-75 sale de `acceptsAnyTopology` y no de `gameId === 'hexa-sort'`; `leaderboard` no importa las estrategias de `progress`. **Capa 4:** el registro es el proveedor `RANKING_POLICIES` de `LeaderboardModule`. **Pruebas:** unitarias del registro (cada `GameId` con política global, solo Fit y Sort con política de nivel, `not-allowed` en Lines y Merge, solo Sort acepta `any`, una que no compila si falta una variante con `@ts-expect-error`), un nivel `any` de Hexa Fit que da 404, y una 5.ª variante sintética (`test/support/fifth-variant-ranking.ts`) que `GetLeaderboardUseCase` ordena sin cambiar código. **Documentos:** ARQ-03-API §3, §4, §5 y §6, y los dos diagramas de clases (sin decisiones nuevas) |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Las políticas no guardan estado, así que el registro las crea una vez y las variantes las comparten, en lugar de crear una por petición como el Factory Method. Para que la 5.ª variante tenga un orden propio hubo que exportar `CriteriaRanking`, que antes era interna del archivo |
+
 ### IA-259 · Módulos de poderes, miel, tienda y modificadores — compartido
 
 | Campo | Contenido |

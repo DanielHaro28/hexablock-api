@@ -127,6 +127,9 @@ package "Capa 1 · Entidades (domain/)" {
   interface IProgressVariantStrategy <<interface>> <<Strategy>> {
     + sortKey(r: BestAttempt): number[]
   }
+  interface IRankingVariantStrategy <<interface>> <<Strategy>> {
+    + acceptsAnyTopology: boolean
+  }
   interface IRankingPolicy <<interface>> <<Strategy>> {
     + compare(a: BestAttempt, b: BestAttempt): number
   }
@@ -178,7 +181,9 @@ GetLeaderboardUseCase --> IBestAttemptReader
 SyncProgressUseCase --> ProgressConsolidator : usa
 SyncProgressUseCase --> IProgressVariantStrategy : usa
 ProgressConsolidator --> IProgressVariantStrategy : usa
+GetLeaderboardUseCase --> IRankingVariantStrategy : usa
 GetLeaderboardUseCase --> IRankingPolicy : usa
+IRankingVariantStrategy --> IRankingPolicy : global y de nivel
 
 legend right
   **Cómo leerlo**

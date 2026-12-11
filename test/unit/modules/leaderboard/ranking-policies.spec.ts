@@ -1,13 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@jest/globals';
-import { ValidationError } from '../../../../src/common/domain/domain-error.js';
 import {
   EndlessRanking,
   FitLevelRanking,
   type IRankingPolicy,
   LevelsGlobalRanking,
-  RankingPolicies,
   SortLevelRanking,
 } from '../../../../src/modules/leaderboard/domain/ranking-policies.js';
 import type { StoredResult } from '../../../support/in-memory-best-attempt-reader.js';
@@ -177,55 +175,5 @@ describe('RN-COM-105 · ties on every criterion', () => {
 
     // Assert
     expect(entries.map((entry) => entry.displayName)).toEqual(['Ana', 'Beto']);
-  });
-});
-
-describe('RN-COM-100 · RankingPolicies chooses the ranking of a request', () => {
-  it.each([
-    ['hexa-lines', null, 'highScore'],
-    ['hexa-merge', null, 'highScore'],
-    ['hexa-fit', 'fit-hex-001', 'fitLevel'],
-    ['hexa-sort', 'sort-hex-001', 'sortLevel'],
-    ['hexa-fit', null, 'levelsGlobal'],
-    ['hexa-sort', null, 'levelsGlobal'],
-  ] as const)('should_choose_%s_with_level_%s_as_%s', (gameId, levelId, kind) => {
-    // Act
-    const policy = RankingPolicies.for(gameId, levelId);
-
-    // Assert
-    expect(policy.kind).toBe(kind);
-  });
-
-  it('should_show_the_total_stars_only_when_the_global_ranking_is_of_hexa_fit', () => {
-    // Act
-    const fit = RankingPolicies.for('hexa-fit', null);
-    const sort = RankingPolicies.for('hexa-sort', null);
-
-    // Assert
-    expect(fit.fields).toEqual(['completedLevels', 'totalStars']);
-    expect(sort.fields).toEqual(['completedLevels']);
-  });
-
-  it.each(['hexa-lines', 'hexa-merge'] as const)(
-    'should_reject_the_request_when_%s_is_asked_for_a_level',
-    (gameId) => {
-      // Act + Assert: a variant without levels has no ranking by level
-      expect(() => RankingPolicies.for(gameId, 'fit-hex-001')).toThrow(ValidationError);
-    },
-  );
-
-  it('should_point_to_the_level_id_when_a_variant_without_levels_is_asked_for_a_level', () => {
-    // Act
-    let error: unknown;
-    try {
-      RankingPolicies.for('hexa-lines', 'fit-hex-001');
-    } catch (caught) {
-      error = caught;
-    }
-
-    // Assert
-    expect((error as ValidationError).errors).toEqual([
-      { pointer: '/levelId', code: 'not-allowed' },
-    ]);
   });
 });
