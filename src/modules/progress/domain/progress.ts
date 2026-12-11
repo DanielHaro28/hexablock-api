@@ -31,15 +31,34 @@ export interface SortAttempt {
 
 export type LevelAttempt = FitAttempt | SortAttempt;
 
+/** The record without powers (RN-COM-116); without `best`, no game without powers reached a record yet. */
+export interface RankedRecord {
+  readonly best?: HighScoreBest;
+}
+
+/**
+ * The best attempt without powers of each level (RN-COM-116). A level of the section that is not here was completed
+ * only with powers; every level here is also a level of the section.
+ */
+export interface RankedLevels {
+  readonly levels: Readonly<Record<string, LevelAttempt>>;
+}
+
+/**
+ * A section may leave out `ranked`: then its results are also the ones without powers (progress.schema.json). That
+ * is how the progress of an app without powers reads, and how the server stores a section whose results are equal.
+ */
 export interface HighScoreSection {
   readonly kind: 'highScore';
   readonly best: HighScoreBest;
+  readonly ranked?: RankedRecord;
 }
 
 /** A level is completed if it appears here; its value is the best attempt (RN-COM-80). */
 export interface LevelsSection {
   readonly kind: 'levels';
   readonly levels: Readonly<Record<string, LevelAttempt>>;
+  readonly ranked?: RankedLevels;
 }
 
 export type Section = HighScoreSection | LevelsSection;

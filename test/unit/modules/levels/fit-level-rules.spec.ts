@@ -324,3 +324,125 @@ describe('RN-COM-76 · cells of a Hexa Fit level', () => {
     expect(diagonal).toContainEqual({ pointer: '/variant/pieces/0/shape', code: 'rn-hf-12-b' });
   });
 });
+
+describe('E-HF-7 · a piece without rotation in the reference solution (RN-HF-14 h)', () => {
+  it('should_fail_h_when_piece_a_has_no_rotation_and_the_solution_turns_it', () => {
+    // Arrange: in E-HF-NIVEL the solution places A turned, so with A without rotation the level is rejected
+    const variant = LevelMother.fitVariant();
+    variant.pieces[0]!.noRotate = true;
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toEqual([{ pointer: '/variant/solution/A', code: 'rn-hf-14-h' }]);
+  });
+
+  it('should_pass_h_when_piece_b_has_no_rotation_and_the_solution_keeps_its_orientation', () => {
+    // Arrange: the solution places B as its shape, without moving it
+    const variant = LevelMother.fitVariant();
+    variant.pieces[1]!.noRotate = true;
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('RN-HF-14 · modifiers of a Hexa Fit level', () => {
+  it('should_pass_when_the_level_has_an_anchored_a_spare_and_a_piece_without_rotation', () => {
+    // Act
+    const errors = checkFitStructure('hex', LevelMother.fitVariantWithModifiers());
+
+    // Assert
+    expect(errors).toEqual([]);
+  });
+
+  it('should_pass_h_when_a_piece_without_rotation_is_moved_somewhere_else_in_the_figure', () => {
+    // Arrange: B without rotation in a straight figure, one step to the right of its shape
+    const variant: FitVariant = {
+      figure: [
+        [1, 0],
+        [2, 0],
+      ],
+      pieces: [
+        {
+          id: 'B',
+          color: 'orange',
+          shape: [
+            [0, 0],
+            [1, 0],
+          ],
+          noRotate: true,
+        },
+      ],
+      starThresholds: { moves: 1, timeMs: 10_000 },
+      solution: {
+        B: [
+          [2, 0],
+          [1, 0],
+        ],
+      },
+    };
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toEqual([]);
+  });
+
+  it('should_fail_a_when_the_pieces_that_are_not_spare_do_not_fill_the_figure', () => {
+    // Arrange: B becomes spare, so only the three cells of A go in a figure of six
+    const variant = LevelMother.fitVariant();
+    variant.pieces[1]!.spare = true;
+    delete variant.solution['B'];
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toContainEqual({ pointer: '/variant/pieces', code: 'rn-hf-12-a' });
+  });
+
+  it('should_fail_d_when_a_spare_piece_has_cells_in_the_solution', () => {
+    // Arrange
+    const variant = LevelMother.fitVariantWithModifiers();
+    variant.solution['C'] = [
+      [0, 0],
+      [1, 0],
+    ];
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toContainEqual({ pointer: '/variant/solution/C', code: 'rn-hf-14-d' });
+  });
+
+  it('should_fail_when_a_piece_is_anchored_and_spare', () => {
+    // Arrange
+    const variant = LevelMother.fitVariantWithModifiers();
+    variant.pieces[2]!.anchored = true;
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toEqual([{ pointer: '/variant/pieces/2', code: 'rn-hf-14-anchored-spare' }]);
+  });
+
+  it('should_fail_i_when_every_piece_is_anchored_or_spare', () => {
+    // Arrange: A is anchored, C is spare and now B is anchored too: nothing is left for the player
+    const variant = LevelMother.fitVariantWithModifiers();
+    variant.pieces[1]!.anchored = true;
+
+    // Act
+    const errors = checkFitStructure('hex', variant);
+
+    // Assert
+    expect(errors).toEqual([{ pointer: '/variant/pieces', code: 'rn-hf-14-i' }]);
+  });
+});

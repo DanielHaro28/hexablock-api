@@ -34,7 +34,7 @@ API REST en **NestJS + TypeScript, Prisma y PostgreSQL** para HexaBlock Suite: c
 - **Pruebas primero:** cada ejemplo compartido y cada control `SEC-*` con prueba tiene un `describe` con su ID (`docs/testing/ESTRATEGIA-PRUEBAS.md` §5 y §6). Una persona revisa las pruebas escritas por la IA (D-59).
 - **Definition of Done** (D-64): criterios cumplidos, pruebas, CI en verde (incluido el contrato), PR revisado, documentos y `AI_USAGE.md` al día, integrado en `main` y desplegado en EC2.
 - **Uso de IA:** al terminar un PR hecho con IA, `/ai-usage` agrega la entrada a `AI_USAGE.md` (obligatorio, enunciado §7.2).
-- **Documentos compartidos con `hexablock-app`** (ADR-001, SECURITY-BASELINE, ARQ-00, 01-GLOSARIO, 02-RN-NIVELES, 02-RN-CUENTA-PROGRESO-RANKING, APPROVED-TOOLS): se cambian en los dos repos con `/paired-change`.
+- **Documentos compartidos con `hexablock-app`** (ADR-001, SECURITY-BASELINE, ARQ-00, 01-GLOSARIO, 02-RN-NIVELES, 02-RN-CUENTA-PROGRESO-RANKING, 02-RN-ECONOMIA, 02-RN-TIENDA, APPROVED-TOOLS): se cambian en los dos repos con `/paired-change`.
 
 ## Comandos
 
@@ -59,6 +59,7 @@ API REST en **NestJS + TypeScript, Prisma y PostgreSQL** para HexaBlock Suite: c
 | Esquema Prisma, sincronización y ranking | `docs/architecture/ARQ-04-API-DATOS.md` |
 | Contrato | `docs/contracts/` (fuente única) |
 | Reglas de cuenta, progreso, ranking y niveles | `docs/requirements/02-RN-CUENTA-PROGRESO-RANKING.md`, `02-RN-NIVELES.md` |
+| Miel, cartera y tienda | `docs/requirements/02-RN-ECONOMIA.md`, `02-RN-TIENDA.md`; plan en `hexablock-app/docs/plan/poderes-y-miel/README.md` |
 | Requisitos e historias | `docs/requirements/03-REQUISITOS.md`, `04-HISTORIAS.md` |
 | Decisiones cerradas | `docs/DECISIONES.md` (las abiertas, en `hexablock-app/docs/PENDIENTES.md`) |
 | Tareas y responsables | Issues y `hexablock-app/docs/plan/PLAN-ENTREGA.md` |

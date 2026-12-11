@@ -7,13 +7,15 @@ import type {
   FitAttempt,
   GameId,
   GameProgress,
+  HighScoreBest,
   LevelAttempt,
   Section,
   SortAttempt,
 } from '../domain/progress.js';
 import { ProgressConsolidator } from '../domain/progress-consolidator.js';
+import { RankedResults } from '../domain/ranked-results.js';
 import type { IProgressSchemaChecker } from './progress-schema-checker.js';
-import type { BestAttemptRecord, ITransactionRunner } from './transaction-runner.js';
+import type { BestAttemptRecord, ITransactionRunner, ResultColumns } from './transaction-runner.js';
 
 export interface SyncProgressInput {
   /** Always the user of the JWT, never one from the URL or the body (SEC-API-01). */
@@ -30,12 +32,17 @@ type Sections = Readonly<Record<string, Section>>;
  * API-03: the sync of the progress of one variant (RN-COM-83 to 86, D-49, ARQ-04-API §3). The body may hold every
  * result or only the ones that changed. In order:
  *
- * 1. the body fits `progressUpdate`, and its sections have the shape of the variant of the route (400);
+ * 1. the body fits `progressUpdate`, its sections have the shape of the variant of the route, and every level
+ *    with a result without powers is also completed in its section (400, RN-COM-116);
  * 2. the results are plausible (RN-COM-108): stars, score, date, and every level exists for that variant and
  *    topology (400, nothing is saved);
  * 3. in one transaction, with the row of the user and variant locked, the stored progress is consolidated with
- *    what was sent, and the progress and the best attempts are saved;
+ *    what was sent (the results without powers apart, RN-COM-116), and the progress and the best attempts are
+ *    saved; the ranking reads the results without powers of the best attempts (RN-COM-100);
  * 4. the answer is the consolidated value of what was sent, not of everything that is stored.
+ *
+ * A section sent without `ranked` comes from an app without powers, so its results are also the ones without
+ * powers (RankedResults): an old app keeps working and its results keep counting for the ranking.
  */
 export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgress> {
   constructor(
@@ -79,6 +86,9 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     };
     const shapeErrors = this.schema.checkGameProgress(sent);
     if (shapeErrors.length > 0) throw new ValidationError(shapeErrors);
+
+    const rankedErrors = RankedResults.levelsNotCompleted(sent.sections);
+    if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
     return sent;
   }
 
@@ -105,7 +115,10 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
   }
 }
 
-/** The consolidated value of what was sent: the same sections, and in each one only the levels that were sent. */
+/**
+ * The consolidated value of what was sent: the same sections, and in each one only the levels that were sent, with
+ * their results without powers. `ranked` is left out when it says the same as the results (RankedResults).
+ */
 function onlyWhatWasSent(merged: GameProgress, sent: GameProgress): GameProgress {
   const sections: Record<string, Section> = {};
   for (const [topology, sentSection] of Object.entries(sent.sections)) {
@@ -114,17 +127,25 @@ function onlyWhatWasSent(merged: GameProgress, sent: GameProgress): GameProgress
       sections[topology] = section;
       continue;
     }
-    sections[topology] = {
+    const ids = Object.keys(sentSection.levels);
+    const rankedLevels = RankedResults.ofLevels(section).levels;
+    sections[topology] = RankedResults.canonical({
       kind: 'levels',
-      levels: Object.fromEntries(
-        Object.keys(sentSection.levels).map((id) => [
-          id,
-          (section as { levels: Record<string, LevelAttempt> }).levels[id] as LevelAttempt,
-        ]),
-      ),
-    };
+      levels: pick(section.levels, ids),
+      ranked: { levels: pick(rankedLevels, ids) },
+    });
   }
   return { gameId: merged.gameId, sections };
+}
+
+/** The attempts of these levels that `levels` has. */
+function pick(
+  levels: Readonly<Record<string, LevelAttempt>>,
+  ids: readonly string[],
+): Record<string, LevelAttempt> {
+  return Object.fromEntries(
+    ids.flatMap((id) => (levels[id] === undefined ? [] : [[id, levels[id]]])),
+  ) as Record<string, LevelAttempt>;
 }
 
 /** The rows of `best_attempts` for a progress: one per level, or one per topology for a record (ARQ-04-API §2). */
@@ -132,34 +153,40 @@ function bestAttemptsOf(progress: GameProgress): BestAttemptRecord[] {
   const records: BestAttemptRecord[] = [];
   for (const [topology, section] of Object.entries(progress.sections)) {
     if (section.kind === 'highScore') {
+      const rankedBest = RankedResults.ofRecord(section).best;
       records.push({
         gameId: progress.gameId,
         topology,
         levelId: '',
-        score: section.best.score,
-        achievedAt: section.best.achievedAt,
+        ...recordColumns(section.best),
+        ranked: rankedBest === undefined ? null : recordColumns(rankedBest),
       });
       continue;
     }
+    const rankedLevels = RankedResults.ofLevels(section).levels;
     for (const [levelId, attempt] of Object.entries(section.levels)) {
+      const rankedAttempt = rankedLevels[levelId];
       records.push({
         gameId: progress.gameId,
         topology,
         levelId,
-        ...(progress.gameId === 'hexa-fit'
-          ? fitColumns(attempt as FitAttempt)
-          : sortColumns(attempt as SortAttempt)),
-        achievedAt: attempt.achievedAt,
+        ...attemptColumns(progress.gameId, attempt),
+        ranked: rankedAttempt === undefined ? null : attemptColumns(progress.gameId, rankedAttempt),
       });
     }
   }
   return records;
 }
 
-function fitColumns(attempt: FitAttempt) {
-  return { stars: attempt.stars, timeMs: attempt.timeMs, moves: attempt.moves };
+function recordColumns(best: HighScoreBest): ResultColumns {
+  return { score: best.score, achievedAt: best.achievedAt };
 }
 
-function sortColumns(attempt: SortAttempt) {
-  return { moves: attempt.moves, score: attempt.score };
+function attemptColumns(gameId: GameId, attempt: LevelAttempt): ResultColumns {
+  if (gameId === 'hexa-fit') {
+    const fit = attempt as FitAttempt;
+    return { stars: fit.stars, timeMs: fit.timeMs, moves: fit.moves, achievedAt: fit.achievedAt };
+  }
+  const sort = attempt as SortAttempt;
+  return { moves: sort.moves, score: sort.score, achievedAt: sort.achievedAt };
 }

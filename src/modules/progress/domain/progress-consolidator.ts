@@ -7,6 +7,7 @@ import type {
   Section,
   SortAttempt,
 } from './progress.js';
+import { RankedResults } from './ranked-results.js';
 
 type Result = HighScoreBest | LevelAttempt;
 
@@ -48,21 +49,57 @@ function better<T extends Result>(gameId: GameId, a: T, b: T): T {
   return structuredClone(a.achievedAt <= b.achievedAt ? a : b);
 }
 
+/** The better of two optional results; a missing one loses to any other. */
+function betterOf<T extends Result>(
+  gameId: GameId,
+  a: T | undefined,
+  b: T | undefined,
+): T | undefined {
+  return a === undefined || b === undefined ? structuredClone(a ?? b) : better(gameId, a, b);
+}
+
+/** The levels of both: the union, and in a level of both the better attempt (RN-COM-83). */
+function mergeLevels(
+  gameId: GameId,
+  a: Readonly<Record<string, LevelAttempt>>,
+  b: Readonly<Record<string, LevelAttempt>>,
+): Record<string, LevelAttempt> {
+  const levels: Record<string, LevelAttempt> = {};
+  for (const id of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    levels[id] = betterOf(gameId, a[id], b[id]) as LevelAttempt;
+  }
+  return levels;
+}
+
+/**
+ * Two sections of one topology. The results and the results without powers are combined apart, each with the same
+ * rule (RN-COM-116), and `ranked` is left out when it is the same as the results (RankedResults.canonical).
+ */
 function consolidateSections(gameId: GameId, a: Section, b: Section): Section {
   if (a.kind === 'highScore' && b.kind === 'highScore') {
-    return { kind: 'highScore', best: better(gameId, a.best, b.best) };
+    const rankedBest = betterOf(
+      gameId,
+      RankedResults.ofRecord(a).best,
+      RankedResults.ofRecord(b).best,
+    );
+    return RankedResults.canonical({
+      kind: 'highScore',
+      best: better(gameId, a.best, b.best),
+      ranked: rankedBest === undefined ? {} : { best: rankedBest },
+    });
   }
   if (a.kind === 'levels' && b.kind === 'levels') {
-    const levels: Record<string, LevelAttempt> = {};
-    for (const id of [...new Set([...Object.keys(a.levels), ...Object.keys(b.levels)])].sort()) {
-      const left = a.levels[id];
-      const right = b.levels[id];
-      levels[id] =
-        left === undefined || right === undefined
-          ? structuredClone((left ?? right) as LevelAttempt)
-          : better(gameId, left, right);
-    }
-    return { kind: 'levels', levels };
+    return RankedResults.canonical({
+      kind: 'levels',
+      levels: mergeLevels(gameId, a.levels, b.levels),
+      ranked: {
+        levels: mergeLevels(
+          gameId,
+          RankedResults.ofLevels(a).levels,
+          RankedResults.ofLevels(b).levels,
+        ),
+      },
+    });
   }
   throw new Error('The sections of one topology have different shapes');
 }
@@ -70,7 +107,8 @@ function consolidateSections(gameId: GameId, a: Section, b: Section): Section {
 /**
  * Consolidation of the progress (RN-COM-83, 84; D-49; the reference is `check_contracts.py`, ARQ-S-03): the
  * levels completed are the union, the record is the maximum, and the best attempt of each level is the better of
- * the two according to the criterion of the variant, taken whole. It only improves, it does not depend on the
+ * the two according to the criterion of the variant, taken whole. The results without powers are combined apart
+ * with the same rule (RN-COM-116). It only improves, it does not depend on the
  * order of the arguments, and combining the same progress again changes nothing, so it is safe to send only what
  * changed and to retry. It never changes its arguments and does not share objects with them.
  */
@@ -86,7 +124,7 @@ export const ProgressConsolidator = {
       const right = b.sections[topology];
       sections[topology] =
         left === undefined || right === undefined
-          ? structuredClone((left ?? right) as Section)
+          ? RankedResults.canonical(structuredClone((left ?? right) as Section))
           : consolidateSections(a.gameId, left, right);
     }
     return { gameId: a.gameId, sections };

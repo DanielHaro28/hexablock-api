@@ -29,6 +29,8 @@ docs/
     ├── 01-GLOSARIO.md                     [compartido]
     ├── 02-RN-NIVELES.md                   [compartido]
     ├── 02-RN-CUENTA-PROGRESO-RANKING.md   [compartido]
+    ├── 02-RN-ECONOMIA.md                  [compartido] miel, saldo y sincronización de los gastos
+    ├── 02-RN-TIENDA.md                    [compartido] catálogo y compras
     ├── 03-REQUISITOS.md                   RF y RNF de la API
     ├── 04-HISTORIAS.md                    historias de la API
     └── 05-TRAZABILIDAD.md                 enunciado → RF → HU → RN → pruebas (API)
@@ -44,7 +46,7 @@ Fuera de `docs/`: `CLAUDE.md` y `.claude/` (configuración de Claude Code, paso 
 - **Seguridad:** nada que no pueda ser público. Ni secretos, ni correos, ni datos de cuentas: los secretos van en el environment `production` de GitHub.
 
 **Lo que no está aquí:**
-- Las **reglas de juego** (variantes y topologías) viven solo en `hexablock-app`, porque el backend no ejecuta partidas. El backend solo necesita las reglas de **niveles** y de **cuenta, progreso y ranking**, que están compartidas.
+- Las **reglas de juego** (variantes y topologías) viven solo en `hexablock-app`, porque el backend no ejecuta partidas. El backend solo necesita las reglas de **niveles**, de **cuenta, progreso y ranking**, de **economía** y de la **tienda**, que están compartidas. Los poderes y los modificadores son reglas de partida: viven en `hexablock-app` (`02-RN-PODERES.md`, `02-RN-MODIFICADORES.md`); la API solo guarda el resultado sin poderes (RN-COM-116).
 - Las **decisiones abiertas** del proyecto viven solo en `hexablock-app/docs/PENDIENTES.md`; las tareas son Issues (D-69).
 - Las decisiones que solo afectan a la app (reglas internas de las variantes y motor genérico) están en `hexablock-app/docs/DECISIONES.md`.
 

@@ -14,6 +14,7 @@ import { LeaderboardModule } from './modules/leaderboard/leaderboard.module.js';
 import { LevelsModule } from './modules/levels/levels.module.js';
 import { ProgressModule } from './modules/progress/progress.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { WalletModule } from './modules/wallet/wallet.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 const ONE_MINUTE_MS = 60_000;
@@ -53,6 +54,7 @@ const ONE_MINUTE_MS = 60_000;
     ProgressModule,
     LeaderboardModule,
     LevelsModule,
+    WalletModule,
     HealthModule,
   ],
   // Order matters: the rate limit runs first, so requests without a valid token are counted too; then the JWT
