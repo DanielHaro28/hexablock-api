@@ -13,8 +13,8 @@ describe('D-61 · the copy of the levels bundled in the app', () => {
     // Act
     await copy.whenEveryLevelOfTheCopyIsValidated();
 
-    // Assert: the 30 levels of D-61, each with its own id
-    copy.thenTheValidLevelsAre(30);
+    // Assert: the 33 levels of D-61, each with its own id
+    copy.thenTheValidLevelsAre(33);
     copy.thenEachLevelHasItsOwnId();
   });
 });
