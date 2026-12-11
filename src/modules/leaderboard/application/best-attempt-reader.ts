@@ -19,7 +19,8 @@ export interface RankedRow {
 
 /**
  * Read-only port of the best attempts (ARQ-03-API §6, I of SOLID): `leaderboard` reads what `progress` writes and
- * cannot change it. The adapter orders with the criteria of the policy, so the positions are the ones the domain
+ * cannot change it. It reads only the results without powers (RN-COM-100, 116): a player whose result in the scope
+ * was only reached with powers is not in the ranking. The adapter orders with the criteria of the policy, so the positions are the ones the domain
  * defines; it only reads the public name of a user, never the email (RN-COM-106, SEC-API-03).
  */
 export interface IBestAttemptReader {

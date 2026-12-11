@@ -54,10 +54,10 @@ flowchart TB
 
 | Contenedor | Tecnología | Expuesto | Datos que guarda |
 |---|---|---|---|
-| App | Flutter + Dart 3 | — | Progreso por perfil, niveles descargados, cola de sincronización (Drift); ajustes (`shared_preferences`); JWT (almacenamiento seguro) |
+| App | Flutter + Dart 3 | — | Progreso por perfil, niveles descargados, cola de sincronización, historial de gastos y último saldo (Drift); ajustes (`shared_preferences`); JWT (almacenamiento seguro) |
 | Proxy | Caddy | 80/443 | Certificados TLS |
 | API | NestJS (Node LTS) | Solo a través de Caddy | — (sin estado: escala reiniciando el contenedor) |
-| Base de datos | PostgreSQL | **No** | Usuarios, progreso consolidado, mejores intentos, niveles |
+| Base de datos | PostgreSQL | **No** | Usuarios, progreso consolidado, mejores intentos, niveles, historial de gastos de miel |
 
 ## 3. Quién es dueño de qué
 
@@ -71,6 +71,10 @@ flowchart TB
 | **Validación de niveles** | API: estructural; app: estructural y **geométrica** | Validar que una pieza es una rotación de su forma requiere las topologías, que viven solo en la app (D-19, 19-11) |
 | **Identidad y sesión** | **La API** emite el JWT; la app lo guarda en almacenamiento seguro | SEC-API-02, SEC-MOB-01 |
 | **Contrato** entre app y API | **`openapi.yaml`** y JSON Schema, fuente única en `hexablock-api/docs/contracts/` | Paso 5 (D-23); la app guarda una copia idéntica |
+| **Saldo e inventario** de miel de una cuenta | **La API** (fuente de verdad); el teléfono guarda una copia para jugar sin conexión | Al cambiar de teléfono se recuperan (RN-ECO-02, D-263) |
+| **Miel ganada** | **Ambos** calculan la misma función del progreso (`RewardPolicy`), con la misma configuración y los mismos ejemplos `E-ECO-*`; con cuenta, manda la del servidor | El teléfono nunca la envía (RN-ECO-10, 31) |
+| **Historial de gastos** | **El teléfono** escribe cada entrada primero; la API las guarda por id y valida cada una | RN-ECO-20, 30, 33 |
+| **Catálogo de la tienda** y **configuración de economía** | **La app** (fuente, en `app/assets/shop/` y `app/assets/economy/`); la API guarda una copia idéntica para validar | Como los niveles incluidos (D-61, D-269, RN-TND-02) |
 
 ## 4. Comunicación
 
@@ -155,6 +159,37 @@ sequenceDiagram
     APP->>APP: validar todo (incluida la geométrica) y guardar los válidos
 ```
 
+### 5.4 Gastar miel y sincronizar el saldo
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as App (UI)
+    participant UC as Caso de uso (app)
+    participant L as Drift (app)
+    participant API as API
+    participant DB as PostgreSQL
+    UI->>UC: usar un poder o comprar un artículo
+    UC->>L: escribir la entrada de gasto (id UUID, pendiente) en la misma transacción
+    UC-->>UI: saldo local actualizado (funciona sin conexión)
+    alt hay conexión y sesión válida (después de enviar el progreso)
+        UC->>API: POST /v1/me/wallet/spends (lote de entradas pendientes, JWT)
+        API->>DB: guardar cada entrada por id (una repetida no se duplica)
+        API->>API: validar cada entrada contra el catálogo (RN-ECO-33)
+        API->>API: miel ganada = RewardPolicy(progreso que tiene de la cuenta)
+        API-->>UC: aceptada o rechazada por entrada + saldo, ganada, gastada e inventario
+        UC->>L: quitar la marca de las aceptadas, borrar las rechazadas y guardar el saldo
+    else sin conexión o sesión vencida
+        UC-->>UI: las entradas esperan en la cola (RN-ECO-30)
+    end
+    Note over UI,API: Al iniciar sesión en otro teléfono
+    UC->>API: GET /v1/me/wallet
+    API-->>UC: saldo, ganada, gastada, inventario e historial
+    UC->>L: juntar el historial por id y guardar el saldo (RN-ECO-34)
+```
+
+El teléfono **nunca envía miel ganada**: solo gastos. El servidor la calcula con el progreso que ya recibió (§5.1), por eso los gastos se envían después del progreso (RN-ECO-31). Dos teléfonos sin conexión juntan sus historiales por id, y el saldo puede quedar negativo (RN-ECO-32). El invitado guarda su historial en el teléfono y lo importa con su progreso (RN-ECO-35).
+
 ## 6. Decisiones de esta vista
 
 Las decisiones están en `docs/DECISIONES.md` de cada repo (D-67). Los IDs propios de esta vista se conservan:
@@ -166,3 +201,5 @@ Las decisiones están en `docs/DECISIONES.md` de cada repo (D-67). Los IDs propi
 | ARQ-S-03 | `DECISIONES.md` (consolidación en Dart y TypeScript con ejemplos compartidos; confirmada el 20-11) |
 | ARQ-S-04 | D-48 y D-49 (sincronización incremental y descarga de niveles por cursor) |
 | ARQ-S-05 | D-23 (contrato con fuente única en `hexablock-api`) |
+
+Las filas de la miel en §3 y el flujo de §5.4 vienen de D-263 (el servidor guarda el saldo y el teléfono solo envía los gastos) y D-269 (catálogo incluido en la app con copia en la API).

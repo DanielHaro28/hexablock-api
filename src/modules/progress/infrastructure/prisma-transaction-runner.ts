@@ -51,12 +51,19 @@ function unitOfWork(tx: Prisma.TransactionClient): ProgressUnitOfWork {
 
     async saveBestAttempts(userId: string, attempts: readonly BestAttemptRecord[]): Promise<void> {
       for (const attempt of attempts) {
+        const { ranked } = attempt;
         const columns = {
           stars: attempt.stars ?? null,
           timeMs: attempt.timeMs ?? null,
           moves: attempt.moves ?? null,
           score: attempt.score ?? null,
           achievedAt: new Date(attempt.achievedAt),
+          // The result without powers, or all null: the ranking reads only these (RN-COM-100, 116)
+          rankedStars: ranked?.stars ?? null,
+          rankedTimeMs: ranked?.timeMs ?? null,
+          rankedMoves: ranked?.moves ?? null,
+          rankedScore: ranked?.score ?? null,
+          rankedAchievedAt: ranked === null ? null : new Date(ranked.achievedAt),
         };
         await tx.bestAttempt.upsert({
           where: {

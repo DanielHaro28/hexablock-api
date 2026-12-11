@@ -1,13 +1,25 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
 import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
 
+/**
+ * The values of one result as `best_attempts` keeps them: the columns its variant fills (the strategy of the
+ * variant, api #93) and the instant.
+ */
+export interface ResultColumns extends BestAttemptColumns {
+  readonly achievedAt: string;
+}
+
 /** A best attempt as it is stored in `best_attempts`: one per user, variant, topology and level (`''` for a record). */
-export interface BestAttemptRecord extends BestAttemptColumns {
+export interface BestAttemptRecord extends ResultColumns {
   readonly gameId: GameId;
   readonly topology: string;
   /** The level, or the empty string for the record of a variant without levels. */
   readonly levelId: string;
-  readonly achievedAt: string;
+  /**
+   * The result without powers, the only one the ranking reads (RN-COM-100, 116), or `null` when the level was
+   * completed only with powers or the record was only reached with them.
+   */
+  readonly ranked: ResultColumns | null;
 }
 
 /** What a sync does inside its transaction. Every call uses the same transaction. */

@@ -2,20 +2,27 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hexablock-api.example/contracts/schemas/progress.schema.json",
   "title": "Progress",
-  "description": "Progress of one user in one variant (D-27, D-45, D-49). One entry per user and gameId with one section per topology. Each section has one of two shapes, chosen by the progress model of the variant: 'highScore' (Hexa Lines, Hexa Merge) or 'levels' (Hexa Fit, Hexa Sort). In a sync request a section may hold only the results that changed (RN-COM-86); merging is safe because consolidation is order-independent and idempotent (RN-COM-84).",
+  "description": "Progress of one user in one variant (D-27, D-45, D-49). One entry per user and gameId with one section per topology. Each section has one of two shapes, chosen by the progress model of the variant: 'highScore' (Hexa Lines, Hexa Merge) or 'levels' (Hexa Fit, Hexa Sort). In a sync request a section may hold only the results that changed (RN-COM-86); merging is safe because consolidation is order-independent and idempotent (RN-COM-84). A section may also carry 'ranked', its results without powers (RN-COM-116), the only ones the rankings use (RN-COM-100).",
   "$ref": "#/$defs/gameProgress",
   "$defs": {
+    "highScoreBest": {
+      "type": "object",
+      "properties": {
+        "score": { "type": "integer", "minimum": 0 },
+        "achievedAt": { "$ref": "common.schema.json#/$defs/dateTime" }
+      },
+      "required": ["score", "achievedAt"],
+      "additionalProperties": false
+    },
     "highScoreSection": {
       "type": "object",
       "properties": {
         "kind": { "const": "highScore" },
-        "best": {
+        "best": { "$ref": "#/$defs/highScoreBest" },
+        "ranked": {
+          "description": "The record without powers (RN-COM-116). Without 'best', no game without powers reached a record yet. When 'ranked' is left out, the record is also the record without powers: that is how the progress of an app without powers reads (before powers every result was without them), and the server leaves it out when both are the same.",
           "type": "object",
-          "properties": {
-            "score": { "type": "integer", "minimum": 0 },
-            "achievedAt": { "$ref": "common.schema.json#/$defs/dateTime" }
-          },
-          "required": ["score", "achievedAt"],
+          "properties": { "best": { "$ref": "#/$defs/highScoreBest" } },
           "additionalProperties": false
         }
       },
@@ -45,17 +52,25 @@
       "required": ["moves", "score", "achievedAt"],
       "additionalProperties": false
     },
+    "fitLevels": {
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^fit-" },
+      "additionalProperties": { "$ref": "#/$defs/fitAttempt" },
+      "maxProperties": 1000
+    },
+    "sortLevels": {
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^sort-" },
+      "additionalProperties": { "$ref": "#/$defs/sortAttempt" },
+      "maxProperties": 1000
+    },
     "fitSection": {
       "description": "A level is completed if it appears in 'levels'. In a sync request the map may hold only the levels that changed.",
       "type": "object",
       "properties": {
         "kind": { "const": "levels" },
-        "levels": {
-          "type": "object",
-          "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^fit-" },
-          "additionalProperties": { "$ref": "#/$defs/fitAttempt" },
-          "maxProperties": 1000
-        }
+        "levels": { "$ref": "#/$defs/fitLevels" },
+        "ranked": { "$ref": "#/$defs/rankedFitLevels" }
       },
       "required": ["kind", "levels"],
       "additionalProperties": false
@@ -64,14 +79,24 @@
       "type": "object",
       "properties": {
         "kind": { "const": "levels" },
-        "levels": {
-          "type": "object",
-          "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^sort-" },
-          "additionalProperties": { "$ref": "#/$defs/sortAttempt" },
-          "maxProperties": 1000
-        }
+        "levels": { "$ref": "#/$defs/sortLevels" },
+        "ranked": { "$ref": "#/$defs/rankedSortLevels" }
       },
       "required": ["kind", "levels"],
+      "additionalProperties": false
+    },
+    "rankedFitLevels": {
+      "description": "The best attempt without powers of each level (RN-COM-116); every level here is also in 'levels' of the section (the server answers 400 if not). A level of 'levels' that is not here was completed only with powers. When 'ranked' is left out, every best attempt of 'levels' is also the one without powers: that is how the progress of an app without powers reads (before powers every result was without them), and the server leaves it out when both are the same.",
+      "type": "object",
+      "properties": { "levels": { "$ref": "#/$defs/fitLevels" } },
+      "required": ["levels"],
+      "additionalProperties": false
+    },
+    "rankedSortLevels": {
+      "description": "Like 'rankedFitLevels', with Hexa Sort attempts.",
+      "type": "object",
+      "properties": { "levels": { "$ref": "#/$defs/sortLevels" } },
+      "required": ["levels"],
       "additionalProperties": false
     },
     "sections": {

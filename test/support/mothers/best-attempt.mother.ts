@@ -1,5 +1,8 @@
 import type { RankingScope } from '../../../src/modules/leaderboard/application/best-attempt-reader.js';
-import type { BestAttemptRecord } from '../../../src/modules/progress/application/transaction-runner.js';
+import type {
+  BestAttemptRecord,
+  ResultColumns,
+} from '../../../src/modules/progress/application/transaction-runner.js';
 import { FIFTH_GAME_ID } from '../fifth-variant-ranking.js';
 import type { StoredResult } from '../in-memory-best-attempt-reader.js';
 
@@ -126,9 +129,13 @@ export class BestAttemptMother {
     return BestAttemptMother.of(player, scope, { stars, timeMs, moves, score });
   }
 
-  /** A best attempt as a sync saves it: by default the Hexa Fit level `fit-hex-001`, with 3 stars. */
+  /**
+   * A best attempt as a sync saves it: by default the Hexa Fit level `fit-hex-001`, with 3 stars. Unless the test
+   * names `ranked`, it was reached without powers, so its result without powers is the same (RN-COM-116).
+   */
   static saved(changes: Partial<BestAttemptRecord> = {}): BestAttemptRecord {
-    return {
+    const { ranked, ...values } = changes;
+    const result: Omit<BestAttemptRecord, 'ranked'> = {
       gameId: 'hexa-fit',
       topology: 'hex',
       levelId: 'fit-hex-001',
@@ -136,16 +143,32 @@ export class BestAttemptMother {
       timeMs: 1000,
       moves: 3,
       achievedAt: '2026-11-10T14:00:00Z',
-      ...changes,
+      ...values,
     };
+    return { ...result, ranked: ranked === undefined ? columnsOf(result) : ranked };
   }
 
-  /** The record of Hexa Lines as a sync saves it: the variant has no levels, so the level id is empty. */
+  /**
+   * The record of Hexa Lines as a sync saves it: the variant has no levels, so the level id is empty. Unless the
+   * test names `ranked`, the record was reached without powers, so it is also the record without powers.
+   */
   static savedRecord({
     score = 1240,
     achievedAt = '2026-11-12T18:30:00Z',
-  }: { score?: number; achievedAt?: string } = {}): BestAttemptRecord {
-    return { gameId: 'hexa-lines', topology: 'hex', levelId: '', score, achievedAt };
+    ranked,
+  }: {
+    score?: number;
+    achievedAt?: string;
+    ranked?: ResultColumns | null;
+  } = {}): BestAttemptRecord {
+    return {
+      gameId: 'hexa-lines',
+      topology: 'hex',
+      levelId: '',
+      score,
+      achievedAt,
+      ranked: ranked === undefined ? { score, achievedAt } : ranked,
+    };
   }
 
   private static of(
@@ -155,4 +178,14 @@ export class BestAttemptMother {
   ): StoredResult {
     return { scope, userId, displayName: name, achievedAt, ...values };
   }
+}
+
+/** The values of a result, without the variant, topology and level it belongs to. */
+function columnsOf(result: Omit<BestAttemptRecord, 'ranked'>): ResultColumns {
+  const { stars, timeMs, moves, score, achievedAt } = result;
+  return Object.fromEntries(
+    Object.entries({ stars, timeMs, moves, score, achievedAt }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  ) as unknown as ResultColumns;
 }

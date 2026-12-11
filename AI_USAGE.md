@@ -802,17 +802,6 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y pidió tres cambios, que se hicieron: `MetricsAspect` protege sus medidas como `LoggingAspect` protege sus líneas (una métrica que falla no cambia la respuesta ni el error; dos pruebas nuevas), el comentario de `LeaderboardModule` dice qué queda bajo caché y qué se mide, y `AspectsModule` exporta el único `CLOCK` de la API. Las pruebas las escribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Una revisión con los subagentes de arquitectura y seguridad, antes de abrir el PR, encontró que las expresiones regulares del `Redactor` tardaban segundos con un texto de 50 kB y que la redacción corría aunque producción no escribiera la línea: un solo `PUT /v1/me/progress` podía bloquear la API (SEC-API-04). Se corrigió con repeticiones acotadas, un tope de 512 caracteres por texto, redacción solo si la línea se escribe y una prueba de tiempo. También pidió una prueba de que cada caso de uso quede envuelto: sin ella, quitar un aspecto de un módulo no rompía nada |
 
-### IA-230 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
-
-| Campo | Contenido |
-|---|---|
-| Fecha | 09-12-2026 |
-| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
-| Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
-| Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
-| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
-| Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
-
 ### IA-231 · Pruebas de integración de la API con la arquitectura de pruebas del curso (api #85, T-20) — solo API
 
 | Campo | Contenido |
@@ -835,6 +824,39 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | @DanielHaro28 revisó el PR y propuso sacar a una base común lo que se repite en las cinco Testing APIs HTTP (constantes, `ProblemBody`, la firma de tokens y el ciclo `start`/`reset`/`close`); queda para un PR de refactorización aparte. Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
 | Lecciones | Unir la rama de integración con la de e2e chocó en `eslint.config.js`, donde las dos agregaban su regla en el mismo lugar, y la primera resolución dejó un bloque sin cerrar; lo detectó Prettier y se corrigió en el commit siguiente. Al migrar apareció una dependencia oculta entre pruebas (*throttling*) que el orden fijo de Jest escondía |
 
+### IA-249 · Pruebas unitarias de la API con la arquitectura de pruebas del curso (api #84, T-19) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 09-12-2026 (era IA-230: ese número ya lo usaba HF-01 en la app, y IA-237 lo usa API-08) |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`); la migración se repartió en tres subagentes del mismo modelo, uno por grupo de módulos, sobre archivos separados |
+| Prompt | El mismo de IA-229: «@Dave• faltan la arquitectura buena de pruebas + aspectos en el lado de la API», con el alcance que eligió @DavidCR20 (los cuatro Issues, en orden) |
+| Resultado | **Testing API** (`test/support/api/`): `AuthTestApi`, `TokenTestApi`, `AuthGuardTestApi`, `HealthTestApi`, `CacheTestApi`, `LevelsTestApi`, `BundledLevelsTestApi`, `BundledLevelFilesTestApi`, `LevelValidationTestApi`, `ProgressTestApi`, `ProgressSchemaTestApi` y `LeaderboardTestApi`. **Mothers** (`test/support/mothers/`): `UserMother`, `LevelMother`, `ProgressMother` y `BestAttemptMother`. **Pruebas:** 23 archivos de `test/unit/` migrados; las funciones puras siguen directas (excepción de D-231). Antes y después: 467 pruebas unitarias con los mismos nombres e IDs, y la misma cobertura (99,2 % de líneas). **CI:** regla de ESLint que prohíbe `new …UseCase(` en `test/unit/**/*.spec.ts`. **Documentos:** ESTRATEGIA-PRUEBAS §4 (los nombres reales de los dobles) y §5.1, y `.claude/rules/tests.md` |
+| Modificaciones del equipo | @DanielHaro28 revisó el PR sin pedir cambios; solo pidió vigilar que `ProgressTestApi` no crezca demasiado (dividirla en lectura y sincronización si hace falta). Las pruebas las reescribió la IA y falta la revisión de una persona (D-59) |
+| Lecciones | Repartir por módulo con dueños fijos de cada Mother (`LevelMother` para niveles, `ProgressMother` y `BestAttemptMother` para progreso) evitó choques entre los subagentes en el mismo árbol. Para mantener un solo `when…` por prueba, lo que antes se ejecutaba dos veces en el *Act* (una sincronización anterior, una llamada que llena la caché) pasó a un `given…` que la Testing API corre antes. Contar las pruebas por archivo antes y después, y comparar la lista ordenada de nombres, fue la forma de demostrar que no se perdió ninguna |
+
+### IA-252 · Login, registro y ranking con un token vencido (api #88, H-09) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Opus 5.5) |
+| Prompt | «Toma los issues sin asignar» (api #88 entre ellos) |
+| Resultado | 4 pruebas e2e: con un token vencido o con la firma alterada, `POST /v1/auth/login` responde 200 y `POST /v1/auth/register` 201, como sin cabecera (las versiones de la app anteriores a hexablock-app#287 lo mandan, D-237). `AccountHttpTestApi` manda en sus `POST` la cabecera `Authorization` de la prueba. El contrato dice en `getLeaderboard` que un token inválido o vencido se ignora, sin `me` y sin 401 (SEC-MOB-04), copiado a la app (`/paired-change`). La API no cambia |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | Lo que un cliente viejo manda también es parte del contrato: una ruta pública debe ignorar un token que ya no sirve |
+
+### IA-253 · Una base común para los Testing APIs HTTP (seguimiento de api #92, T-21) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Opus 5.5), con un subagente para el refactor |
+| Prompt | Lo que se le prometió a @DanielHaro28 en la revisión de #92: una base común para los Testing APIs HTTP de `test/support/api/` |
+| Resultado | `HttpTestApi`, la clase base abstracta de los 6 Testing APIs HTTP (cuenta, ranking, niveles, plataforma, progreso y registro de casos de uso). Reúne la app, la base de prueba, el verificador del contrato, la última respuesta, `thenTheAnswerIs`/`thenTheProblemIs`/`thenTheProblemCodeIs` y la cola de pasos `given…`. −406/+290 líneas, sin cambiar ninguna prueba. e2e 213/213 y unitarias como antes (las 4 de `deploy-script.spec.ts` fallan solo en Windows) Al integrarlo con `main` (10-12) se pasaron también a la base `WalletHttpTestApi`, que llegó con ECO-03, y el paso nuevo de ECO-04 en `LeaderboardHttpTestApi`. |
+| Modificaciones del equipo | Revisión del diff de la clase base por @DavidCR20 antes de abrir el PR |
+| Lecciones | Lo que no se repite igual (cómo cada API consigue sus tokens y arranca la app) se queda en cada Testing API: forzarlo a la base la haría más difícil de leer |
+
 ### IA-254 · OCP por variante en `progress` (api #93, 1/5) — solo API
 
 | Campo | Contenido |
@@ -842,7 +864,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Fecha | 10-12-2026 |
 | Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
 | Prompt | Subtarea 1 de 5 del Issue api #93 (PR apilados, D-137): quitar de `progress` los `switch`/`if` por variante con `IProgressVariantStrategy` y `ProgressVariantRegistry`, aplicar y registrar D-260 y D-261 (elegidas por @DavidCR20), y probar una 5.ª variante sintética |
-| Resultado | **Dominio:** `IProgressVariantStrategy` (`sortKey`, `isPlausible`, `toBestAttemptColumns`, `acceptsAnyTopology`) con `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`; `ProgressVariantRegistry` con `satisfies Record<GameId, …>`; `GameId` sale de la lista cerrada `GAME_IDS` (sin `HIGH_SCORE_GAMES` ni `LEVEL_GAMES`). `ProgressConsolidator` pasa a ser una clase con el registro, y `PlausibilityPolicy` recibe el registro en lugar de los topes (los topes van en las estrategias). **Caso de uso:** `SyncProgressUseCase` pide la estrategia de la variante para RN-COM-75 y para las columnas de `best_attempts`; sin `if` por `gameId`. **Capa 4:** el registro es el proveedor `PROGRESS_VARIANTS` de `ProgressModule`. **Pruebas:** unitarias de cada estrategia y del registro (incluida una que no compila si falta una variante, con `@ts-expect-error`), y una 5.ª variante sintética (`FifthVariantStrategy` en `test/support/`) que usan el consolidador, la política y la sincronización sin cambiar código. **Documentos:** D-260 y D-261 en `DECISIONES.md`, ARQ-03-API §3, §5 y §6, y los dos diagramas de clases |
+| Resultado | **Dominio:** `IProgressVariantStrategy` (`sortKey`, `isPlausible`, `toBestAttemptColumns`, `acceptsAnyTopology`) con `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`; `ProgressVariantRegistry` con `satisfies Record<GameId, …>`; `GameId` sale de la lista cerrada `GAME_IDS` (sin `HIGH_SCORE_GAMES` ni `LEVEL_GAMES`). `ProgressConsolidator` pasa a ser una clase con el registro, y `PlausibilityPolicy` recibe el registro en lugar de los topes (los topes van en las estrategias). **Caso de uso:** `SyncProgressUseCase` pide la estrategia de la variante para RN-COM-75 y para las columnas de `best_attempts`; sin `if` por `gameId`. **Capa 4:** el registro es el proveedor `PROGRESS_VARIANTS` de `ProgressModule`. **Pruebas:** unitarias de cada estrategia y del registro (incluida una que no compila si falta una variante, con `@ts-expect-error`), y una 5.ª variante sintética (`FifthVariantStrategy` en `test/support/`) que usan el consolidador, la política y la sincronización sin cambiar código. **Documentos:** D-260 y D-261 en `DECISIONES.md`, ARQ-03-API §3, §5 y §6, y los dos diagramas de clases Al integrarlo con `main` (10-12), las estrategias quedaron también debajo del resultado sin poderes de ECO-04 (RN-COM-116): el consolidador, la política y las columnas de `best_attempts` usan la estrategia para el resultado y para su `ranked`. |
 | Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
 | Lecciones | El Issue proponía centralizar RN-COM-75 en `levels`; eso obligaba a importar entre módulos, y el equipo prefirió repetir el rasgo en cada estrategia (D-260). Con `GameId` cerrado, la 5.ª variante de la prueba solo se puede simular con un *cast*: es la contracara de que el compilador exija registrar una variante real (D-261) |
 
@@ -856,6 +878,83 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | **Dominio:** `IRankingVariantStrategy` (`global`, `level?`, `acceptsAnyTopology`) y `RankingPolicyRegistry` (`for`, `policyFor`) en `ranking-policy-registry.ts`, con `satisfies Record<GameId, …>`; se conservan `EndlessRanking`, `LevelsGlobalRanking`, `FitLevelRanking` y `SortLevelRanking`, y `CriteriaRanking` se exporta para que una variante nueva defina su orden. Una variante sin ranking por nivel sigue respondiendo `ValidationError` con `not-allowed` en `/levelId`. **Casos de uso:** `GetLeaderboardPageUseCase` y `GetLeaderboardUseCase` reciben el registro; RN-COM-75 sale de `acceptsAnyTopology` y no de `gameId === 'hexa-sort'`; `leaderboard` no importa las estrategias de `progress`. **Capa 4:** el registro es el proveedor `RANKING_POLICIES` de `LeaderboardModule`. **Pruebas:** unitarias del registro (cada `GameId` con política global, solo Fit y Sort con política de nivel, `not-allowed` en Lines y Merge, solo Sort acepta `any`, una que no compila si falta una variante con `@ts-expect-error`), un nivel `any` de Hexa Fit que da 404, y una 5.ª variante sintética (`test/support/fifth-variant-ranking.ts`) que `GetLeaderboardUseCase` ordena sin cambiar código. **Documentos:** ARQ-03-API §3, §4, §5 y §6, y los dos diagramas de clases (sin decisiones nuevas) |
 | Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
 | Lecciones | Las políticas no guardan estado, así que el registro las crea una vez y las variantes las comparten, en lugar de crear una por petición como el Factory Method. Para que la 5.ª variante tenga un orden propio hubo que exportar `CriteriaRanking`, que antes era interna del archivo |
+
+### IA-259 · Módulos de poderes, miel, tienda y modificadores — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`), con dos subagentes para la arquitectura y los requisitos |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Monta el prototipo en el repo y crea los módulos de todo esto (economía, tienda, poderes, modificadores, el quinto juego), súper detallados, guiándote por cómo están escritas las reglas, la arquitectura y las capas, para que sirvan de instrucción a los agentes y al equipo. Completa los documentos que ya existen. Todo está aprobado menos el quinto juego, que queda abierto para que Daniel y Diana opinen. Haz un README con el plan y divide los issues entre los tres» |
+| Resultado | Reglas nuevas `02-RN-ECONOMIA`, `02-RN-TIENDA` (compartidas), `02-RN-PODERES`, `02-RN-MODIFICADORES` y el §14/§15 de cada variante, con ejemplos verificados con `tools/reference-sim/`; D-262 a D-271 cerradas y D-272, D-273 abiertas; ARQ-00 a ARQ-04, `EXTENSIBILITY.md` §5 a §8, requisitos, historias y trazabilidad; plan, quinto juego y prototipo en `docs/plan/poderes-y-miel/`; `.claude/rules/powers-economy.md`. En la API, ECO-03, ECO-04 y pruebas pendientes (`it.todo`) para los ejemplos compartidos |
+| Modificaciones del equipo | @DavidCR20 decidió en la sesión: la cartera vive en el servidor (no solo en el teléfono, para no perderla al cambiar de teléfono), el servidor calcula la miel ganada, una partida con poderes no cuenta para el ranking, todo antes del 14-12, y Derretir en vez de la Pista de Fit, porque la Pista mostraba la solución (RN-HF-13). Falta la revisión de @DanielHaro28 y @dicpc |
+| Lecciones | Los poderes «sin efecto en el tablero» (Ojo, Reloj) chocaban con «un poder es un movimiento con historial»: se resolvió con RN-POD-03 y `PowerSpec.changesBoard`. El CI de la API exige una prueba por ejemplo compartido, así que los ejemplos nuevos necesitan `it.todo` hasta su Issue |
+
+### IA-260 · ECO-01 (1/2): tipos y puertos de la miel en la capa 2 — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`), con un subagente (Sonnet) como revisor de arquitectura |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Arranca con el primer PR de ECO-01 (tipos y puertos de la miel). Procede con lo recomendado siempre que no rompa nada, no afecte el funcionamiento de la app, respete las reglas del repo y no deje deuda técnica: respeta la arquitectura y construye capa por capa» |
+| Resultado | ECO-01 (#316), PR 1 de 2, solo capa 2: `EconomyConfig` (`LevelReward`, `RecordReward`, logros), `RewardPolicy` → `Earnings`, `ShopCatalog` y `ShopItem`, `SpendEntry`, `Wallet` y `WalletSnapshot`; puertos `ISpendLedgerRepository`, `IWalletSnapshotRepository`, `IEconomyConfig` e `IShopCatalog`. Mothers `EconomyMother`, `ShopMother` y `SpendEntryMother`, y `LevelMother` con su sección `variant`. Pruebas de E-ECO-1, 2, 4 y 5 y de las reglas que no cubren (RN-ECO-11, 14, 20 a 22, 31, 32, RN-TND-02, 03, RN-POD-10, 11, D-274). Decisión D-274 en los dos repos; ARQ-03, ESTRATEGIA-PRUEBAS §5.1 y trazabilidad al día |
+| Modificaciones del equipo | @DavidCR20 eligió la opción A de D-274 (la configuración nombra el campo del nivel, `goals` en Sort) frente a una función por variante o cambiar la tabla de D-262. ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | El plan no había visto que el progreso guardado no sabe cuántas metas tiene un nivel de Sort: apareció al leer `LevelAttempt` antes de programar, y se decidió (D-274) en vez de improvisar. La IA escribió el código antes que las pruebas, al revés de `/implement-story`: se compensó rompiendo el código a propósito (tres mutaciones) para comprobar que las pruebas fallan por la razón esperada. El revisor de arquitectura pidió renombrar el resultado a `Earnings` (se confundía con la configuración), sacar un nombre de variante de un comentario de la capa 2 y probar `WalletSnapshot` |
+
+### IA-262 · ECO-01 (2/3): archivos de economía y tienda, y la miel en Drift — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`) |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | ECO-01 (#316), PR 2 de 3: `app/assets/economy/economy.json` y `app/assets/shop/catalog.json` con las tablas de RN-ECO-11, 14, RN-POD-10, RN-PODERES §5 y el catálogo inicial de RN-TND; `EconomyConfigMapper`, `ShopCatalogMapper`, `AssetEconomyConfig` y `AssetShopCatalog`; Drift versión 3 con `spend_entries` y `wallet_snapshot`, su migración y `DriftSpendLedgerRepository` y `DriftWalletSnapshotRepository`. Pruebas con `EconomyFilesTestApi` (los archivos reales, E-ECO-1 con el `economy.json` que viaja) y `WalletStorageTestApi` (Drift en memoria), y la migración desde la versión 2. Corrige el ejemplo compartido E-ECO-2 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) y la corrección de E-ECO-2 |
+| Lecciones | Probar E-ECO-1 con la configuración real mostró que el récord de 12 850 en Lines también regala una Bomba (RN-ECO-14), y que E-ECO-2 usaba con ese perfil una Bomba «pagando su precio», cuando RN-POD-11 gasta primero el inventario. Se corrigió el ejemplo sin cambiar sus números (dos Bombas: la del regalo y una pagada). La historia pasó de 2 a 3 PR para que cada uno se pueda revisar (D-137) |
+
+### IA-265 · ECO-03 (1/2): el dominio de la cartera en la API y su contrato — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`, con un subagente para el port a TypeScript) |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | hexablock-api #103, PR 1 de 2: módulo `wallet` (dominio): `rewardOf` (port de `RewardPolicy`), `Wallet.of`, `validateSpends` (RN-ECO-33, RN-TND-03, 04, 12, 13) y los lectores de `economy.json` y `catalog.json`, copiados en `prisma/seed/`. Pruebas de E-ECO-1 a 5 y E-TND-1 a 3 (se borró `pending-examples.spec.ts`). Contrato: `GET /v1/me/wallet` y `POST /v1/me/wallet/spends` con `wallet.schema.json` y sus ejemplos. En la app, la copia del contrato y `check_shared.py` compara también las copias de la economía y del catálogo. D-277 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59), el contrato y D-277 |
+| Lecciones | El port se comparó línea a línea con el `RewardPolicy` de Dart: los mismos casos, el mismo orden de logros y el mismo error si la configuración no coincide con el progreso. Al validar los gastos se encontró que 02-RN-TIENDA decía que la compra de un artículo desconocido «queda pendiente» y RN-ECO-33 que se rechaza: D-277 deja una sola respuesta. RF-111 decía que el servidor valida con el saldo, y RN-ECO-32 dice que no: se corrigió la frase |
+
+### IA-266 · ECO-03 (2/2): la cartera en Prisma, los endpoints y sus pruebas — API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`, con un subagente para el PR 2) |
+| Prompt | La misma instrucción de @DavidCR20 que IA-265 («Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica)…»); el agente principal delegó el PR 2 de ECO-03 con el módulo `progress` como modelo |
+| Resultado | hexablock-api #103, PR 2 de 2 (cierra el Issue): tabla `spend_entries` (migración `20261210215545_add_spend_entries`, ARQ-04-API §7); `GetWalletUseCase` y `RecordSpendsUseCase` con `WalletCalculator`, los puertos `ISpendHistory`, `ISpendTransactionRunner` (bloquea la fila del usuario con `FOR UPDATE`), `IEconomySource` e `ISpendSchemaChecker`, y `ILevelCatalog.findDetailsByIds` (el `order` y la sección `variant` de los niveles jugados, D-274); `GET /v1/me/wallet` y `POST /v1/me/wallet/spends` con sus aspectos (`RecordSpends` se mide). Pruebas: unitarias de los dos casos de uso y del esquema (`WalletTestApi`, `SpendSchemaTestApi`), integración del historial y del bloqueo (`SpendStoreTestApi`) y e2e (`WalletHttpTestApi`: E-ECO-2, E-TND-3, lote repetido, otro usuario, 401 y 400) |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | La primera prueba de concurrencia (tres lotes a la vez) pasaba también sin el `FOR UPDATE`: las transacciones eran tan cortas que nunca se cruzaban. Se reemplazó por una que deja al primer lote esperando después de leer hasta que el segundo termina o espera un bloqueo, y se comprobó que falla si se quita el bloqueo. La columna `created_at` guarda milisegundos, así que la API responde `…T15:00:00.000Z` aunque el ejemplo del contrato diga `…T15:00:00Z`: es el mismo instante y las pruebas e2e comparan instantes |
+
+### IA-268 · T-29: los modificadores de los niveles en el validador de la API — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`), en un subagente |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | hexablock-api #102: el dominio del módulo `levels` valida los modificadores. Hexa Sort (RN-HS-13): `wasps`, `honeyCells` y `covered` dentro del tablero y sin repetir celda, la avispa sobre una pila inicial, la celda de miel y el panal sin pila, y una celda vacía sin contar los panales (`rn-hs-13-*`). Hexa Fit (RN-HF-14): (a) y (d) sin las piezas de sobra, una pieza de sobra sin celdas en la solución (`rn-hf-14-d`), una pieza `noRotate` en su orientación inicial (`rn-hf-14-h`, con `isTranslationOf`), (i) y `anchored` con `spare` (`rn-hf-14-anchored-spare`). Contrato: `level.schema.json` gana los campos opcionales (n de 1 a 3, nada con la topología `any`) y `check_contracts.py` prueba copias de los ejemplos con modificadores; en la app, solo la copia del contrato. Pruebas con `describe` RN-HS-13, RN-HF-14 y E-HF-7 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | Los documentos no fijaban la forma JSON de cada modificador: se eligió `{ cell, goals }` para avispas y panales (como `initialStacks`), una lista de celdas para las de miel y booleanos en cada pieza; HS-07 y HF-08 deben leer esos nombres. La regla (h) no necesita girar formas, solo trasladarlas, así que la valida también la API; en triángulos un desplazamiento impar cambia ▲ por ▼ y es un giro (RN-TRI-07), y sin una prueba para eso se habría aceptado |
+
+### IA-271 · ECO-04: el ranking solo cuenta partidas sin poderes — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (Claude Opus 5.5, `claude-opus-5-5`) |
+| Prompt | Paráfrasis fiel de @DavidCR20: «Continúa con mis tareas, respetando todo lo que te dije antes (arquitectura, capas, calidad, reglas del repo, sin deuda técnica), sin esperar mi revisión, hasta ir terminando; después dime cómo probarlo en el teléfono» |
+| Resultado | hexablock-api #104: el progreso guarda aparte el resultado sin poderes (RN-COM-116) y los rankings leen solo ese (RN-COM-100). Contrato: cada sección de `progress.schema.json` puede traer `ranked` (`{ best? }` en un récord, `{ levels }` en una sección por niveles); si no lo trae, sus resultados son también los sin poderes, así que una app sin poderes sigue funcionando y contando para el ranking, y el servidor lo deja fuera cuando es igual a los resultados. Ejemplos `ranked.progress-update.json` y `lines-ranked.progress.json`; `check_contracts.py` consolida también `ranked`. Dominio: `RankedResults` y `ProgressConsolidator` (E-COM-2 y E-COM-3 siguen pasando). Prisma: columnas `ranked_*` en `best_attempts` y la migración `20261210224146_ranked_results`, que copia los récords y mejores intentos guardados como resultados sin poderes. 30 pruebas nuevas (14 unitarias, 8 de integración y 8 e2e). En la app, solo la copia del contrato; leer `ranked` es ECO-05 |
+| Modificaciones del equipo | ⚠️ completar: falta que una persona revise las pruebas que escribió la IA (D-59) |
+| Lecciones | La app actual rechaza una sección con una clave de más (`ProgressMapper` exige dos claves), así que agregar `ranked` siempre en la respuesta la habría roto: por eso el servidor lo deja fuera cuando es igual a los resultados, y una sección sin `ranked` quiere decir «todo sin poderes», que es justo lo que pasaba antes de los poderes. Con esa misma lectura la migración no necesita tocar el JSON de `progress` |
 
 ## 4. Evaluación crítica
 
@@ -895,6 +994,8 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | El cursor de niveles aceptaba otras escrituras base64url de los mismos bytes (`MTJ` valía igual que `MTI`) | Prueba con ese alias (IA-79) | `decode` compara con la forma exacta que escribe `encode` |
 | La prueba de "la versión debe subir" no probaba la regla del caso de uso: el *fake* del repositorio también la aplicaba y quitarla no hacía fallar nada | Comprobación de mutación sobre el caso de uso (IA-82) | El *fake* no aplica la regla; el adaptador la prueba con PostgreSQL, también con dos peticiones a la vez |
 | `check-traceability.js` buscaba `describe(` en todo el texto de los `.spec.ts` y los *fixtures* de su propia prueba usaban IDs reales (`E-COM-2`, `SEC-API-01`, etc.), creando un falso positivo permanente (IA-157) | Revisión de arquitectura y seguridad antes del PR | Se ancló `DESCRIBE_CALL_RE` al inicio de línea, se cambiaron los *fixtures* a IDs sintéticos (`E-TST-*`, `SEC-*-9*`) y se añadió prueba contra falsos positivos en comentarios y cadenas |
+| La IA escribió el código de ECO-01 antes que sus pruebas, al revés de `/implement-story` §3 | La IA lo advirtió al correr las pruebas (IA-260) | Tres mutaciones del código para confirmar que las pruebas fallan por la razón esperada; las siguientes historias empiezan por las pruebas |
+| E-ECO-2 usaba, con el perfil de E-ECO-1, una Bomba pagando su precio, aunque ese perfil tiene la Bomba del logro de Lines y RN-POD-11 gasta primero el inventario | La prueba de E-ECO-1 con el `economy.json` real (IA-262) | E-ECO-2 usa dos Bombas, la del regalo y una pagada: los números no cambian |
 
 ### 4.3 Reflexión del equipo
 

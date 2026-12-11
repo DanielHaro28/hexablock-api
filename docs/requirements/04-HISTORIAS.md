@@ -5,12 +5,12 @@
 | Estado | Borrador para revisión del equipo |
 | Fecha | 2026-11-11 (v1 del 28-10-2026 por el equipo) |
 | Repositorio | `hexablock-api` (`docs/requirements/04-HISTORIAS.md`). Las historias de la app están en el mismo archivo de `hexablock-app` |
-| Relacionados | `02-RN-CUENTA-PROGRESO-RANKING.md`, `02-RN-NIVELES.md` (compartidos), `03-REQUISITOS.md`, `05-TRAZABILIDAD.md` |
+| Relacionados | `02-RN-CUENTA-PROGRESO-RANKING.md`, `02-RN-NIVELES.md`, `02-RN-ECONOMIA.md`, `02-RN-TIENDA.md` (compartidos), `03-REQUISITOS.md`, `05-TRAZABILIDAD.md` |
 
 ## Cómo se separan las historias entre repos
 
 - Las historias que tocan app y servidor (**API-01, API-02, API-03, LVL-01, TEC-04**) aparecen en **los dos repos con el mismo ID**. Cada repo tiene los criterios de su lado: aquí, los del servidor.
-- Las historias solo de servidor (**API-04, LVL-02, TEC-05, TEC-10**) están solo aquí.
+- Las historias solo de servidor (**API-04, LVL-02, TEC-05, TEC-10, ECO-03, ECO-04**) están solo aquí.
 - En GitHub se crea **un Issue por repo**, con el mismo ID en el título y la etiqueta `api`.
 
 **Formato:** Como [rol], quiero [acción], para [beneficio]. Criterios Dado / Cuando / Entonces; cada criterio se convierte en al menos una prueba. Prioridad (MoSCoW) · RF que cubre · reglas que aplica.
@@ -22,7 +22,8 @@
 | 7. Cuenta, sincronización y ranking (parte servidor) | API | 4 |
 | 8. Niveles remotos (parte servidor) | LVL | 2 |
 | 9. Historias técnicas (API) | TEC | 3 |
-| **Total** | | **9** (6 funcionales + 3 técnicas) |
+| 11. Economía (parte servidor) | ECO | 2 |
+| **Total** | | **11** (8 funcionales + 3 técnicas) |
 
 ---
 
@@ -89,6 +90,30 @@ Como administrador de contenido, quiero crear o modificar un nivel por la API, p
 - Antes de publicar, el administrador pasa el nivel por el validador de la app, que hace también la validación geométrica (RN-HF-12 f).
 
 **Must** · RF-81, RF-82 · RN-COM-70, 71, 76, RN-HF-11, 12, RN-HS-11, 12, SEC-API-05
+
+---
+
+## Épica 11 · Economía (parte del servidor)
+
+Aprobada el 10-12 (D-262 a D-271). El plan y el reparto están en `hexablock-app/docs/plan/poderes-y-miel/README.md`; la parte de la app (ECO-01, ECO-02, ECO-05) está en el `04-HISTORIAS.md` de `hexablock-app`.
+
+### ECO-03 · Guardar mi miel y lo que compré en el servidor
+Como jugador registrado, quiero que mi saldo y mi inventario vivan en el servidor, para no perderlos al cambiar de teléfono.
+- Dado que mi progreso está en el servidor, entonces `GET /v1/me/wallet` devuelve la miel ganada calculada con `RewardPolicy` (la misma configuración y los mismos ejemplos que la app), lo gastado, el saldo, el inventario y el historial (RN-ECO-10 a 14, 31, 34, E-ECO-1, E-ECO-5).
+- Dado que envío un lote de gastos, entonces cada entrada se acepta o se rechaza con su motivo; repetir un id no cambia nada (RN-ECO-20, 32, E-ECO-2, E-ECO-3).
+- Dado que una compra no coincide con el precio del catálogo o el artículo no existe, entonces esa entrada se rechaza y las demás del lote siguen (RN-TND-02 a 04, 13, E-TND-1 a 3).
+- Dado que dos teléfonos gastaron sin conexión, entonces se guardan las dos entradas y el saldo puede quedar negativo (RN-ECO-22, 32, E-ECO-3).
+- El contrato (`openapi.yaml` y su esquema) se cambia con `/paired-change`; la copia del catálogo y de la configuración de economía va en `prisma/seed/` y se compara con la de la app.
+
+**Should** · RF-111 · RN-ECO-10 a 14, 20 a 22, 30 a 36, RN-TND-02 a 04, 10 a 13
+
+### ECO-04 · Que el ranking solo cuente partidas sin poderes
+Como jugador, quiero que el ranking compare solo partidas sin poderes, para que sea justo.
+- Dado que sincronizo un resultado sin poderes, entonces el servidor lo consolida aparte, con las mismas reglas que el resto del progreso (RN-COM-83, 116).
+- Dado que consulto un ranking, entonces solo aparecen los resultados sin poderes; un nivel completado solo con poderes no aparece (RN-COM-100, 116).
+- La migración copia los récords y mejores intentos existentes como resultados sin poderes, porque antes no había poderes.
+
+**Should** · RF-112 · RN-COM-100, 116
 
 ---
 
