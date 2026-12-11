@@ -857,6 +857,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | Revisión del diff de la clase base por @DavidCR20 antes de abrir el PR |
 | Lecciones | Lo que no se repite igual (cómo cada API consigue sus tokens y arranca la app) se queda en cada Testing API: forzarlo a la base la haría más difícil de leer |
 
+### IA-254 · OCP por variante en `progress` (api #93, 1/5) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 10-12-2026 |
+| Herramienta | Claude Code (CLI) con Claude Opus 5.5 (`claude-opus-5-5`), como subagente en su propio *worktree* |
+| Prompt | Subtarea 1 de 5 del Issue api #93 (PR apilados, D-137): quitar de `progress` los `switch`/`if` por variante con `IProgressVariantStrategy` y `ProgressVariantRegistry`, aplicar y registrar D-260 y D-261 (elegidas por @DavidCR20), y probar una 5.ª variante sintética |
+| Resultado | **Dominio:** `IProgressVariantStrategy` (`sortKey`, `isPlausible`, `toBestAttemptColumns`, `acceptsAnyTopology`) con `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`; `ProgressVariantRegistry` con `satisfies Record<GameId, …>`; `GameId` sale de la lista cerrada `GAME_IDS` (sin `HIGH_SCORE_GAMES` ni `LEVEL_GAMES`). `ProgressConsolidator` pasa a ser una clase con el registro, y `PlausibilityPolicy` recibe el registro en lugar de los topes (los topes van en las estrategias). **Caso de uso:** `SyncProgressUseCase` pide la estrategia de la variante para RN-COM-75 y para las columnas de `best_attempts`; sin `if` por `gameId`. **Capa 4:** el registro es el proveedor `PROGRESS_VARIANTS` de `ProgressModule`. **Pruebas:** unitarias de cada estrategia y del registro (incluida una que no compila si falta una variante, con `@ts-expect-error`), y una 5.ª variante sintética (`FifthVariantStrategy` en `test/support/`) que usan el consolidador, la política y la sincronización sin cambiar código. **Documentos:** D-260 y D-261 en `DECISIONES.md`, ARQ-03-API §3, §5 y §6, y los dos diagramas de clases Al integrarlo con `main` (10-12), las estrategias quedaron también debajo del resultado sin poderes de ECO-04 (RN-COM-116): el consolidador, la política y las columnas de `best_attempts` usan la estrategia para el resultado y para su `ranked`. |
+| Modificaciones del equipo | ⚠️ Pendiente: revisión humana de las pruebas (D-59) |
+| Lecciones | El Issue proponía centralizar RN-COM-75 en `levels`; eso obligaba a importar entre módulos, y el equipo prefirió repetir el rasgo en cada estrategia (D-260). Con `GameId` cerrado, la 5.ª variante de la prueba solo se puede simular con un *cast*: es la contracara de que el compilador exija registrar una variante real (D-261) |
+
 ### IA-259 · Módulos de poderes, miel, tienda y modificadores — compartido
 
 | Campo | Contenido |

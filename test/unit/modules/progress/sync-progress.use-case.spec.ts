@@ -9,6 +9,7 @@ import type {
   LevelsSection,
 } from '../../../../src/modules/progress/domain/progress.js';
 import { BestAttemptMother } from '../../../support/mothers/best-attempt.mother.js';
+import { FIFTH_GAME_ID, FIFTH_SCORE_CAP } from '../../../support/fifth-variant-strategy.js';
 import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 describe('API-03 · SyncProgressUseCase', () => {
@@ -495,6 +496,82 @@ describe('API-03 · SyncProgressUseCase', () => {
 
       // Assert
       progress.thenTheCatalogWasNotAsked();
+    });
+  });
+
+  describe('D-261 · a fifth variant is registered without changing the use case (api #93)', () => {
+    it('should_store_the_better_attempt_by_the_rule_of_the_new_variant_when_it_is_registered', async () => {
+      // Arrange: the Sort rule would keep the 1 move; the fifth variant orders only by score
+      const progress = new ProgressTestApi()
+        .givenAFifthVariant()
+        .givenTheUserAlreadySynced(
+          'user-1',
+          ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 1, score: 10 } }),
+        );
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 9, score: 20 } }),
+      );
+
+      // Assert
+      progress.thenTheStoredProgressIs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { moves: 9, score: 20 } }),
+      );
+    });
+
+    it('should_reject_and_save_nothing_when_the_score_is_above_the_cap_of_the_new_variant', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': { score: FIFTH_SCORE_CAP + 1 } }),
+      );
+
+      // Assert
+      progress.thenItIsRejectedWith(ImplausibleResultError);
+      progress.thenTheSyncNeverStarted();
+    });
+
+    it('should_accept_a_level_of_topology_any_in_another_section_when_the_new_variant_allows_it (RN-COM-75)', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({ 'fifth-any-001': {} }, 'square'),
+      );
+
+      // Assert
+      progress.thenTheAnswerHasTheSection('square');
+    });
+
+    it('should_store_only_the_columns_of_the_new_variant_when_its_best_attempt_is_saved', async () => {
+      // Arrange
+      const progress = new ProgressTestApi().givenAFifthVariant();
+
+      // Act
+      await progress.whenTheUserSyncs(
+        'user-1',
+        ProgressMother.fifthVariant({
+          'fifth-any-001': { moves: 7, score: 30, achievedAt: '2026-11-20T10:00:00Z' },
+        }),
+      );
+
+      // Assert: the moves are not a column of the fifth variant, neither of the result without powers (RN-COM-116)
+      progress.thenTheBestAttemptOf('fifth-any-001', {
+        gameId: FIFTH_GAME_ID,
+        topology: 'hex',
+        levelId: 'fifth-any-001',
+        score: 30,
+        achievedAt: '2026-11-20T10:00:00Z',
+        ranked: { score: 30, achievedAt: '2026-11-20T10:00:00Z' },
+      });
     });
   });
 });

@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 import type { GameId, Section } from '../../../../src/modules/progress/domain/progress.js';
+import { PlausibilityPolicy } from '../../../../src/modules/progress/domain/plausibility-policy.js';
 import {
   DEFAULT_SCORE_CAPS,
-  PlausibilityPolicy,
-} from '../../../../src/modules/progress/domain/plausibility-policy.js';
+  ProgressVariantRegistry,
+} from '../../../../src/modules/progress/domain/progress-variant-registry.js';
 import { ProgressMother } from '../../../support/mothers/progress.mother.js';
 
 const NOW = new Date('2026-11-25T12:00:00Z');
-const policy = new PlausibilityPolicy(DEFAULT_SCORE_CAPS);
+const policy = new PlausibilityPolicy(ProgressVariantRegistry.withCaps(DEFAULT_SCORE_CAPS));
 
 /** The sections of a Hexa Fit level with these stars and date. */
 const fit = (stars: number, achievedAt = '2026-11-25T11:00:00Z') =>
@@ -60,7 +61,9 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
 
     it('should_use_the_cap_it_was_given_when_the_policy_is_configured', () => {
       // Arrange
-      const strict = new PlausibilityPolicy({ ...DEFAULT_SCORE_CAPS, 'hexa-lines': 100 });
+      const strict = new PlausibilityPolicy(
+        ProgressVariantRegistry.withCaps({ ...DEFAULT_SCORE_CAPS, 'hexa-lines': 100 }),
+      );
 
       // Act + Assert
       expect(strict.isPlausible('hexa-lines', record(100), NOW)).toBe(true);

@@ -8,6 +8,7 @@ import type {
   LevelsSection,
   SortAttempt,
 } from '../../../src/modules/progress/domain/progress.js';
+import { FIFTH_GAME_ID } from '../fifth-variant-strategy.js';
 
 const EXAMPLES = resolve(import.meta.dirname, '../../../docs/contracts/examples');
 
@@ -171,6 +172,20 @@ export class ProgressMother {
       attempts[levelId] = { ...SORT_ATTEMPT, ...values };
     }
     return { gameId: 'hexa-sort', sections: { [topology]: { kind: 'levels', levels: attempts } } };
+  }
+
+  /**
+   * Levels of the synthetic fifth variant in one topology (api #93): each one has the shape of a Sort attempt,
+   * with a score under the cap of that variant unless it names another.
+   */
+  static fifthVariant(
+    levels: Readonly<Record<string, Partial<SortAttempt>>> = { 'fifth-any-001': {} },
+    topology = 'hex',
+  ): GameProgress {
+    const underTheCap = Object.fromEntries(
+      Object.entries(levels).map(([levelId, values]) => [levelId, { score: 10, ...values }]),
+    );
+    return { ...ProgressMother.sort(underTheCap, topology), gameId: FIFTH_GAME_ID };
   }
 
   /** The sections of every part in one progress, with the variant of the first part. */

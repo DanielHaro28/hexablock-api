@@ -1,11 +1,11 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
+import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
 
-/** The values of one result as `best_attempts` keeps them: only the ones of its variant are set. */
-export interface ResultColumns {
-  readonly stars?: number;
-  readonly timeMs?: number;
-  readonly moves?: number;
-  readonly score?: number;
+/**
+ * The values of one result as `best_attempts` keeps them: the columns its variant fills (the strategy of the
+ * variant, api #93) and the instant.
+ */
+export interface ResultColumns extends BestAttemptColumns {
   readonly achievedAt: string;
 }
 

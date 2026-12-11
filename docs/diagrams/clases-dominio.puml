@@ -103,11 +103,20 @@ package "Capa 1 · Entidades (domain/)" {
   class ProgressConsolidator {
     + consolidate(saved: VariantProgress, incoming: VariantProgress): VariantProgress
   }
-  interface IPlausibilityPolicy <<interface>> <<Strategy>> {
-    + check(a: BestAttempt): void
+  class PlausibilityPolicy {
+    + isPlausible(gameId: string, sections, now: Date): boolean
   }
-  class PlausibilityPolicies <<Factory Method>> {
-    + for(gameId: string): IPlausibilityPolicy
+  interface IProgressVariantStrategy <<interface>> <<Strategy>> {
+    + acceptsAnyTopology: boolean
+    + sortKey(r: BestAttempt): number[]
+    + isPlausible(r: BestAttempt): boolean
+    + toBestAttemptColumns(r: BestAttempt): BestAttemptColumns
+  }
+  class HighScoreVariantStrategy
+  class FitVariantStrategy
+  class SortVariantStrategy
+  class ProgressVariantRegistry <<Registry>> {
+    + for(gameId: string): IProgressVariantStrategy
   }
   interface IRankingPolicy <<interface>> <<Strategy>> {
     + compare(a: BestAttempt, b: BestAttempt): number
@@ -176,7 +185,8 @@ UpsertLevelUseCase --> ILevelRepository
 
 ' ===== Capa 2 → capa 1 =====
 SyncProgressUseCase --> ProgressConsolidator : usa
-SyncProgressUseCase --> PlausibilityPolicies : usa
+SyncProgressUseCase --> PlausibilityPolicy : usa
+SyncProgressUseCase --> ProgressVariantRegistry : usa
 GetLeaderboardUseCase --> RankingPolicies : usa
 UpsertLevelUseCase --> LevelValidator : usa
 
@@ -187,8 +197,13 @@ User "1" o-- "0..*" BestAttempt
 BestAttempt --> LevelDefinition : sobre (opcional)
 ProgressConsolidator ..> VariantProgress
 ProgressConsolidator ..> BestAttempt
-PlausibilityPolicies ..> IPlausibilityPolicy : crea
-PlausibilityPolicies ..> ImplausibleResultError : lanza
+ProgressConsolidator --> ProgressVariantRegistry
+PlausibilityPolicy --> ProgressVariantRegistry
+ProgressVariantRegistry o-- IProgressVariantStrategy : una por gameId
+HighScoreVariantStrategy ..|> IProgressVariantStrategy
+FitVariantStrategy ..|> IProgressVariantStrategy
+SortVariantStrategy ..|> IProgressVariantStrategy
+SyncProgressUseCase ..> ImplausibleResultError : lanza
 RankingPolicies ..> IRankingPolicy : crea
 EndlessRanking ..|> IRankingPolicy
 FitLevelRanking ..|> IRankingPolicy

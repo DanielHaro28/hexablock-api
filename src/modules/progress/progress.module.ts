@@ -10,7 +10,9 @@ import type { IProgressRepository } from './application/progress-repository.js';
 import type { IProgressSchemaChecker } from './application/progress-schema-checker.js';
 import { SyncProgressUseCase } from './application/sync-progress.use-case.js';
 import type { ITransactionRunner } from './application/transaction-runner.js';
-import { DEFAULT_SCORE_CAPS, PlausibilityPolicy } from './domain/plausibility-policy.js';
+import { PlausibilityPolicy } from './domain/plausibility-policy.js';
+import { ProgressConsolidator } from './domain/progress-consolidator.js';
+import { DEFAULT_SCORE_CAPS, ProgressVariantRegistry } from './domain/progress-variant-registry.js';
 import { AjvProgressSchemaChecker } from './infrastructure/ajv-progress-schema-checker.js';
 import { PrismaProgressRepository } from './infrastructure/prisma-progress-repository.js';
 import { PrismaTransactionRunner } from './infrastructure/prisma-transaction-runner.js';
@@ -19,14 +21,17 @@ import {
   GET_PROGRESS,
   PROGRESS_REPOSITORY,
   PROGRESS_SCHEMA_CHECKER,
+  PROGRESS_VARIANTS,
   SYNC_PROGRESS,
   TRANSACTION_RUNNER,
 } from './progress.tokens.js';
 
 /**
  * Composition root of `progress` (layer 4): the ports are wired to their adapters, and the use cases to the ports.
- * The sync reads the published levels through the `ILevelCatalog` that `levels` exports. The stored progress is
- * exported, read only, for the honey of `wallet` (ARQ-03-API §3).
+ * The sync reads the published levels through the `ILevelCatalog` that `levels` exports. What differs between
+ * variants is the `ProgressVariantRegistry` (api #93): it is built once, and the plausibility policy, the
+ * consolidator and the sync share it. The stored progress is exported, read only, for the honey of `wallet`
+ * (ARQ-03-API §3).
  */
 @Module({
   imports: [LevelsModule],
@@ -45,10 +50,22 @@ import {
     PrismaTransactionRunner,
     { provide: TRANSACTION_RUNNER, useExisting: PrismaTransactionRunner },
     {
+      provide: PROGRESS_VARIANTS,
+      useFactory: () => ProgressVariantRegistry.withCaps(DEFAULT_SCORE_CAPS),
+    },
+    {
       provide: SYNC_PROGRESS,
-      inject: [PROGRESS_SCHEMA_CHECKER, LEVEL_CATALOG, TRANSACTION_RUNNER, CLOCK, USE_CASE_ASPECTS],
+      inject: [
+        PROGRESS_SCHEMA_CHECKER,
+        PROGRESS_VARIANTS,
+        LEVEL_CATALOG,
+        TRANSACTION_RUNNER,
+        CLOCK,
+        USE_CASE_ASPECTS,
+      ],
       useFactory: (
         schema: IProgressSchemaChecker,
+        variants: ProgressVariantRegistry,
         catalog: ILevelCatalog,
         transactions: ITransactionRunner,
         clock: IClock,
@@ -58,7 +75,9 @@ import {
           'SyncProgress',
           new SyncProgressUseCase(
             schema,
-            new PlausibilityPolicy(DEFAULT_SCORE_CAPS),
+            variants,
+            new PlausibilityPolicy(variants),
+            new ProgressConsolidator(variants),
             catalog,
             transactions,
             clock,

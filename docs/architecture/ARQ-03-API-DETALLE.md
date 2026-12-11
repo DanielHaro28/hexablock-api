@@ -93,7 +93,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | Módulo | Clases de dominio |
 |---|---|
 | `users` | `User`, `Role` (el rol nunca se acepta del cliente, SEC-API-03) |
-| `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03; consolida aparte el resultado sin poderes, RN-COM-116), `RankedResults` (el resultado sin poderes de una sección: su `ranked` o, si no lo trae, sus propios resultados; la forma que se guarda sin `ranked` cuando es igual; los niveles sin poderes que no están completados), `IPlausibilityPolicy` con una implementación por `gameId` |
+| `progress` | `VariantProgress`, `BestAttempt`, `ProgressConsolidator` (RN-COM-83, 84: la misma regla y los mismos ejemplos que la app, ARQ-S-03; consolida aparte el resultado sin poderes, RN-COM-116), `RankedResults` (el resultado sin poderes de una sección: su `ranked` o, si no lo trae, sus propios resultados; la forma que se guarda sin `ranked` cuando es igual; los niveles sin poderes que no están completados), `PlausibilityPolicy` (RN-COM-108) e `IProgressVariantStrategy` con tres estrategias reutilizables: `HighScoreVariantStrategy` (Lines, Merge), `FitVariantStrategy` y `SortVariantStrategy`. Cada una da el orden de dos resultados (`sortKey`), lo que es plausible (`isPlausible`), las columnas de `best_attempts` (`toBestAttemptColumns`) y si acepta la topología `any` (`acceptsAnyTopology`, RN-COM-75, D-260). `ProgressVariantRegistry` las guarda por `gameId` con `satisfies Record<GameId, …>` (D-261); el consolidador, la política y `SyncProgressUseCase` le piden la de la variante y no preguntan por el `gameId` |
 | `leaderboard` | `IRankingPolicy` con `EndlessRanking` (Lines, Merge), `FitLevelRanking` (P-07), `SortLevelRanking` (D-04) y `LevelsGlobalRanking` (RN-COM-104); `RankingPolicies` elige la política por `gameId` |
 | `levels` | `LevelDefinition`, `LevelValidator` (esquema común + una sección por `gameId`, validación estructural, D-19), con los modificadores que declara el nivel (RN-HS-13, RN-HF-14, D-270): `checkSortStructure` y `checkFitStructure` del dominio |
 | `wallet` | `EconomyConfig` (`LevelReward`, `RecordReward`, logros), `rewardOf` (RN-ECO-10 a 14, D-274), `ShopCatalog` y `ShopItem` (RN-TND-01 a 03), `Wallet` y `SpendEntry` (RN-ECO-20, 21, 32), `validateSpends` (RN-ECO-33, RN-TND-03, 04, 12; motivos en `kebab-case`) y los lectores puros `parseEconomyConfig` y `parseShopCatalog` (RN-TND-04). Es un port de la capa 2 de la app (`hexa_application`): la misma configuración y los mismos ejemplos (E-ECO-1 a 5, E-TND-1 a 3) |
@@ -185,12 +185,13 @@ El orden es el mismo que en la app: Cache → Metrics → Logging → caso de us
 
 | Patrón | Categoría | Dónde (ruta prevista) |
 |---|---|---|
-| Factory Method | Creacional | `RankingPolicies.for(gameId)`, `PlausibilityPolicies.for(gameId)`: crean la política de cada variante |
+| Factory Method | Creacional | `RankingPolicies.for(gameId)`: crea la política de cada variante |
+| Registry | Creacional | `ProgressVariantRegistry.for(gameId)`: la estrategia del progreso de cada variante, armada una vez en `ProgressModule` (D-261) |
 | Singleton (por inyección) | Creacional | Proveedores de NestJS (alcance por defecto) |
 | Decorator | Estructural | `LoggingAspect`, `MetricsAspect` |
 | Proxy | Estructural | `CacheAspect` |
 | Adapter | Estructural | Repositorios Prisma, `Argon2PasswordHasher`, `JwtTokenIssuer` |
-| Strategy | Comportamiento | `IRankingPolicy`, `IPlausibilityPolicy`, validadores de sección por `gameId` |
+| Strategy | Comportamiento | `IRankingPolicy`, `IProgressVariantStrategy`, validadores de sección por `gameId` |
 | Template Method | Comportamiento | `LevelValidator.validate()`: esquema común fijo y un *hook* por variante |
 | Chain of Responsibility | Comportamiento | La tubería de NestJS: throttler → guard → pipe → controlador (la provee el framework) |
 
@@ -199,7 +200,7 @@ El orden es el mismo que en la app: Cache → Metrics → Logging → caso de us
 | Principio | Ejemplo | Por qué lo cumple |
 |---|---|---|
 | **S** | `SyncProgressUseCase` solo orquesta; `ProgressConsolidator` consolida; `PrismaProgressRepository` guarda | Cambiar la regla de consolidación no toca la persistencia |
-| **O** | Una variante nueva agrega su `IRankingPolicy` y su `IPlausibilityPolicy` y se registra por `gameId` | `GetLeaderboardUseCase` no cambia |
+| **O** | Una variante nueva agrega su `IRankingPolicy` y su `IProgressVariantStrategy` y se registra por `gameId`; el compilador exige registrarla (D-261) | `GetLeaderboardUseCase`, `SyncProgressUseCase`, `ProgressConsolidator` y `PlausibilityPolicy` no cambian |
 | **L** | `GetLeaderboardUseCase` ordena con cualquier `IRankingPolicy` | No pregunta por la variante |
 | **I** | `IBestAttemptReader` (lectura, `leaderboard`) separado de `IBestAttemptRepository` (escritura, `progress`) | `leaderboard` no puede escribir intentos |
 | **D** | Los casos de uso dependen de `IPasswordHasher` y de `IUserRepository`; `Argon2PasswordHasher` y `PrismaUserRepository` los implementan en `infrastructure/` | ESLint impide que `domain/` y `application/` importen Prisma (ARQ-01-API §8) |

@@ -124,6 +124,9 @@ package "Capa 1 · Entidades (domain/)" {
   class ProgressConsolidator {
     + consolidate(saved: VariantProgress, incoming: VariantProgress): VariantProgress
   }
+  interface IProgressVariantStrategy <<interface>> <<Strategy>> {
+    + sortKey(r: BestAttempt): number[]
+  }
   interface IRankingPolicy <<interface>> <<Strategy>> {
     + compare(a: BestAttempt, b: BestAttempt): number
   }
@@ -173,6 +176,8 @@ GetLeaderboardUseCase --> IBestAttemptReader
 
 ' ===== Capa 2 → capa 1 =====
 SyncProgressUseCase --> ProgressConsolidator : usa
+SyncProgressUseCase --> IProgressVariantStrategy : usa
+ProgressConsolidator --> IProgressVariantStrategy : usa
 GetLeaderboardUseCase --> IRankingPolicy : usa
 
 legend right
