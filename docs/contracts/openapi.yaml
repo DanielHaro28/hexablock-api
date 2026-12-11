@@ -128,6 +128,12 @@ paths:
         transaction, and returns the consolidated value of every level and record that was sent.
         Repeating the same request is safe (RN-COM-84). Results that are not plausible are rejected
         with `implausible-result` (RN-COM-108).
+
+        Each section may carry `ranked`, its results without powers (RN-COM-116), consolidated apart
+        with the same rules; the rankings use only them (RN-COM-100). A level in `ranked` must also be
+        in `levels` (`validation-failed` if not). A section without `ranked` means that its results are
+        also the ones without powers: an app without powers keeps working, because before powers every
+        result was without them. The answer leaves `ranked` out when it equals the results.
       security:
         - bearerAuth: []
       parameters:
@@ -140,12 +146,17 @@ paths:
             examples:
               onlyChangedLevel:
                 externalValue: ./examples/sync.progress-update.json
+              withResultsWithoutPowers:
+                externalValue: ./examples/ranked.progress-update.json
       responses:
         '200':
           description: Consolidated value of what was sent.
           content:
             application/json:
               schema: { $ref: './schemas/progress.schema.json#/$defs/gameProgress' }
+              examples:
+                recordWithPowers:
+                  externalValue: ./examples/lines-ranked.progress.json
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }

@@ -26,16 +26,15 @@ const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 export class PlausibilityPolicy {
   constructor(private readonly caps: ScoreCaps) {}
 
-  /** True when every result of every section is plausible; one that is not rejects the whole update. */
+  /**
+   * True when every result of every section is plausible, the ones without powers too (RN-COM-116); one that is not
+   * rejects the whole update.
+   */
   isPlausible(gameId: GameId, sections: Readonly<Record<string, Section>>, now: Date): boolean {
     const latest = now.getTime() + FUTURE_TOLERANCE_MS;
-    return Object.values(sections).every((section) =>
-      section.kind === 'highScore'
-        ? this.resultIsPlausible(gameId, section.best, latest)
-        : Object.values(section.levels).every((attempt) =>
-            this.resultIsPlausible(gameId, attempt, latest),
-          ),
-    );
+    return Object.values(sections)
+      .flatMap(resultsOf)
+      .every((result) => this.resultIsPlausible(gameId, result, latest));
   }
 
   private resultIsPlausible(
@@ -55,4 +54,13 @@ export class PlausibilityPolicy {
     if (gameId === 'hexa-fit') return false; // a Hexa Fit result has stars, never a bare score
     return Number.isInteger(score) && score >= 0 && score <= this.caps[gameId];
   }
+}
+
+/** Every result of a section: its record or best attempts, and the ones without powers it sends apart. */
+function resultsOf(section: Section): (HighScoreBest | FitAttempt | SortAttempt)[] {
+  if (section.kind === 'highScore') {
+    const rankedBest = section.ranked?.best;
+    return rankedBest === undefined ? [section.best] : [section.best, rankedBest];
+  }
+  return [...Object.values(section.levels), ...Object.values(section.ranked?.levels ?? {})];
 }
