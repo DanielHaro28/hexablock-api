@@ -1,22 +1,25 @@
 import { expect } from '@jest/globals';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
+import type request from 'supertest';
 import type { AuthenticatedUser } from '../../../src/modules/auth/application/token-verifier.js';
 import type { PrismaClient } from '../../../src/prisma/generated/client.js';
-import { createContractChecker } from '../contract.js';
 import { createTestApp, type TestAppOptions } from '../test-app.js';
 import { createTestPrisma, truncateAll } from '../test-database.js';
 import { UserMother } from '../mothers/user.mother.js';
+import {
+  contractChecker,
+  HIGH_LIMITS,
+  HttpTestApi,
+  type ContractChecker,
+} from './http.test-api.js';
 
 /** The secret `createTestApp` signs with, and another one. */
 const SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
 const OTHER_SECRET = 'another-secret-with-more-than-32-bytes-9876543210';
 /** An `exp` far in the future, for the tokens a test forges. */
 const NEVER = 9_999_999_999;
-const HIGH_LIMITS = { THROTTLE_AUTH_LIMIT: '1000', THROTTLE_LIMIT: '1000' };
 
-type ContractChecker = Awaited<ReturnType<typeof createContractChecker>>;
 type ContractPath = '/v1/auth/register' | '/v1/auth/login' | '/health';
 
 interface ProblemBody {
@@ -43,17 +46,18 @@ function base64url(value: object): string {
  * reads the answer, the token it carries and the stored accounts. Every answer of a route of the contract is
  * checked against `docs/contracts/openapi.yaml` when it arrives.
  */
-export class AccountHttpTestApi {
-  private answer: request.Response | undefined;
+export class AccountHttpTestApi extends HttpTestApi<PrismaClient | undefined> {
   private earlier: request.Response | undefined;
   private authorization: string | undefined;
   private token: string | undefined;
 
   private constructor(
-    private readonly app: NestExpressApplication,
-    private readonly contract: ContractChecker,
-    private readonly prisma: PrismaClient | undefined,
-  ) {}
+    app: NestExpressApplication,
+    contract: ContractChecker,
+    prisma: PrismaClient | undefined,
+  ) {
+    super(app, prisma, contract);
+  }
 
   /** The API with PostgreSQL and limits high enough for any number of requests. Close it with {@link close}. */
   static start(): Promise<AccountHttpTestApi> {
@@ -73,22 +77,17 @@ export class AccountHttpTestApi {
   private static async create(options: TestAppOptions): Promise<AccountHttpTestApi> {
     const prisma = options.database === true ? createTestPrisma() : undefined;
     if (prisma !== undefined) await truncateAll(prisma);
-    const contract = await createContractChecker();
+    const contract = await contractChecker();
     return new AccountHttpTestApi(await createTestApp(options), contract, prisma);
   }
 
   /** Empties the database and forgets the answers and the token of the previous test. */
   async reset(): Promise<void> {
     if (this.prisma !== undefined) await truncateAll(this.prisma);
-    this.answer = undefined;
+    this.answers = [];
     this.earlier = undefined;
     this.authorization = undefined;
     this.token = undefined;
-  }
-
-  async close(): Promise<void> {
-    await this.app.close();
-    await this.prisma?.$disconnect();
   }
 
   // given…
@@ -166,48 +165,46 @@ export class AccountHttpTestApi {
   // when…
 
   async whenSomeoneRegisters(body: unknown): Promise<void> {
-    this.answer = await this.post('/v1/auth/register', body);
+    this.answers = [await this.post('/v1/auth/register', body)];
   }
 
   async whenSomeoneSignsIn(body: unknown): Promise<void> {
-    this.answer = await this.post('/v1/auth/login', body);
+    this.answers = [await this.post('/v1/auth/login', body)];
   }
 
   /** `GET /__private/me`, a private route that answers who the guard says is calling. */
   async whenTheCallerAsksWhoTheyAre(): Promise<void> {
-    this.answer = await this.withAuthorization(this.server().get('/__private/me'));
+    this.answers = [await this.withAuthorization(this.server().get('/__private/me'))];
   }
 
   /** The same route, with a `userId` of another user in the query. */
   async whenTheCallerAsksWhoTheyAreNamingInTheQuery(userId: string): Promise<void> {
-    this.answer = await this.withAuthorization(
-      this.server().get(`/__private/me?userId=${encodeURIComponent(userId)}`),
-    );
+    this.answers = [
+      await this.withAuthorization(
+        this.server().get(`/__private/me?userId=${encodeURIComponent(userId)}`),
+      ),
+    ];
   }
 
   /** The same route, with the token in the query string instead of the header. */
   async whenTheCallerSendsTheTokenInTheQuery(): Promise<void> {
-    this.answer = await this.server().get(`/__private/me?access_token=${this.token ?? ''}`);
+    this.answers = [await this.server().get(`/__private/me?access_token=${this.token ?? ''}`)];
   }
 
   /** `GET /__private/admin`, a route only for administrators. */
   async whenTheCallerOpensTheAdminRoute(): Promise<void> {
-    this.answer = await this.withAuthorization(this.server().get('/__private/admin'));
+    this.answers = [await this.withAuthorization(this.server().get('/__private/admin'))];
   }
 
   async whenTheHealthIsChecked(): Promise<void> {
-    this.answer = this.checked('get', '/health', await this.server().get('/health'));
+    this.answers = [this.checked(await this.server().get('/health'), ['get', '/health'])];
   }
 
   async whenTheDocsAreOpened(): Promise<void> {
-    this.answer = await this.server().get('/docs');
+    this.answers = [await this.server().get('/docs')];
   }
 
   // then…
-
-  thenTheAnswerIs(status: number): void {
-    expect(this.last().status).toBe(status);
-  }
 
   /** The body of a successful registration or login. */
   thenTheAnswerIsATokenFor(displayName: string): void {
@@ -232,10 +229,6 @@ export class AccountHttpTestApi {
   async thenTheTokenLasts(seconds: number): Promise<void> {
     const payload = await this.payload();
     expect(payload.exp - payload.iat).toBe(seconds);
-  }
-
-  thenTheProblemCodeIs(code: string): void {
-    expect((this.last().body as ProblemBody).code).toBe(code);
   }
 
   thenTheAnswerIsAProblemDetails(): void {
@@ -327,34 +320,10 @@ export class AccountHttpTestApi {
 
   // helpers
 
-  private server() {
-    return request(this.app.getHttpServer());
-  }
-
+  /** A `POST`, with the `Authorization` header of the test if it has one (H-09). */
   private async post(path: ContractPath, body: unknown): Promise<request.Response> {
-    return this.checked(
-      'post',
-      path,
-      await this.server()
-        .post(path)
-        .send(body as object),
-    );
-  }
-
-  /** Checks the answer against the contract and returns it. */
-  private checked(
-    method: 'get' | 'post',
-    path: ContractPath,
-    response: request.Response,
-  ): request.Response {
-    expect(
-      this.contract.check(method, path, {
-        status: response.status,
-        headers: response.headers,
-        body: response.body,
-      }),
-    ).toEqual([]);
-    return response;
+    const response = await this.withAuthorization(this.server().post(path)).send(body as object);
+    return this.checked(response, ['post', path]);
   }
 
   private withAuthorization(call: request.Test): request.Test {
@@ -383,11 +352,6 @@ export class AccountHttpTestApi {
 
   private pointers(): string[] {
     return ((this.last().body as ProblemBody).errors ?? []).map((error) => error.pointer);
-  }
-
-  private last(): request.Response {
-    expect(this.answer).toBeDefined();
-    return this.answer as request.Response;
   }
 
   private database(): PrismaClient {

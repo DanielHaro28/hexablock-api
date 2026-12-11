@@ -4,6 +4,7 @@ import type {
   FitAttempt,
   GameId,
   GameProgress,
+  HighScoreBest,
   LevelsSection,
   SortAttempt,
 } from '../../../src/modules/progress/domain/progress.js';
@@ -55,6 +56,74 @@ export class ProgressMother {
   /** The records of Hexa Lines of the contract (`lines.progress.json`). */
   static linesExample(): GameProgress {
     return example<GameProgress>('lines.progress.json');
+  }
+
+  /**
+   * Hexa Fit results sent with their results without powers (`ranked.progress-update.json`, RN-COM-116): fit-hex-002
+   * improved with powers (25 s) but its best without powers is still 28 s; fit-hex-003 was completed only with
+   * powers, so it has no result without powers.
+   */
+  static withPowers(): GameProgress {
+    const update = example<{ sections: GameProgress['sections'] }>('ranked.progress-update.json');
+    return { gameId: 'hexa-fit', sections: update.sections };
+  }
+
+  /**
+   * The records of Hexa Lines with their records without powers (`lines-ranked.progress.json`, RN-COM-116): 9 000
+   * with a power and 7 500 without on `hex`; on `square`, 860 only with powers.
+   */
+  static linesWithPowers(): GameProgress {
+    return example<GameProgress>('lines-ranked.progress.json');
+  }
+
+  /**
+   * A record reached with powers, and the record without powers of the player: `null` when no game without powers
+   * reached one (RN-COM-116).
+   */
+  static recordWithPowers({
+    gameId = 'hexa-lines',
+    topology = 'hex',
+    score = 9000,
+    achievedAt = ACHIEVED_AT,
+    ranked = null,
+  }: {
+    gameId?: GameId;
+    topology?: string;
+    score?: number;
+    achievedAt?: string;
+    ranked?: HighScoreBest | null;
+  } = {}): GameProgress {
+    return {
+      gameId,
+      sections: {
+        [topology]: {
+          kind: 'highScore',
+          best: { score, achievedAt },
+          ranked: ranked === null ? {} : { best: ranked },
+        },
+      },
+    };
+  }
+
+  /**
+   * Hexa Fit levels in one topology, each a valid attempt with the values it names, and the best attempts without
+   * powers in `ranked` (RN-COM-116): a level that is not there was completed only with powers.
+   */
+  static fitWithPowers(
+    levels: Readonly<Record<string, Partial<FitAttempt>>>,
+    ranked: Readonly<Record<string, Partial<FitAttempt>>> = {},
+    topology = 'hex',
+  ): GameProgress {
+    return {
+      gameId: 'hexa-fit',
+      sections: {
+        [topology]: {
+          kind: 'levels',
+          levels: fitLevels(levels),
+          ranked: { levels: fitLevels(ranked) },
+        },
+      },
+    };
   }
 
   /** A progress of `gameId` without any section. */

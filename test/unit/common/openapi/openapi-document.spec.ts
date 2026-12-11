@@ -21,6 +21,8 @@ describe('TEC-05 · Swagger is generated from openapi.yaml', () => {
         '/v1/levels/{id}',
         '/v1/me/progress',
         '/v1/me/progress/{gameId}',
+        '/v1/me/wallet',
+        '/v1/me/wallet/spends',
       ].sort(),
     );
   });

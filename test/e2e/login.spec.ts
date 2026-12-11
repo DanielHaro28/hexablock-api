@@ -69,6 +69,32 @@ describe('API-02 · POST /v1/auth/login (PostgreSQL)', () => {
     });
   });
 
+  describe('H-09 · a token sent with the credentials is ignored', () => {
+    it('should_answer_200_as_without_a_token_when_the_request_carries_an_expired_one', async () => {
+      // Arrange: an app before hexablock-app#287 sends the token it kept (D-237)
+      api.givenAnExpiredToken();
+
+      // Act
+      await api.whenSomeoneSignsIn(UserMother.credentials());
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsATokenFor('AnaP');
+    });
+
+    it('should_answer_200_as_without_a_token_when_the_request_carries_an_invalid_one', async () => {
+      // Arrange
+      api.givenATokenWithAnAlteredSignature();
+
+      // Act
+      await api.whenSomeoneSignsIn(UserMother.credentials());
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsATokenFor('AnaP');
+    });
+  });
+
   describe('SEC-API-02 · wrong credentials', () => {
     it('should_answer_401_invalid_credentials_when_the_password_is_wrong', async () => {
       // Act

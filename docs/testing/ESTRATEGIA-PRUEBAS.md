@@ -57,10 +57,12 @@
 |---|---|---|
 | `IUserRepository`, `IProgressRepository`, `IBestAttemptReader`, `ILevelRepository`, `ILevelCatalog` | `InMemoryUserRepository`, `InMemoryProgressRepository`, `InMemoryBestAttemptReader`, `InMemoryLevelRepository`, `InMemoryLevelCatalog` | *Fake* |
 | `ITransactionRunner` | `InMemoryTransactionRunner` (ejecuta la función sin transacción y guarda lo que la unidad de trabajo escribió) | *Fake* |
+| `ISpendHistory`, `ISpendTransactionRunner` | `InMemorySpendStore` (el historial de cada usuario; la unidad de trabajo escribe en una copia que solo queda si termina bien) | *Fake* |
+| `IEconomySource` | `FixedEconomySource` (la configuración y el catálogo reales, de `EconomyMother` y `ShopMother`) | *Stub* |
 | `IPasswordHasher` | `FakePasswordHasher` (un *hash* legible y rápido; argon2id se prueba aparte) | *Fake* |
 | `ITokenIssuer` | `FakeTokenIssuer` | *Stub* |
 | `ITokenVerifier` | `StubTokenVerifier` | *Stub* |
-| `IProgressSchemaChecker` | `FakeProgressSchemaChecker` | *Stub* |
+| `IProgressSchemaChecker`, `ISpendSchemaChecker` | `FakeProgressSchemaChecker`, `FakeSpendSchemaChecker` | *Stub* |
 | `IClock` | `FakeClock` | *Fake* |
 | `IHealthProbe` | `FakeHealthProbe`, dentro de `HealthTestApi` (sana o caída) | *Stub* |
 | `ILogger`, `IMetrics` | `RecordingLogger`, `RecordingMetrics` | *Spy* |
@@ -99,7 +101,7 @@ Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. 
 - **La Testing API** está en `test/support/api/<área>.test-api.ts`. Los `given…` devuelven `this`; los `when…` ejecutan una sola acción y son `async` si el caso de uso lo es; los `then…` tienen los `expect` y comprueban lo que se ve desde afuera (la respuesta, el error, lo guardado, lo registrado), no qué métodos se llamaron. Sus nombres hablan del dominio (`givenTheUserAlreadySynced`, `thenTheSyncChangedNothing`).
 - **El Object Mother** está en `test/support/mothers/<objeto>.mother.ts`. Tiene métodos estáticos que devuelven objetos válidos, con valores por defecto, para que la prueba solo nombre el dato que le importa. Reemplaza las fábricas locales repetidas en cada archivo.
 
-**La excepción:** los objetos de valor y las funciones puras se prueban directo o con su Mother, sin Testing API, porque la función ya es su propia API: `password-policy`, `ranking-policies`, `plausibility-policy`, `progress-consolidator`, `level-cursor`, `sort-level-rules`, `fit-level-rules`, `level-topologies`, `topology-geometry`, `default-boards`, `Redactor`, `logLevelsFor`, la configuración (`loadConfig`) y las piezas de presentación que son funciones (`problem-details`, `exception-mapper`, `validation`, `access-log`). También `Argon2PasswordHasher`, que se construye sin colaboradores. Las pruebas de `test/unit/ops/` revisan archivos del repositorio, no código de `src/`.
+**La excepción:** los objetos de valor y las funciones puras se prueban directo o con su Mother, sin Testing API, porque la función ya es su propia API: `password-policy`, `ranking-policies`, `plausibility-policy`, `progress-consolidator`, `level-cursor`, `sort-level-rules`, `fit-level-rules`, `level-topologies`, `topology-geometry`, `default-boards`, el dominio de `wallet` (`rewardOf`, `Wallet`, `ShopCatalog`, `validateSpends`, `parseEconomyConfig`, `parseShopCatalog`), `Redactor`, `logLevelsFor`, la configuración (`loadConfig`) y las piezas de presentación que son funciones (`problem-details`, `exception-mapper`, `validation`, `access-log`). También `Argon2PasswordHasher`, que se construye sin colaboradores. Las pruebas de `test/unit/ops/` revisan archivos del repositorio, no código de `src/`.
 
 **Dónde vive cada pieza:**
 
@@ -108,10 +110,11 @@ Es la arquitectura de pruebas del curso, la misma que la app adoptó con D-176. 
 | Cuentas | `AuthTestApi` (registro e inicio de sesión), `TokenTestApi` (`JwtTokenIssuer` y `JwtTokenVerifier`), `AuthGuardTestApi` (`JwtAuthGuard`) | `UserMother` |
 | Progreso y ranking | `ProgressTestApi` (`GetProgress` y `SyncProgress`), `ProgressSchemaTestApi` (`AjvProgressSchemaChecker`), `LeaderboardTestApi` | `ProgressMother`, `BestAttemptMother` |
 | Niveles | `LevelsTestApi` (`ListLevels` y `UpsertLevel`), `BundledLevelsTestApi` (`PublishBundledLevels`), `BundledLevelFilesTestApi` (`FileBundledLevelSource` y la copia de `prisma/seed/levels`), `LevelValidationTestApi` (`AjvLevelSchemaChecker` y `LevelValidator`) | `LevelMother` (sobre los ejemplos del contrato) |
+| Cartera (miel y tienda, ECO-03) | `WalletTestApi` (`GetWallet` y `RecordSpends`), `SpendSchemaTestApi` (`AjvSpendSchemaChecker`) | `EconomyMother` (la configuración real de `prisma/seed/economy/` y el perfil de E-ECO-1), `ShopMother` (el catálogo real de `prisma/seed/shop/`), `SpendEntryMother`, `WalletMother` (los ejemplos del contrato) |
 | Salud | `HealthTestApi` | — |
 | Aspectos (D-42) | `AspectsTestApi` (`LoggingAspect` y `MetricsAspect`), `CacheTestApi` (`CacheAspect`), `LogAdaptersTestApi` (`NestLogger` y `LoggerMetrics`) | — |
-| Integración, sobre PostgreSQL (T-20) | `UserStoreTestApi`, `ProgressStoreTestApi`, `ProgressTransactionsTestApi` (`PrismaTransactionRunner`), `LevelStoreTestApi` (`PrismaLevelRepository` y `PrismaLevelCatalog`), `LevelSeedTestApi` (la publicación de los niveles incluidos y `SeedModule`), `RankingStoreTestApi` (`PrismaBestAttemptReader`), `HealthProbeTestApi`, `DataModelTestApi` (restricciones y *triggers*). Comparten `integration-database.ts`, que vacía la base al empezar cada prueba | Los mismos Mothers |
-| e2e, sobre HTTP (T-21) | `AccountHttpTestApi` (registro, inicio de sesión, el *guard* y los roles), `ProgressHttpTestApi` (leer y sincronizar), `LeaderboardHttpTestApi`, `LevelsHttpTestApi` (la descarga pública y el `POST`/`PUT` del administrador), `PlatformHttpTestApi` (salud, documentación, *throttling* y la tubería: validación, límite del cuerpo, errores y encabezados), `UseCaseLogHttpTestApi` y `AspectWiringTestApi` (D-42). Esconden `createTestApp`, `supertest`, los encabezados, el token y la base, y sus `then…` comprueban el estado, el cuerpo y que la respuesta cumpla el contrato (`test/support/contract.ts`) | Los mismos Mothers |
+| Integración, sobre PostgreSQL (T-20) | `UserStoreTestApi`, `ProgressStoreTestApi`, `ProgressTransactionsTestApi` (`PrismaTransactionRunner`), `LevelStoreTestApi` (`PrismaLevelRepository` y `PrismaLevelCatalog`), `SpendStoreTestApi` (`PrismaSpendHistory` y `PrismaSpendTransactionRunner`, con el bloqueo del usuario), `LevelSeedTestApi` (la publicación de los niveles incluidos y `SeedModule`), `RankingStoreTestApi` (`PrismaBestAttemptReader`), `HealthProbeTestApi`, `DataModelTestApi` (restricciones, *triggers* y la copia de datos de una migración, como la de los resultados sin poderes de ECO-04). Comparten `integration-database.ts`, que vacía la base al empezar cada prueba | Los mismos Mothers |
+| e2e, sobre HTTP (T-21) | `AccountHttpTestApi` (registro, inicio de sesión, el *guard* y los roles), `ProgressHttpTestApi` (leer y sincronizar), `WalletHttpTestApi` (la cartera y los lotes de gastos), `LeaderboardHttpTestApi`, `LevelsHttpTestApi` (la descarga pública y el `POST`/`PUT` del administrador), `PlatformHttpTestApi` (salud, documentación, *throttling* y la tubería: validación, límite del cuerpo, errores y encabezados), `UseCaseLogHttpTestApi` y `AspectWiringTestApi` (D-42). Esconden `createTestApp`, `supertest`, los encabezados, el token y la base, y sus `then…` comprueban el estado, el cuerpo y que la respuesta cumpla el contrato (`test/support/contract.ts`) | Los mismos Mothers |
 
 Los dobles de §4 siguen en `test/support/`.
 
@@ -138,7 +141,7 @@ describe('E-COM-2 · consolidating what was sent with what is stored (RN-COM-83,
 
 ## 6. Trazabilidad
 
-Cada ejemplo de los documentos compartidos (E-COM-2, E-COM-3, E-HF-NIVEL; RNF-22) y cada control `SEC-*` con prueba tiene su `describe` con el ID. Un script de CI lista los IDs de `docs/requirements/` y `docs/security/` y falla si alguno no aparece en `test/`.
+Cada ejemplo de los documentos compartidos (E-COM-2, E-COM-3, E-HF-NIVEL, E-ECO-1 a 5, E-TND-1 a 3; RNF-22) y cada control `SEC-*` con prueba tiene su `describe` con el ID. Un script de CI lista los IDs de `docs/requirements/` y `docs/security/` y falla si alguno no aparece en `test/`.
 
 ## 7. Cobertura (D-58)
 

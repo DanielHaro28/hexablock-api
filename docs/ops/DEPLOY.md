@@ -109,7 +109,7 @@ El archivo `/opt/hexablock/.env` vive únicamente en EC2 (`root:root 0600`), nun
 | `PROBLEM_BASE_URI` | No | Por defecto `https://hexablock.duckdns.org/problems/` | Prefijo público `type` de RFC 9457 |
 | `THROTTLE_LIMIT` | No | Por defecto `100` | Límite global por minuto e IP (`SEC-API-04`) |
 | `THROTTLE_AUTH_LIMIT` | No | Por defecto `5` | Límite estricto en `/v1/auth/*` (`SEC-API-04`) |
-| `METRICS_BUDGET_MS` | No | Por defecto `500` | Un `SyncProgress` o `GetLeaderboard` más lento deja un *warning* en el registro (`D-247`) |
+| `METRICS_BUDGET_MS` | No | Por defecto `500` | Un `SyncProgress`, `GetLeaderboard` o `RecordSpends` más lento deja un *warning* en el registro (`D-247`) |
 
 Para generar `JWT_SECRET` o contraseñas sin dejar valores en el historial ni en documentos:
 

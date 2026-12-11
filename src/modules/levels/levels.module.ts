@@ -22,15 +22,15 @@ import { LevelsController } from './presentation/levels.controller.js';
 
 /**
  * Composition root of `levels` (layer 4): the ports are wired to their Prisma adapters, and the use cases to the
- * ports. The catalog is exported for the sync of `progress`, which only sees its port. What differs between
- * variants is the `LevelVariantRegistry` (api #93): it is built once, and both use cases share it.
+ * ports. The catalog is exported for the sync of `progress` and the honey of `wallet`, which only see its port. What
+ * differs between variants is the `LevelVariantRegistry` (api #93): it is built once, and both use cases share it.
  */
 @Module({
   controllers: [LevelsController],
   providers: [
     PrismaLevelRepository,
     { provide: LEVEL_REPOSITORY, useExisting: PrismaLevelRepository },
-    // The read of the published levels that the sync of `progress` needs (RN-COM-108)
+    // The read of the published levels that the sync of `progress` (RN-COM-108) and `wallet` (D-274) need
     PrismaLevelCatalog,
     { provide: LEVEL_CATALOG, useExisting: PrismaLevelCatalog },
     { provide: LEVEL_VARIANTS, useFactory: () => LevelVariantRegistry.ofTheSuite() },

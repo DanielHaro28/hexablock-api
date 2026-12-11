@@ -205,3 +205,115 @@ describe('RN-COM-83 · each section is combined by its own shape', () => {
     expect(() => consolidate(ProgressMother.device(), ProgressMother.empty('hexa-sort'))).toThrow();
   });
 });
+
+describe('RN-COM-116 · the results without powers are consolidated apart (RN-COM-83, D-265)', () => {
+  it('should_keep_the_record_without_powers_when_a_better_record_used_powers', () => {
+    // Arrange: 1 240 without powers is stored; the device has 9 000 with a power and 7 500 without (E-POD-4)
+    const stored = ProgressMother.linesExample();
+
+    // Act
+    const result = consolidate(stored, ProgressMother.linesWithPowers());
+
+    // Assert: the record is 9 000 for the progress, and 7 500 for the ranking
+    expect(result.sections['hex']).toEqual({
+      kind: 'highScore',
+      best: { score: 9000, achievedAt: '2026-11-14T18:00:00Z' },
+      ranked: { best: { score: 7500, achievedAt: '2026-11-12T18:30:00Z' } },
+    });
+  });
+
+  it('should_leave_out_ranked_when_the_results_without_powers_are_the_results', () => {
+    // Arrange: on `square` the device only played with powers, but the stored 860 was reached without them
+    const stored = ProgressMother.linesExample();
+
+    // Act
+    const result = consolidate(stored, ProgressMother.linesWithPowers());
+
+    // Assert
+    expect(result.sections['square']).toEqual({
+      kind: 'highScore',
+      best: { score: 860, achievedAt: '2026-11-13T09:15:00Z' },
+    });
+  });
+
+  it('should_improve_the_progress_and_keep_the_best_attempts_without_powers_when_better_attempts_used_powers', () => {
+    // Arrange: everything stored in E-COM-2 was reached without powers
+    const stored = ProgressMother.consolidated();
+
+    // Act
+    const result = consolidate(stored, ProgressMother.withPowers());
+
+    // Assert
+    expect(levelOf<FitAttempt>(result, 'fit-hex-002').timeMs).toBe(25000);
+    expect(levelOf<FitAttempt>(result, 'fit-hex-003').stars).toBe(3);
+    expect((result.sections['hex'] as LevelsSection).ranked).toEqual({
+      levels: (stored.sections['hex'] as LevelsSection).levels,
+    });
+  });
+
+  it('should_keep_a_level_completed_only_with_powers_without_a_best_attempt_without_powers', () => {
+    // Arrange
+    const onlyWithPowers = ProgressMother.fitWithPowers({ 'fit-hex-001': {} });
+
+    // Act
+    const result = consolidate(ProgressMother.empty('hexa-fit'), onlyWithPowers);
+
+    // Assert: completed, but not in the results without powers
+    expect(result.sections['hex']).toEqual({
+      kind: 'levels',
+      levels: { 'fit-hex-001': levelOf(onlyWithPowers, 'fit-hex-001') },
+      ranked: { levels: {} },
+    });
+  });
+
+  it('should_take_the_better_best_attempt_without_powers_with_the_criterion_of_the_variant_when_both_have_one', () => {
+    // Arrange: the device has 2 stars without powers, the server 3 stars without powers
+    const device = ProgressMother.fitWithPowers(
+      { 'fit-hex-001': { stars: 3, timeMs: 10000 } },
+      { 'fit-hex-001': { stars: 2, timeMs: 20000 } },
+    );
+    const server = ProgressMother.fitWithPowers(
+      { 'fit-hex-001': { stars: 3, timeMs: 30000 } },
+      { 'fit-hex-001': { stars: 3, timeMs: 30000 } },
+    );
+
+    // Act
+    const result = consolidate(device, server);
+
+    // Assert
+    const section = result.sections['hex'] as LevelsSection;
+    expect(section.levels['fit-hex-001']).toMatchObject({ stars: 3, timeMs: 10000 });
+    expect(section.ranked?.levels['fit-hex-001']).toMatchObject({ stars: 3, timeMs: 30000 });
+  });
+
+  it('should_count_a_section_without_ranked_as_reached_without_powers_when_it_comes_from_an_app_without_powers', () => {
+    // Arrange: the record of an old app is 7 000; the stored record without powers is 5 000
+    const oldApp = ProgressMother.record({ score: 7000, achievedAt: '2026-11-15T10:00:00Z' });
+    const stored = ProgressMother.recordWithPowers({
+      score: 9000,
+      ranked: { score: 5000, achievedAt: '2026-11-01T10:00:00Z' },
+    });
+
+    // Act
+    const result = consolidate(stored, oldApp);
+
+    // Assert
+    expect(result.sections['hex']).toMatchObject({
+      best: { score: 9000 },
+      ranked: { best: { score: 7000, achievedAt: '2026-11-15T10:00:00Z' } },
+    });
+  });
+
+  it('should_give_the_same_result_in_any_order_and_when_repeated_when_there_are_results_without_powers', () => {
+    // Arrange
+    const stored = () => ProgressMother.consolidated();
+    const withPowers = () => ProgressMother.withPowers();
+    const once = consolidate(stored(), withPowers());
+
+    // Act + Assert (RN-COM-84)
+    expect(consolidate(withPowers(), stored())).toEqual(once);
+    expect(consolidate(once, withPowers())).toEqual(once);
+    expect(consolidate(once, stored())).toEqual(once);
+    expect(consolidate(once, once)).toEqual(once);
+  });
+});
