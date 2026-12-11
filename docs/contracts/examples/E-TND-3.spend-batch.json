@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "7c9e6679-7425-40de-944b-e07fc1f90a01",
+      "kind": "purchase",
+      "item": "pack-sort-hammer-3",
+      "jars": 60,
+      "units": 3,
+      "createdAt": "2026-12-10T16:00:00Z"
+    },
+    {
+      "id": "7c9e6679-7425-40de-944b-e07fc1f90a02",
+      "kind": "purchase",
+      "item": "avatar-abi-taza",
+      "jars": 40,
+      "units": 1,
+      "createdAt": "2026-12-10T16:01:00Z"
+    }
+  ]
+}

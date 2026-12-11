@@ -263,3 +263,165 @@ describe('RN-HS-12 · structural rules of a Hexa Sort level', () => {
     );
   });
 });
+
+describe('RN-HS-13 · modifiers of a Hexa Sort level', () => {
+  it('should_pass_when_the_level_has_a_wasp_a_honey_cell_and_a_covered_comb', () => {
+    // Act
+    const errors = checkSortStructure('hex', LevelMother.sortVariantWithModifiers());
+
+    // Assert
+    expect(errors).toEqual([]);
+  });
+
+  describe('cells on the board, each one once', () => {
+    it.each([
+      [
+        'a wasp',
+        (variant: SortVariant) => (variant.wasps![0]!.cell = [3, 0]),
+        '/variant/wasps/0/cell',
+      ],
+      [
+        'a honey cell',
+        (variant: SortVariant) => (variant.honeyCells![0] = [3, 0]),
+        '/variant/honeyCells/0',
+      ],
+      [
+        'a covered comb',
+        (variant: SortVariant) => (variant.covered![0]!.cell = [3, 0]),
+        '/variant/covered/0/cell',
+      ],
+    ])('should_fail_when_%s_is_outside_the_board', (_label, moveOut, pointer) => {
+      // Arrange: (3, 0) is outside the hexagon of radius 2
+      const variant = LevelMother.sortVariantWithModifiers();
+      moveOut(variant);
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toContainEqual({ pointer, code: 'rn-hs-13-board' });
+    });
+
+    it('should_accept_a_modifier_in_a_cell_of_the_custom_board_when_the_level_declares_a_board', () => {
+      // Arrange: a board with a cell that the default one does not have
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.board = [...defaultSortBoard('hex'), [3, 0]];
+      variant.honeyCells = [[3, 0]];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([]);
+    });
+
+    it('should_fail_when_two_modifiers_are_in_the_same_cell', () => {
+      // Arrange: the covered comb goes on the honey cell (0, 0)
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.covered![0]!.cell = [0, 0];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/covered/0/cell', code: 'duplicate-cell' }]);
+    });
+
+    it('should_report_only_the_dimension_when_a_modifier_cell_has_the_wrong_length_for_the_topology', () => {
+      // Arrange: a cube cell in a hexagon level
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.honeyCells = [[0, 0, 0]];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/honeyCells/0', code: 'cell-dimension' }]);
+    });
+  });
+
+  describe('modifiers and initial stacks', () => {
+    it('should_fail_when_a_wasp_is_on_a_cell_without_an_initial_stack', () => {
+      // Arrange: (0, 1) is on the board and empty
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.wasps![0]!.cell = [0, 1];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/wasps/0/cell', code: 'rn-hs-13-wasp' }]);
+    });
+
+    it('should_fail_when_a_honey_cell_is_on_an_initial_stack', () => {
+      // Arrange: (-1, -1) has a stack
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.honeyCells = [[-1, -1]];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/honeyCells/0', code: 'rn-hs-13-stack' }]);
+    });
+
+    it('should_fail_when_a_covered_comb_is_on_an_initial_stack', () => {
+      // Arrange: (-1, -1) has a stack
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.covered![0]!.cell = [-1, -1];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/covered/0/cell', code: 'rn-hs-13-stack' }]);
+    });
+  });
+
+  describe('an empty cell without counting the covered combs', () => {
+    /** The two stacks of sort-hex-007, the honey cell at (0, 0) and a covered comb on every other cell but `free`. */
+    function coverAllBut(free: readonly number[][]): SortVariant {
+      const variant = LevelMother.sortVariantWithModifiers();
+      const taken = ['2,-2', '-1,-1', '0,0', ...free.map((cell) => cell.join(','))];
+      variant.covered = defaultSortBoard('hex')
+        .filter((cell) => !taken.includes(cell.join(',')))
+        .map((cell) => ({ cell, goals: 1 }));
+      return variant;
+    }
+
+    it('should_pass_when_the_covered_combs_leave_one_empty_cell', () => {
+      // Act: the honey cell (0, 0) is an empty cell too
+      const errors = checkSortStructure('hex', coverAllBut([]));
+
+      // Assert
+      expect(errors).toEqual([]);
+    });
+
+    it('should_fail_when_the_covered_combs_close_every_cell_without_a_stack', () => {
+      // Arrange: the honey cell is moved under a comb, so no cell is left
+      const variant = coverAllBut([]);
+      variant.honeyCells = [];
+      variant.covered!.push({ cell: [0, 0], goals: 1 });
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(errors).toEqual([{ pointer: '/variant/covered', code: 'rn-hs-13-empty' }]);
+    });
+
+    it('should_report_only_rn_hs_12_when_the_stacks_alone_fill_the_board', () => {
+      // Arrange: a stack on every cell and the comb on one of them
+      const variant = LevelMother.sortVariantWithModifiers();
+      variant.initialStacks = defaultSortBoard('hex').map((cell) => ({ cell, stack: ['red'] }));
+      variant.honeyCells = [];
+
+      // Act
+      const errors = checkSortStructure('hex', variant);
+
+      // Assert
+      expect(codes(errors)).toContain('rn-hs-12-empty');
+      expect(codes(errors)).not.toContain('rn-hs-13-empty');
+    });
+  });
+});

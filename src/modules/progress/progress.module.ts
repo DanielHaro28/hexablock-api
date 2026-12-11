@@ -30,7 +30,8 @@ import {
  * Composition root of `progress` (layer 4): the ports are wired to their adapters, and the use cases to the ports.
  * The sync reads the published levels through the `ILevelCatalog` that `levels` exports. What differs between
  * variants is the `ProgressVariantRegistry` (api #93): it is built once, and the plausibility policy, the
- * consolidator and the sync share it.
+ * consolidator and the sync share it. The stored progress is exported, read only, for the honey of `wallet`
+ * (ARQ-03-API §3).
  */
 @Module({
   imports: [LevelsModule],
@@ -84,5 +85,6 @@ import {
         ),
     },
   ],
+  exports: [PROGRESS_REPOSITORY],
 })
 export class ProgressModule {}

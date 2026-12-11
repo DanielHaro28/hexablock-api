@@ -1,10 +1,9 @@
 import { expect } from '@jest/globals';
 import type { LoggerService } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
 import type { PrismaClient } from '../../../src/prisma/generated/client.js';
 import { createTestApp } from '../test-app.js';
-import { createTestPrisma, truncateAll } from '../test-database.js';
+import { emptyDatabase, HttpTestApi } from './http.test-api.js';
 
 /** A Nest `LoggerService` that keeps the text of every line of the use cases. */
 class LogSink implements LoggerService {
@@ -34,41 +33,29 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * SEC-WEB-06). It hides `createTestApp`, `supertest` and the database: `given…` prepares the database, a single
  * `when…` sends one request, and `then…` reads the answer and the lines the use cases logged.
  */
-export class UseCaseLogHttpTestApi {
-  private answer: request.Response | undefined;
-
+export class UseCaseLogHttpTestApi extends HttpTestApi<PrismaClient> {
   private constructor(
-    private readonly app: NestExpressApplication,
-    private readonly prisma: PrismaClient,
+    app: NestExpressApplication,
+    prisma: PrismaClient,
     private readonly sink: LogSink,
-  ) {}
+  ) {
+    super(app, prisma);
+  }
 
   /** Starts the API on an empty database. Close it with {@link close}. */
   static async start(): Promise<UseCaseLogHttpTestApi> {
-    const prisma = createTestPrisma();
-    await truncateAll(prisma);
+    const prisma = await emptyDatabase();
     const sink = new LogSink();
     const app = await createTestApp({ database: true, useCaseLog: sink });
     return new UseCaseLogHttpTestApi(app, prisma, sink);
   }
 
-  async close(): Promise<void> {
-    await this.app.close();
-    await this.prisma.$disconnect();
-  }
-
   async whenSomeoneSignsInWith(email: string, password: string): Promise<void> {
-    this.answer = await request(this.app.getHttpServer())
-      .post('/v1/auth/login')
-      .send({ email, password });
+    this.answers = [await this.server().post('/v1/auth/login').send({ email, password })];
   }
 
   async whenTheHealthIsChecked(): Promise<void> {
-    this.answer = await request(this.app.getHttpServer()).get('/health');
-  }
-
-  thenTheAnswerIs(status: number): void {
-    expect(this.answer?.status).toBe(status);
+    this.answers = [await this.server().get('/health')];
   }
 
   /** The lines of `useCase`, in order, without the correlation id. */
@@ -80,7 +67,7 @@ export class UseCaseLogHttpTestApi {
 
   /** Every line of `useCase` carries the id the error answer shows as `instance` (`urn:uuid:<id>`). */
   thenItsLinesCarryTheIdOfTheErrorAnswer(useCase: string): void {
-    const instance = (this.answer?.body as { instance?: string } | undefined)?.instance ?? '';
+    const instance = (this.last().body as { instance?: string } | undefined)?.instance ?? '';
     const id = instance.replace(/^urn:uuid:/, '');
     expect(id).toMatch(UUID);
     for (const line of this.linesOf(useCase)) expect(line.endsWith(` instance=${id}`)).toBe(true);

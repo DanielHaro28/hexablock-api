@@ -59,11 +59,12 @@ NestJS conecta los puertos con sus implementaciones por inyección de dependenci
 | `progress` | Recibir los resultados de una variante por figura (todos o solo los que cambiaron, D-49), consolidar, guardar el progreso y los mejores intentos; entregar el progreso de las 4 variantes; plausibilidad | RF-72, RF-93 |
 | `leaderboard` | Ranking por `gameId`, figura (D-27) y por nivel, paginado, con la posición propia | RF-74 |
 | `levels` | Listar niveles publicados; crear y actualizar (admin); validación estructural | RF-80, RF-81, RF-82 |
+| `wallet` | Cartera de miel de cada cuenta (ECO-03): calcular la miel ganada con el progreso, validar y guardar los gastos por id, entregar saldo, inventario e historial | RF-111 |
 | `health` | `GET /health` (API + base de datos) | RF-92 |
 | `common` | Filtro global de errores, pipe de validación, interceptor de accesos HTTP, throttler, configuración validada; aspectos AOP sobre los casos de uso en `common/application/aspects/` (D-42) | RF-91, SEC-API-04, 08, SEC-WEB-06 |
 | `prisma` | `PrismaService` (conexión) | — |
 
-**Dependencias entre módulos:** `progress` y `leaderboard` comparten los **mejores intentos** (`leaderboard` solo los lee). `levels` no depende de los otros; `progress` y `leaderboard` leen su catálogo de niveles publicados por el puerto `ILevelCatalog`. Ningún módulo importa el `infrastructure/` de otro.
+**Dependencias entre módulos:** `progress` y `leaderboard` comparten los **mejores intentos** (`leaderboard` solo los lee). `levels` no depende de los otros; `progress`, `leaderboard` y `wallet` leen su catálogo de niveles publicados por el puerto `ILevelCatalog`; `wallet` también lee el progreso de `progress`. Ningún módulo importa el `infrastructure/` de otro.
 
 ```mermaid
 flowchart LR

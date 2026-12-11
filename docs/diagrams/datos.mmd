@@ -2,6 +2,7 @@ erDiagram
     users ||--o{ progress : "tiene (1 por gameId)"
     users ||--o{ best_attempts : "tiene"
     levels ||..o{ best_attempts : "level_id (lógica, sin FK)"
+    users ||--o{ spend_entries : "gasta (RN-ECO-30)"
     users {
         uuid id PK
         citext email UK "en minúsculas; nunca sale en una respuesta"
@@ -38,4 +39,13 @@ erDiagram
         bigint change_seq UK "cursor de descarga (D-48)"
         timestamptz published_at
         timestamptz updated_at
+    }
+    spend_entries {
+        uuid user_id PK,FK
+        uuid id PK "lo genera el teléfono; idempotente (RN-ECO-30)"
+        text kind "purchase o power"
+        text item "id del catálogo o del poder"
+        int jars "tarros pagados (≥ 0)"
+        int units "unidades que entran o salen del inventario"
+        timestamptz created_at "la hora del teléfono"
     }

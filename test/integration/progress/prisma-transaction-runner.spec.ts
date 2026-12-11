@@ -126,6 +126,72 @@ describe('ARQ-04-API §3 · PrismaTransactionRunner (PostgreSQL)', () => {
     });
   });
 
+  describe('RN-COM-116 · the result without powers of a best attempt', () => {
+    it('should_store_the_result_without_powers_in_its_own_columns_when_it_differs_from_the_best_attempt', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act: 25 s with powers, 28 s without them
+      await transactions.whenTheBestAttemptsAreSaved(
+        BestAttemptMother.saved({
+          timeMs: 25000,
+          ranked: { stars: 2, timeMs: 28000, moves: 4, achievedAt: '2026-11-09T20:10:00Z' },
+        }),
+      );
+
+      // Assert
+      await transactions.thenTheOnlyStoredBestAttemptHas({
+        stars: 3,
+        timeMs: 25000,
+        moves: 3,
+        rankedStars: 2,
+        rankedTimeMs: 28000,
+        rankedMoves: 4,
+        rankedScore: null,
+        rankedAchievedAt: new Date('2026-11-09T20:10:00Z'),
+      });
+    });
+
+    it('should_leave_the_result_without_powers_empty_when_the_level_was_completed_only_with_powers', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act
+      await transactions.whenTheBestAttemptsAreSaved(BestAttemptMother.saved({ ranked: null }));
+
+      // Assert
+      await transactions.thenTheOnlyStoredBestAttemptHas({
+        stars: 3,
+        rankedStars: null,
+        rankedTimeMs: null,
+        rankedMoves: null,
+        rankedScore: null,
+        rankedAchievedAt: null,
+      });
+    });
+
+    it('should_store_the_record_without_powers_of_a_variant_without_levels', async () => {
+      // Arrange
+      const transactions = await ProgressTransactionsTestApi.start();
+
+      // Act
+      await transactions.whenTheBestAttemptsAreSaved(
+        BestAttemptMother.savedRecord({
+          score: 9000,
+          ranked: { score: 7500, achievedAt: '2026-11-12T18:30:00Z' },
+        }),
+      );
+
+      // Assert
+      await transactions.thenTheOnlyStoredBestAttemptHas({
+        score: 9000,
+        rankedScore: 7500,
+        rankedStars: null,
+        rankedAchievedAt: new Date('2026-11-12T18:30:00Z'),
+      });
+    });
+  });
+
   describe('the lock of the row (FOR UPDATE)', () => {
     it('should_not_lose_any_level_when_several_syncs_of_the_same_user_run_at_once', async () => {
       // Arrange: eight syncs of the same user and variant, each adding a different level. Without the lock each
