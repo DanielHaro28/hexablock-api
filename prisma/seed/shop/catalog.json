@@ -1,0 +1,26 @@
+{
+  "items": [
+    {"id": "pack-sort-hammer-3", "kind": "pack", "power": "sort-hammer", "units": 3, "price": 75, "order": 1, "name": {"es": "3 Martillos de Sort", "en": "3 Sort hammers"}},
+    {"id": "pack-lines-bomb-3", "kind": "pack", "power": "lines-bomb", "units": 3, "price": 90, "order": 2, "name": {"es": "3 Bombas", "en": "3 Bombs"}},
+    {"id": "pack-merge-broom-3", "kind": "pack", "power": "merge-broom", "units": 3, "price": 75, "order": 3, "name": {"es": "3 Escobas", "en": "3 Brooms"}},
+    {"id": "pack-fit-eye-3", "kind": "pack", "power": "fit-eye", "units": 3, "price": 40, "order": 4, "name": {"es": "3 Ojos de abeja", "en": "3 Bee eyes"}},
+    {"id": "theme-lavanda", "kind": "theme", "look": "lavanda", "price": 120, "order": 5, "name": {"es": "Lavanda", "en": "Lavender"}},
+    {"id": "theme-menta", "kind": "theme", "look": "menta", "price": 120, "order": 6, "name": {"es": "Menta", "en": "Mint"}},
+    {"id": "theme-noche", "kind": "theme", "look": "noche", "price": 150, "order": 7, "name": {"es": "Noche", "en": "Night"}},
+    {"id": "avatar-abi-taza", "kind": "avatar", "look": "abi-taza", "price": 40, "order": 8, "name": {"es": "Abi con su taza", "en": "Abi with her cup"}},
+    {"id": "avatar-abi-celebrando", "kind": "avatar", "look": "abi-celebrando", "price": 40, "order": 9, "name": {"es": "Abi celebrando", "en": "Abi celebrating"}},
+    {"id": "avatar-avispa", "kind": "avatar", "look": "avispa", "price": 60, "order": 10, "name": {"es": "La avispa", "en": "The wasp"}},
+    {"id": "sort-hammer", "kind": "power", "power": "sort-hammer", "price": 30, "order": 11, "name": {"es": "Martillo de Sort", "en": "Sort hammer"}},
+    {"id": "sort-swap", "kind": "power", "power": "sort-swap", "price": 25, "order": 12, "name": {"es": "Intercambio de Sort", "en": "Sort swap"}},
+    {"id": "sort-reroll", "kind": "power", "power": "sort-reroll", "price": 15, "order": 13, "name": {"es": "Otra pila", "en": "New stack"}},
+    {"id": "lines-bomb", "kind": "power", "power": "lines-bomb", "price": 35, "order": 14, "name": {"es": "Bomba", "en": "Bomb"}},
+    {"id": "lines-tray", "kind": "power", "power": "lines-tray", "price": 20, "order": 15, "name": {"es": "Bandeja nueva", "en": "New tray"}},
+    {"id": "lines-drop", "kind": "power", "power": "lines-drop", "price": 15, "order": 16, "name": {"es": "Gota", "en": "Drop"}},
+    {"id": "merge-hammer", "kind": "power", "power": "merge-hammer", "price": 30, "order": 17, "name": {"es": "Martillo de Merge", "en": "Merge hammer"}},
+    {"id": "merge-swap", "kind": "power", "power": "merge-swap", "price": 25, "order": 18, "name": {"es": "Intercambio de Merge", "en": "Merge swap"}},
+    {"id": "merge-broom", "kind": "power", "power": "merge-broom", "price": 30, "order": 19, "name": {"es": "Escoba", "en": "Broom"}},
+    {"id": "fit-eye", "kind": "power", "power": "fit-eye", "price": 15, "order": 20, "name": {"es": "Ojo de abeja", "en": "Bee eye"}},
+    {"id": "fit-hourglass", "kind": "power", "power": "fit-hourglass", "price": 15, "order": 21, "name": {"es": "Reloj de arena", "en": "Hourglass"}},
+    {"id": "fit-melt", "kind": "power", "power": "fit-melt", "price": 20, "order": 22, "name": {"es": "Derretir", "en": "Melt"}}
+  ]
+}

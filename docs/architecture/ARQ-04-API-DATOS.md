@@ -19,6 +19,7 @@
 | `progress` | usuario y `gameId` | La "entrada de progreso por usuario y por variante" del enunciado §5.2 (D-27). `sections` es el JSON de `progress.schema.json`: una sección por figura, con forma `highScore` o `levels` (D-45) |
 | `best_attempts` | usuario, `gameId`, figura y nivel | El mejor intento con columnas, para ordenar el ranking sin abrir el JSON. El récord de Lines y Merge usa `level_id = ''` (vacío) para que la clave única funcione: en PostgreSQL dos `NULL` no chocan. Las columnas `ranked_*` guardan aparte el **resultado sin poderes** (RN-COM-116), el único que lee el ranking (RN-COM-100); están vacías si el nivel se completó solo con poderes o el récord solo se alcanzó con ellos |
 | `levels` | nivel | El nivel completo y validado en `data`; `change_seq` es el orden de cambio que codifica el cursor de descarga (D-48) |
+| `spend_entries` | usuario y entrada de gasto | El historial de gastos de la cartera (RN-ECO-20): solo se agregan filas, nunca se cambian ni se borran. La miel ganada **no** se guarda: se calcula con el progreso cada vez (RN-ECO-10, 31). Diseño en §7; migración `20261210215545_add_spend_entries` (ECO-03) |
 
 ## 2. Esquema Prisma
 
@@ -49,6 +50,7 @@ model User {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   progress     Progress[]
   bestAttempts BestAttempt[]
+  spendEntries SpendEntry[]
 
   @@map("users")
 }
@@ -167,3 +169,31 @@ Para el tamaño del proyecto basta el índice `(game_id, topology, level_id)`. C
 | Inyección | Prisma parametriza todo; las consultas con `ROW_NUMBER` usan `$queryRaw` con parámetros, nunca texto concatenado |
 | Errores que filtran el esquema | El filtro global traduce los errores de Prisma (por ejemplo, `P2002` de clave única) a `409` o `500` sin nombres de tablas ni columnas (D-51, CWE-209) |
 | Borrado de cuenta | `onDelete: Cascade` en `progress` y `best_attempts`. El endpoint de borrado no es parte del alcance; la cascada deja preparado el modelo |
+
+## 7. Cartera de miel (`GET /v1/me/wallet`, `POST /v1/me/wallet/spends`, ECO-03)
+
+Diseño del PR 1 de ECO-03; el modelo está en `prisma/schema.prisma` y su migración es `20261210215545_add_spend_entries` (PR 2).
+
+```prisma
+model SpendEntry {
+  userId    String   @map("user_id") @db.Uuid
+  id        String   @db.Uuid
+  kind      String
+  item      String
+  jars      Int
+  units     Int
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@map("spend_entries")
+}
+```
+
+Notas:
+- **Clave `(user_id, id)`:** el `id` es el UUID que generó el teléfono (RN-ECO-20). Guardar por id hace idempotente el lote (RN-ECO-30, 32): una entrada que ya está se responde `accepted` y no se vuelve a escribir (`createMany` con `skipDuplicates`). La clave incluye al usuario para que el id de otra cuenta nunca choque ni se lea.
+- **`kind`** es `purchase` o `power` y **`item`** el id del artículo o del poder; son `text`, no `enum`, por la misma razón que `game_id`: la lista cerrada vive en el contrato (`wallet.schema.json`) y en el catálogo. `jars` es lo pagado (0 si se usó el inventario) y `units` lo que suma o resta al inventario (−1 al usar un poder del inventario).
+- **`created_at`** es la fecha del teléfono (RN-ECO-20), no la del servidor; el historial se devuelve ordenado por `created_at` y luego por `id`. Se responde en ISO 8601 UTC con milisegundos, la precisión de la columna: `…T15:00:00Z` vuelve como `…T15:00:00.000Z`, el mismo instante.
+- **Solo se guardan entradas aceptadas** por `validateSpends` (RN-ECO-33). El saldo, lo gastado y el inventario no tienen columna: se calculan con `Wallet.of` sobre la miel ganada (`rewardOf` con el progreso consolidado, los niveles publicados y `prisma/seed/economy/economy.json`) y estas filas, con el catálogo de `prisma/seed/shop/catalog.json`. Las dos copias son idénticas byte a byte a las de la app (RN-TND-02, RN-ECO-11).
+- **Concurrencia:** `RecordSpendsUseCase` valida y escribe en una transacción (`ISpendTransactionRunner`) que bloquea la fila del usuario en `users` (`SELECT … FOR UPDATE`), para que dos lotes a la vez no acepten dos compras del mismo tema o avatar (RN-TND-12). A diferencia de `progress`, no hace falta crear la fila antes de bloquearla: la cuenta del token siempre la tiene. La miel ganada se calcula después, fuera de la transacción, para no alargar el bloqueo (el progreso solo mejora, RN-ECO-12).
+- **Borrado de cuenta:** `onDelete: Cascade`, como `progress` y `best_attempts`.

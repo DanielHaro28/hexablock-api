@@ -88,7 +88,9 @@ Formato de las reglas y estados (✅ acordada / 🟡 propuesta / ⚠️ decidir)
 | Hexa Lines | ⌊12 850 / 1000⌋ + ⌊2 400 / 1000⌋ = 12 + 2 | 14 |
 | **Miel ganada** | | **134** |
 
-**E-ECO-2 — Saldo, inventario y rechazo.** Con la miel ganada de E-ECO-1 (134): comprar el paquete de 3 Martillos de Sort (75) y usar una Bomba pagando su precio (35) → saldo = 134 − 110 = **24**; inventario de Martillo de Sort = **3**. Intentar comprar un tema de 120 → **rechazado**, nada cambia (24 − 120 < 0). Usar un Martillo de Sort del inventario → gasto de **0 tarros**, inventario **2**, saldo **24**.
+Además, el récord de 12 850 en Hexa Lines cumple el logro de RN-ECO-14: el perfil recibe **1 Bomba** en el inventario (un regalo, no miel).
+
+**E-ECO-2 — Saldo, inventario y rechazo.** Con la miel ganada de E-ECO-1 (134): comprar el paquete de 3 Martillos de Sort (75) y usar dos Bombas: la primera sale del regalo de E-ECO-1 (0 tarros, RN-POD-11) y la segunda se paga (35) → saldo = 134 − 110 = **24**; inventario de Martillo de Sort = **3** y de Bomba = **0**. Intentar comprar un tema de 120 → **rechazado**, nada cambia (24 − 120 < 0). Usar un Martillo de Sort del inventario → gasto de **0 tarros**, inventario **2**, saldo **24**.
 
 **E-ECO-3 — Dos teléfonos sin conexión.** Saldo de la cuenta: 60. El teléfono A compra un avatar de 40 (entrada `a1`); el teléfono B usa una Bomba pagando 35 (entrada `b1`). Al sincronizar los dos: historial = {`a1`, `b1`} → saldo = 60 − 75 = **−15**. No se puede gastar miel hasta ganar al menos 15; el avatar sigue comprado. Si A vuelve a enviar `a1`, el saldo no cambia.
 
