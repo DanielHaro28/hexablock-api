@@ -64,6 +64,15 @@ export class LevelMother {
     return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
   }
 
+  /**
+   * E-HF-NIVEL with the three modifiers of RN-HF-14 (D-270): A anchored, B without rotation (its solution keeps
+   * the initial orientation, E-HF-7) and a spare piece C of two cells, which has no entry in the solution.
+   */
+  static fitWithModifiers(changes: LevelChanges = {}): LevelJson {
+    const variant = LevelMother.fitVariantWithModifiers();
+    return LevelMother.fit({ ...changes, variant: { ...variant, ...changes.variant } });
+  }
+
   /** The Hexa Sort level of topology `any` and no stacks (`sort-any-001`). */
   static sortOfAnyTopology(changes: LevelChanges = {}): LevelJson {
     return LevelMother.changed('sort-any-001.level.json', changes);
@@ -89,6 +98,15 @@ export class LevelMother {
     };
   }
 
+  /**
+   * `sort-hex-007` with the three modifiers of RN-HS-13 (D-270): a wasp with n = 2 on the stack at (2, -2), a honey
+   * cell at (0, 0) and a covered comb with n = 1 at (1, 0), both cells without a stack.
+   */
+  static sortWithModifiers(changes: LevelChanges = {}): LevelJson {
+    const variant = LevelMother.sortVariantWithModifiers();
+    return LevelMother.sortWithStacks({ ...changes, variant: { ...variant, ...changes.variant } });
+  }
+
   /** The `variant` of E-HF-NIVEL. */
   static fitVariant(): FitVariant {
     return LevelMother.fit()['variant'] as FitVariant;
@@ -102,6 +120,32 @@ export class LevelMother {
   /** The `variant` of `sort-hex-007`, with initial stacks. */
   static sortVariantWithStacks(): SortVariant {
     return LevelMother.sortWithStacks()['variant'] as SortVariant;
+  }
+
+  /** The `variant` of `fitWithModifiers`. */
+  static fitVariantWithModifiers(): FitVariant {
+    const variant = LevelMother.fitVariant();
+    variant.pieces[0]!.anchored = true;
+    variant.pieces[1]!.noRotate = true;
+    variant.pieces.push({
+      id: 'C',
+      color: 'pink',
+      shape: [
+        [0, 0],
+        [1, 0],
+      ],
+      spare: true,
+    });
+    return variant;
+  }
+
+  /** The `variant` of `sortWithModifiers`. */
+  static sortVariantWithModifiers(): SortVariant {
+    const variant = LevelMother.sortVariantWithStacks();
+    variant.wasps = [{ cell: [2, -2], goals: 2 }];
+    variant.honeyCells = [[0, 0]];
+    variant.covered = [{ cell: [1, 0], goals: 1 }];
+    return variant;
   }
 
   /** An example level of the contract, by the name of its file. */

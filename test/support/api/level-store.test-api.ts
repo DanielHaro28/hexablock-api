@@ -1,5 +1,8 @@
 import { expect } from '@jest/globals';
-import type { CatalogEntry } from '../../../src/modules/levels/application/level-catalog.js';
+import type {
+  CatalogEntry,
+  LevelDetails,
+} from '../../../src/modules/levels/application/level-catalog.js';
 import type {
   LevelChange,
   LevelChangesQuery,
@@ -36,6 +39,7 @@ export class LevelStoreTestApi {
   private downloads: LevelChange[][] = [];
   private versions: (number | undefined)[] = [];
   private entries: ReadonlyMap<string, CatalogEntry> = new Map();
+  private details: readonly LevelDetails[] = [];
   private results: PromiseSettledResult<void>[] = [];
   private rowBefore: Level | null = null;
   private error: unknown;
@@ -128,6 +132,12 @@ export class LevelStoreTestApi {
   async whenTheCatalogIsAskedFor(...ids: readonly string[]): Promise<void> {
     await this.arrange();
     this.entries = await this.catalog.findByIds(ids);
+  }
+
+  /** The catalog is asked for the place and the `variant` section of these levels (D-274). */
+  async whenTheDetailsAreAskedFor(...ids: readonly string[]): Promise<void> {
+    await this.arrange();
+    this.details = await this.catalog.findDetailsByIds(ids);
   }
 
   /** The first download has only this level, as it was stored. */
@@ -238,6 +248,13 @@ export class LevelStoreTestApi {
 
   thenTheCatalogFoundNothing(): void {
     expect(this.entries.size).toBe(0);
+  }
+
+  /** The details the catalog answered, in any order. */
+  thenTheDetailsAre(
+    ...details: readonly (Omit<LevelDetails, 'variant'> & { readonly variant: object })[]
+  ): void {
+    expect([...this.details].sort((a, b) => a.id.localeCompare(b.id))).toEqual(details);
   }
 
   private idsOf(download: number): unknown[] {

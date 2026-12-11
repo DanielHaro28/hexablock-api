@@ -15,6 +15,7 @@ export function createTestPrisma(): PrismaClient {
 
 /** Every test starts with an empty database and does not depend on the order of the others (tests.md). */
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
+  await prisma.spendEntry.deleteMany();
   await prisma.bestAttempt.deleteMany();
   await prisma.progress.deleteMany();
   await prisma.level.deleteMany();

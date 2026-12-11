@@ -1,0 +1,11 @@
+{
+  "gameId": "hexa-lines",
+  "sections": {
+    "hex": {
+      "kind": "highScore",
+      "best": { "score": 9000, "achievedAt": "2026-11-14T18:00:00Z" },
+      "ranked": { "best": { "score": 7500, "achievedAt": "2026-11-12T18:30:00Z" } }
+    },
+    "square": { "kind": "highScore", "best": { "score": 860, "achievedAt": "2026-11-13T09:15:00Z" }, "ranked": {} }
+  }
+}

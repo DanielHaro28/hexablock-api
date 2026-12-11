@@ -1,13 +1,25 @@
 import type { FieldError } from '../../../common/domain/domain-error.js';
 import { jsonPointer } from '../../../common/domain/json-pointer.js';
 import type { Topology } from './level-topologies.js';
-import { CELL_LENGTH, type Cell, cellKey, isConnected } from './topology-geometry.js';
+import {
+  CELL_LENGTH,
+  type Cell,
+  cellKey,
+  isConnected,
+  isTranslationOf,
+} from './topology-geometry.js';
 
 export interface FitPiece {
   id: string;
   color: string;
   /** Normalized cells in the initial orientation (RN-HF-11). */
   shape: Cell[];
+  /** Starts placed in its cells of the solution and does not move (RN-HF-100). */
+  anchored?: boolean;
+  /** Does not go in the figure, so it has no cells in the solution (RN-HF-101). */
+  spare?: boolean;
+  /** Cannot be rotated: the solution places it in its initial orientation (RN-HF-102). */
+  noRotate?: boolean;
 }
 
 /** The `variant` section of a Hexa Fit level (RN-HF-11, `fitVariant` of `level.schema.json`). */
@@ -43,8 +55,10 @@ function checkCellList(
 
 /**
  * The structural rules of a Hexa Fit level, the ones the backend checks (RN-COM-76, D-19): the cells fit the
- * topology and RN-HF-12 a to e and g. Rule f (the solution of each piece is a turned and moved copy of its shape)
- * needs rotations, so the validator of the app checks it before the level is published.
+ * topology, RN-HF-12 a to e and g, and the modifiers of RN-HF-14 (a and d count only the pieces that are not
+ * spare, a spare piece has no cells in the solution, h and i, and no piece is anchored and spare at once). Rule f
+ * (the solution of each piece is a turned and moved copy of its shape) needs rotations, so the validator of the
+ * app checks it before the level is published; h needs no rotation, only a move, so it is checked here.
  *
  * The schema was already checked, so the shapes are right (1 to 6 cells, thresholds that are numbers). Every
  * problem is reported, each with the JSON Pointer of what is wrong and the id of the rule as its `code`
@@ -72,8 +86,10 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
 
   const figure = new Set(variant.figure.map(cellKey));
 
-  // (a) the areas of the pieces add up to the area of the figure
-  const piecesArea = variant.pieces.reduce((sum, piece) => sum + piece.shape.length, 0);
+  // (a) the areas of the pieces that go in the figure add up to the area of the figure (RN-HF-14)
+  const piecesArea = variant.pieces
+    .filter((piece) => piece.spare !== true)
+    .reduce((sum, piece) => sum + piece.shape.length, 0);
   if (piecesArea !== figure.size) errors.push({ pointer: `${VARIANT}/pieces`, code: 'rn-hf-12-a' });
 
   // (b) each piece is one connected shape
@@ -95,7 +111,8 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
     ids.add(piece.id);
   });
 
-  checkSolution(variant, ids, figure, errors);
+  checkSolution(topology, variant, ids, figure, errors);
+  checkModifiers(variant, errors);
 
   // (g) the thresholds are coherent (RN-HF-63)
   if (variant.starThresholds.moves < variant.pieces.length) {
@@ -108,8 +125,12 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   return errors;
 }
 
-/** (d) and (e): where each piece goes in the reference solution. */
+/**
+ * (d) and (e): where each piece goes in the reference solution. A spare piece goes nowhere (RN-HF-14 d), and a
+ * piece without rotation goes in its initial orientation (RN-HF-14 h).
+ */
 function checkSolution(
+  topology: Topology,
   variant: FitVariant,
   pieceIds: ReadonlySet<string>,
   figure: ReadonlySet<string>,
@@ -129,7 +150,17 @@ function checkSolution(
   const covered = new Set<string>();
   let missingEntry = false;
   for (const piece of variant.pieces) {
-    if (!Object.hasOwn(variant.solution, piece.id)) {
+    // A repeated id was already reported by (c); its cells are checked once
+    if (piece !== variant.pieces.find((other) => other.id === piece.id)) continue;
+
+    const hasEntry = Object.hasOwn(variant.solution, piece.id);
+    if (piece.spare === true) {
+      if (hasEntry) {
+        errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-14-d' });
+      }
+      continue;
+    }
+    if (!hasEntry) {
       missingEntry = true;
       continue;
     }
@@ -138,6 +169,8 @@ function checkSolution(
     const cells = variant.solution[piece.id] as Cell[];
     if (cells.length !== piece.shape.length) {
       errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-12-e' });
+    } else if (piece.noRotate === true && !isTranslationOf(topology, piece.shape, cells)) {
+      errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-14-h' });
     }
     cells.forEach((cell, index) => {
       const key = cellKey(cell);
@@ -154,5 +187,20 @@ function checkSolution(
   if (missingEntry) errors.push({ pointer: `${VARIANT}/solution`, code: 'rn-hf-12-e' });
   if ([...figure].some((key) => !covered.has(key))) {
     errors.push({ pointer: `${VARIANT}/solution`, code: 'rn-hf-12-d' });
+  }
+}
+
+/** RN-HF-14: no piece is anchored and spare at once, and (i) a piece is left that is neither. */
+function checkModifiers(variant: FitVariant, errors: FieldError[]): void {
+  variant.pieces.forEach((piece, index) => {
+    if (piece.anchored === true && piece.spare === true) {
+      errors.push({
+        pointer: jsonPointer('variant', 'pieces', index),
+        code: 'rn-hf-14-anchored-spare',
+      });
+    }
+  });
+  if (variant.pieces.every((piece) => piece.anchored === true || piece.spare === true)) {
+    errors.push({ pointer: `${VARIANT}/pieces`, code: 'rn-hf-14-i' });
   }
 }

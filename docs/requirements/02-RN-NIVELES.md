@@ -43,6 +43,7 @@ Formato de las reglas y estados (✅ acordada / 🟡 propuesta / ⚠️ decidir)
 | RN-HF-11 | La sección específica de un nivel de Hexa Fit contiene: la **figura** (lista de celdas), las **piezas** (id, forma normalizada en su orientación inicial, color), los **umbrales de estrellas** `m` y `t` (RN-HF-62) y la **solución de referencia**: para cada pieza, las **celdas absolutas** que ocupa en la figura | Enunciado §1.2, §5.2, D-19 | 🟡 |
 | RN-HF-12 | **Validaciones de un nivel de Hexa Fit:** (a) la suma de las áreas de las piezas es **igual** al área de la figura; (b) cada pieza es una forma **conectada** de 1 a 6 celdas; (c) los `id` de pieza son únicos; (d) las celdas de la solución de cada pieza están dentro de la figura, no se solapan entre piezas y entre todas cubren la figura completa; (e) cada pieza ocupa en la solución **tantas celdas como tiene su forma**; (f) las celdas de la solución de cada pieza son **una orientación trasladada** de su forma; (g) los umbrales son coherentes (RN-HF-63) | Enunciado §1.2, HU LVL-02 | 🟡 |
 | RN-HF-13 | La solución de referencia **nunca se le muestra al jugador**. Sirve para garantizar que todo nivel publicado tiene solución | Diseño | 🟡 |
+| RN-HF-14 | **Modificadores de un nivel de Hexa Fit** (`02-RN-MODIFICADORES.md`): cada pieza puede llevar `anchored` (pieza anclada), `spare` (pieza de sobra) o `noRotate` (pieza sin giro); `anchored` y `spare` no van juntas. Validaciones, que se suman a RN-HF-12: (a) y (d) cuentan solo las piezas que **no son de sobra**, y una pieza de sobra **no** tiene celdas en la solución; (h) una pieza `noRotate` va en la solución en su **orientación inicial**; (i) queda al menos una pieza que no es anclada ni de sobra | Equipo | ✅ D-270 (10-12) |
 
 ## 3. Hexa Sort
 
@@ -50,6 +51,7 @@ Formato de las reglas y estados (✅ acordada / 🟡 propuesta / ⚠️ decidir)
 |---|---|---|---|
 | RN-HS-11 | La sección específica del nivel contiene: **número de metas**, **paleta** de colores (3 a 6), **semilla**, **parámetros de generación** (RN-HS-21) y, opcionalmente, **pilas iniciales** en celdas concretas | HU HS-01, Enunciado §5.2 | 🟡 |
 | RN-HS-12 | Validaciones del nivel: metas ≥ 1; paleta de 3 a 6 colores distintos; parámetros de generación coherentes; las pilas iniciales están dentro del tablero, usan colores de la paleta y **ninguna tiene un bloque de cima de 10 o más**; queda al menos una celda vacía | Diseño | 🟡 |
+| RN-HS-13 | **Modificadores de un nivel de Hexa Sort** (`02-RN-MODIFICADORES.md`): `wasps` (avispas: celda y metas de 1 a 3), `honeyCells` (celdas de miel) y `covered` (panales tapados: celda y metas de 1 a 3). Validaciones: todas las celdas están dentro del tablero y no se repiten; una avispa va sobre una **pila inicial**; una celda de miel o un panal tapado va en una celda **sin pila inicial**; sin contar los panales tapados queda al menos una celda vacía (RN-HS-12). Como nombran celdas, un nivel con modificadores **no** puede usar la topología `any` (RN-COM-75) | Equipo | ✅ D-270 (10-12) |
 
 ## 4. Ejemplo
 

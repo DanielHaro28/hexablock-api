@@ -1,0 +1,31 @@
+{
+  "sections": {
+    "hex": {
+      "kind": "levels",
+      "levels": {
+        "fit-hex-002": {
+          "stars": 3,
+          "timeMs": 25000,
+          "moves": 3,
+          "achievedAt": "2026-11-10T15:00:00Z"
+        },
+        "fit-hex-003": {
+          "stars": 3,
+          "timeMs": 55000,
+          "moves": 4,
+          "achievedAt": "2026-11-10T15:20:00Z"
+        }
+      },
+      "ranked": {
+        "levels": {
+          "fit-hex-002": {
+            "stars": 3,
+            "timeMs": 28000,
+            "moves": 3,
+            "achievedAt": "2026-11-09T20:10:00Z"
+          }
+        }
+      }
+    }
+  }
+}

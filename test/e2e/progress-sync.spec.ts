@@ -300,6 +300,81 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('RN-COM-116 · the results without powers are synced apart', () => {
+    it('should_answer_and_store_the_records_without_powers_when_the_app_sends_them_apart', async () => {
+      // Act: 9 000 with a power and 7 500 without on `hex`; 860 only with powers on `square`
+      await api.whenTheUserSyncs(ANA, ProgressMother.linesWithPowers());
+
+      // Assert: the answer and what is read back meet the contract
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsTheProgress(ProgressMother.linesWithPowers());
+      await api.thenTheStoredProgressOf(ANA, ProgressMother.linesWithPowers());
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { topology: 'hex', score: 9000, rankedScore: 7500 },
+        { topology: 'square', score: 860, rankedScore: null },
+      );
+    });
+
+    it('should_keep_answering_without_ranked_and_count_the_results_without_powers_when_an_app_without_powers_syncs', async () => {
+      // Act: the body of an app that does not know powers
+      await api.whenTheUserSyncs(ANA, ProgressMother.linesExample());
+
+      // Assert: the same answer as before powers, and the records count for the ranking
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsTheProgress(ProgressMother.linesExample());
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { topology: 'hex', score: 1240, rankedScore: 1240 },
+        { topology: 'square', score: 860, rankedScore: 860 },
+      );
+    });
+
+    it('should_store_a_level_completed_only_with_powers_as_completed_without_a_result_without_powers', async () => {
+      // Act: fit-hex-003 was completed only with powers
+      await api.whenTheUserSyncs(ANA, ProgressMother.withPowers());
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      await api.thenTheStoredLevelsOf(ANA, 'hex', ['fit-hex-002', 'fit-hex-003']);
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { levelId: 'fit-hex-002', timeMs: 25000, rankedTimeMs: 28000 },
+        { levelId: 'fit-hex-003', timeMs: 55000, rankedTimeMs: null },
+      );
+    });
+
+    it('should_answer_400_validation_failed_and_store_nothing_when_a_level_without_powers_is_not_completed', async () => {
+      // Act
+      await api.whenTheUserSyncs(
+        ANA,
+        ProgressMother.fitWithPowers({ 'fit-hex-001': {} }, { 'fit-hex-002': {} }),
+      );
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+      await api.thenNoProgressIsStored();
+    });
+
+    it('should_answer_400_when_ranked_has_a_field_that_the_contract_does_not_have', async () => {
+      // Act
+      await api.whenTheUserSends(ANA, 'hexa-lines', {
+        sections: {
+          hex: {
+            kind: 'highScore',
+            best: { score: 10, achievedAt: '2026-11-12T18:30:00Z' },
+            ranked: { best: { score: 10, achievedAt: '2026-11-12T18:30:00Z' }, powers: 0 },
+          },
+        },
+      });
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+    });
+  });
+
   describe('SEC-API-01 · the progress is always the one of the user of the token', () => {
     it('should_answer_400_when_the_body_names_a_user', async () => {
       // Act: the body cannot choose whose progress it changes
