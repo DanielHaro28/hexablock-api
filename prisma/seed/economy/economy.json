@@ -1,0 +1,16 @@
+{
+  "startingGift": 50,
+  "powersPerGame": 3,
+  "rewards": {
+    "hexa-sort": { "kind": "levels", "perLevel": 10, "levelField": "goals", "perFieldUnit": 1 },
+    "hexa-fit": { "kind": "levels", "perLevel": 10, "perStar": 5 },
+    "hexa-lines": { "kind": "record", "divisor": 1000, "cap": 25 },
+    "hexa-merge": { "kind": "record", "divisor": 1000, "cap": 25 }
+  },
+  "achievements": [
+    { "gameId": "hexa-sort", "level": 5, "item": "sort-hammer" },
+    { "gameId": "hexa-fit", "level": 5, "item": "fit-eye" },
+    { "gameId": "hexa-lines", "record": 5000, "item": "lines-bomb" },
+    { "gameId": "hexa-merge", "record": 5000, "item": "merge-broom" }
+  ]
+}
