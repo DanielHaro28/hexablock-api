@@ -89,6 +89,11 @@ export class EconomyMother {
     ];
   }
 
+  /** A profile of E-ECO-3 that earned 60 jars: the gift of 50 and a Hexa Lines record of 10 000 (and its Bomb). */
+  static eco3Profile(): GameProgress[] {
+    return [ProgressMother.record({ gameId: 'hexa-lines', topology: 'hex', score: 10000 })];
+  }
+
   /** `earned` jars and the free uses of the achievements, by power. */
   static earnings(earned: number, gifts: Readonly<Record<string, number>> = {}): Earnings {
     return { earned, gifts: new Map(Object.entries(gifts)) };
