@@ -6,7 +6,8 @@ Needs: jsonschema >= 4.18 and PyYAML.
 
 1. Every JSON Schema is valid (draft 2020-12).
 2. Every example validates against its schema; a list of broken variants must fail.
-3. Level examples pass the rules a schema cannot express (RN-HF-12 a-g on hex, RN-HS-12).
+3. Level examples pass the rules a schema cannot express (RN-HF-12 a-g and RN-HF-14 on hex,
+   RN-HS-12 and RN-HS-13), and the same levels with modifiers too.
 4. E-COM-2: consolidation of device and server gives the expected result, in any order and
    when repeated (RN-COM-83, 84), also when only the changed results are sent (D-49).
 5. E-COM-3: ranks follow RN-COM-102, 103 and 105.
@@ -102,6 +103,12 @@ x = copy.deepcopy(sort_any); x["variant"]["initialStacks"] = [{"cell": [0, 0], "
 must_fail("level", x, "Sort level 'any' with initial stacks (RN-COM-75)")
 x = copy.deepcopy(sort_any); x["variant"]["palette"] = ["red", "red", "blue"]; must_fail("level", x, "repeated palette color")
 x = copy.deepcopy(sort_any); x["variant"]["figure"] = [[0, 0]]; must_fail("level", x, "Sort level with a Fit field")
+x = copy.deepcopy(sort_any); x["variant"]["honeyCells"] = [[0, 0]]; must_fail("level", x, "Sort level 'any' with a honey cell (RN-HS-13)")
+x = copy.deepcopy(sort_any); x["variant"]["covered"] = [{"cell": [0, 0], "goals": 1}]; must_fail("level", x, "Sort level 'any' with a covered comb (RN-HS-13)")
+sort_hex = examples["sort-hex-007.level.json"]
+x = copy.deepcopy(sort_hex); x["variant"]["wasps"] = [{"cell": [2, -2], "goals": 4}]; must_fail("level", x, "wasp with n = 4 (RN-HS-13)")
+x = copy.deepcopy(sort_hex); x["variant"]["covered"] = [{"cell": [0, 0]}]; must_fail("level", x, "covered comb without n (RN-HS-13)")
+x = copy.deepcopy(fit); x["variant"]["pieces"][0]["spare"] = "yes"; must_fail("level", x, "spare that is not a boolean (RN-HF-14)")
 lines = examples["lines.progress.json"]
 x = copy.deepcopy(lines); x["sections"]["hex"] = examples["E-COM-2.device.progress.json"]["sections"]["hex"]
 must_fail("progress", x, "levels section inside hexa-lines")
@@ -160,7 +167,30 @@ def check_fit_hex(level):
         if pid in v["solution"] and normalized(v["solution"][pid]) not in [normalized(o) for o in hex_rotations(p["shape"])]:
             errs.append("f")
     if v["starThresholds"]["moves"] < len(pieces) or v["starThresholds"]["timeMs"] <= 0: errs.append("g")
+    return errs + check_fit_modifiers(v)
+
+
+def check_fit_modifiers(v):
+    """RN-HF-14 on top of RN-HF-12: a spare piece has no cells in the solution and does not count in (a) and (d)."""
+    placed = [p for p in v["pieces"] if not p.get("spare")]
+    errs = []
+    if any(p.get("anchored") and p.get("spare") for p in v["pieces"]): errs.append("anchored-spare")
+    if any(p["id"] in v["solution"] for p in v["pieces"] if p.get("spare")): errs.append("spare-in-solution")
+    for p in placed:
+        cells = v["solution"].get(p["id"])
+        if p.get("noRotate") and cells and normalized(cells) != normalized(p["shape"]): errs.append("h")
+    if not any(not p.get("anchored") and not p.get("spare") for p in v["pieces"]): errs.append("i")
     return errs
+
+
+def check_fit_hex_with_spares(level):
+    """RN-HF-14: (a) to (g) of RN-HF-12 on the pieces that go in the figure, plus the modifiers."""
+    x = copy.deepcopy(level)
+    x["variant"]["pieces"] = [p for p in x["variant"]["pieces"] if not p.get("spare")]
+    errs = check_fit_hex(x)
+    if level["variant"]["starThresholds"]["moves"] < len(level["variant"]["pieces"]) and "g" not in errs:
+        errs.append("g")  # RN-HF-63 counts every piece, also the spare ones
+    return errs + check_fit_modifiers(level["variant"])
 
 
 def hex_board(radius):
@@ -183,6 +213,21 @@ def check_sort(level):
                 if c != top: break
                 n += 1
             if n >= 10: errs.append("top-block-10")
+        errs += check_sort_modifiers(v, board, {tuple(s["cell"]) for s in stacks})
+    return errs
+
+
+def check_sort_modifiers(v, board, stacks):
+    """RN-HS-13: on the board, one modifier per cell, a wasp on a stack, honey and combs on cells without one."""
+    wasps = [tuple(w["cell"]) for w in v.get("wasps", [])]
+    honey = [tuple(c) for c in v.get("honeyCells", [])]
+    combs = [tuple(c["cell"]) for c in v.get("covered", [])]
+    cells = wasps + honey + combs; errs = []
+    if not set(cells) <= board: errs.append("modifier-outside-board")
+    if len(set(cells)) != len(cells): errs.append("repeated-modifier-cell")
+    if not set(wasps) <= stacks: errs.append("wasp-without-stack")
+    if set(honey + combs) & stacks: errs.append("honey-or-comb-on-stack")
+    if board - stacks and not (board - stacks - set(combs)): errs.append("no-empty-cell-without-combs")
     return errs
 
 
@@ -197,6 +242,30 @@ r = check_fit_hex(x)
 if "f" not in r: fail("E-HF-NIVEL with A as a straight line must fail (f)")
 for name in ("sort-hex-007.level.json", "sort-any-001.level.json"):
     if check_sort(examples[name]): fail(f"{name} breaks RN-HS-12 {check_sort(examples[name])}")
+
+# RN-HF-14 and RN-HS-13: the same levels with modifiers (E-HF-7 for the piece without rotation)
+x = copy.deepcopy(fit); x["variant"]["pieces"][1]["noRotate"] = True
+if check_fit_hex_with_spares(x): fail(f"E-HF-7: E-HF-NIVEL with B without rotation must pass {check_fit_hex_with_spares(x)}")
+x = copy.deepcopy(fit); x["variant"]["pieces"][0]["noRotate"] = True
+if "h" not in check_fit_hex_with_spares(x): fail("E-HF-7: E-HF-NIVEL with A without rotation must fail (h)")
+x = copy.deepcopy(fit); x["variant"]["pieces"].append({"id": "C", "color": "pink", "shape": [[0, 0]], "spare": True})
+x["variant"]["starThresholds"]["moves"] = 3
+if check_fit_hex_with_spares(x): fail(f"E-HF-NIVEL with a spare piece must pass {check_fit_hex_with_spares(x)}")
+x["variant"]["solution"]["C"] = [[0, 0]]
+if "spare-in-solution" not in check_fit_hex_with_spares(x): fail("a spare piece with cells in the solution must fail (RN-HF-14)")
+x = copy.deepcopy(fit); x["variant"]["pieces"][0]["anchored"] = True
+if check_fit_hex_with_spares(x): fail(f"E-HF-NIVEL with A anchored must pass {check_fit_hex_with_spares(x)}")
+x["variant"]["pieces"][1]["anchored"] = True
+if "i" not in check_fit_hex_with_spares(x): fail("E-HF-NIVEL with every piece anchored must fail (i)")
+x = copy.deepcopy(sort_hex)
+x["variant"]["wasps"] = [{"cell": [2, -2], "goals": 2}]
+x["variant"]["honeyCells"] = [[0, 0]]
+x["variant"]["covered"] = [{"cell": [1, 0], "goals": 1}]
+if not V["level"].is_valid(x) or check_sort(x): fail(f"sort-hex-007 with a wasp, a honey cell and a comb must pass {check_sort(x)}")
+x["variant"]["wasps"][0]["cell"] = [0, 1]
+if "wasp-without-stack" not in check_sort(x): fail("a wasp on an empty cell must fail (RN-HS-13)")
+x = copy.deepcopy(sort_hex); x["variant"]["covered"] = [{"cell": c, "goals": 1} for c in sorted(hex_board(2) - {(2, -2), (-1, -1)})]
+if "no-empty-cell-without-combs" not in check_sort(x): fail("combs on every empty cell must fail (RN-HS-13)")
 print("level rules: checked")
 
 # ---------- 4. consolidation (RN-COM-83, 84; D-49) ----------

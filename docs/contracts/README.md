@@ -6,7 +6,7 @@ Single source of the contract between `hexablock-app` and `hexablock-api` (D-23)
 |---|---|---|
 | `openapi.yaml` | Every route, parameter, body, response and error (OpenAPI 3.1). Swagger in `/docs` is generated from it (TEC-05) | D-44, D-46, D-48, D-51, D-52 |
 | `schemas/common.schema.json` | Shared types: `gameId`, topology, cell, level id, colors, instants, display name | D-46, D-47, RN-COM-109 |
-| `schemas/level.schema.json` | A level: common part + `variant` section that changes with `gameId` (Fit, Sort) | RN-COM-70 to 77, RN-HF-11, RN-HS-11, D-47 |
+| `schemas/level.schema.json` | A level: common part + `variant` section that changes with `gameId` (Fit, Sort), with the modifiers each level declares | RN-COM-70 to 77, RN-HF-11, RN-HF-14, RN-HS-11, RN-HS-13, D-47, D-270 |
 | `schemas/progress.schema.json` | Progress per user and `gameId`, one section per topology, two shapes (`highScore`, `levels`) | D-27, D-45, D-49, RN-COM-80 to 90 |
 | `schemas/leaderboard.schema.json` | One page of a ranking | RN-COM-100 to 107 |
 | `schemas/wallet.schema.json` | The honey wallet of an account: spend entries, the wallet (earned, spent, balance, inventory, history), a batch of spends and its per-entry outcomes | RN-ECO-20 to 22, 30 to 34, RN-TND-03, 12, D-263 |
@@ -22,8 +22,8 @@ python3 -I docs/contracts/check_contracts.py   # needs jsonschema >= 4.18 and Py
 
 The script checks that:
 1. every schema is valid JSON Schema 2020-12;
-2. every example validates, and a list of broken variants is rejected (wrong section for the `gameId`, `any` with initial stacks, a 4-star result, an instant outside UTC, an email in the ranking, a problem with a `stack` member…);
-3. the level examples pass the rules a schema cannot express (RN-HF-12 a–g on hexagons, RN-HS-12);
+2. every example validates, and a list of broken variants is rejected (wrong section for the `gameId`, `any` with initial stacks or modifiers, a wasp with n = 4, a 4-star result, an instant outside UTC, an email in the ranking, a problem with a `stack` member…);
+3. the level examples pass the rules a schema cannot express (RN-HF-12 a–g on hexagons, RN-HS-12), and so do copies of them with modifiers (RN-HF-14 with E-HF-7, RN-HS-13), while broken copies fail;
 4. E-COM-2 consolidates to the expected result in any order, when repeated and when only the changed level is sent (RN-COM-83, 84; D-49);
 5. E-COM-3 ranks follow RN-COM-102, 103 and 105;
 6. in every problem example, `code` equals the end of `type`; in every wallet example, `balance` = `earned` − `spent` and `spent` adds up the jars of `history`, and a spend result has one outcome per entry of its batch, in order (RN-ECO-21, 33);
