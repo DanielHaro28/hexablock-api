@@ -110,6 +110,9 @@ El archivo `/opt/hexablock/.env` vive únicamente en EC2 (`root:root 0600`), nun
 | `THROTTLE_LIMIT` | No | Por defecto `100` | Límite global por minuto e IP (`SEC-API-04`) |
 | `THROTTLE_AUTH_LIMIT` | No | Por defecto `5` | Límite estricto en `/v1/auth/*` (`SEC-API-04`) |
 | `METRICS_BUDGET_MS` | No | Por defecto `500` | Un `SyncProgress`, `GetLeaderboard` o `RecordSpends` más lento deja un *warning* en el registro (`D-247`) |
+| `SCORE_CAP_HEXA_LINES` | No | Por defecto `1000000` (entero de 1 a 2147483647) | Puntaje máximo de un récord de Hexa Lines al sincronizar; uno mayor es `400 implausible-result` (`RN-COM-108`) |
+| `SCORE_CAP_HEXA_MERGE` | No | Por defecto `10000000` (entero de 1 a 2147483647) | Puntaje máximo de un récord de Hexa Merge (`RN-COM-108`) |
+| `SCORE_CAP_HEXA_SORT` | No | Por defecto `1000000` (entero de 1 a 2147483647) | Puntaje máximo de un nivel de Hexa Sort (`RN-COM-108`) |
 
 Para generar `JWT_SECRET` o contraseñas sin dejar valores en el historial ni en documentos:
 

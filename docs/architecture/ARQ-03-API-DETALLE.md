@@ -61,7 +61,7 @@ Cada caso de uso es **una clase** en `application/` de su módulo (D-22). El con
 | `InvalidLevelError` | Validador de niveles (RN-COM-71, RN-HF-12, RN-HF-14, RN-HS-12, RN-HS-13) | 400 | `invalid-level` | `errors` con la regla que falló (ej. `rn-hf-12-d`) |
 | `ImplausibleResultError` | Política de plausibilidad (RN-COM-108) | 400 | `implausible-result` | — |
 | `InvalidCredentialsError` | `LoginUseCase`: correo inexistente o contraseña errónea, **la misma respuesta** y en tiempo constante | 401 | `invalid-credentials` | `WWW-Authenticate: Bearer` |
-| `UnauthorizedError` | Guard de JWT: sin token, token vencido o alterado | 401 | `unauthorized` | `WWW-Authenticate: Bearer` y, si llegó un token, `error="invalid_token"` sin descripción (RFC 6750 §3) |
+| `UnauthorizedError` | Guard de JWT: sin token, token vencido o alterado; `PrismaTransactionRunner`, cuando el usuario de un token vigente ya no existe (clave foránea `23503` al sincronizar) | 401 | `unauthorized` | `WWW-Authenticate: Bearer` y, si llegó un token, `error="invalid_token"` sin descripción (RFC 6750 §3) |
 | `ForbiddenError` | Guard de roles | 403 | `forbidden` | — |
 | `NotFoundError` | Repositorios; ruta inexistente | 404 | `not-found` | — |
 | `ConflictError` | `RegisterUserUseCase` | 409 | `email-taken` (D-03) o `display-name-taken` (RN-COM-109) | — |
@@ -186,7 +186,7 @@ El orden es el mismo que en la app: Cache → Metrics → Logging → caso de us
 
 | Patrón | Categoría | Dónde (ruta prevista) |
 |---|---|---|
-| Registry | Creacional | `ProgressVariantRegistry.for(gameId)`: la estrategia del progreso de cada variante, armada una vez en `ProgressModule`; `RankingPolicyRegistry.policyFor(gameId, levelId)`: la política del ranking de cada variante, armada una vez en `LeaderboardModule`; `LevelVariantRegistry.for(gameId)`: las reglas de los niveles de cada variante, armada en `LevelsModule` y en `LevelsSeedModule` (D-261) |
+| Registry | Creacional | `ProgressVariantRegistry.for(gameId)`: la estrategia del progreso de cada variante, armada una vez en `ProgressModule` con los topes de puntaje de `AppConfig` (`SCORE_CAP_*`, RN-COM-108); `RankingPolicyRegistry.policyFor(gameId, levelId)`: la política del ranking de cada variante, armada una vez en `LeaderboardModule`; `LevelVariantRegistry.for(gameId)`: las reglas de los niveles de cada variante, armada en `LevelsModule` y en `LevelsSeedModule` (D-261) |
 | Singleton (por inyección) | Creacional | Proveedores de NestJS (alcance por defecto) |
 | Decorator | Estructural | `LoggingAspect`, `MetricsAspect` |
 | Proxy | Estructural | `CacheAspect` |

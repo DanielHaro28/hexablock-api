@@ -1,9 +1,5 @@
 import type { UseCase } from '../../../common/application/use-case.js';
-import {
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../../common/domain/domain-error.js';
+import { ValidationError } from '../../../common/domain/domain-error.js';
 import type { ILevelRepository, LevelDocument } from './level-repository.js';
 import type { LevelValidator } from './level-validator.js';
 
@@ -38,9 +34,8 @@ export class UpsertLevelUseCase implements UseCase<UpsertLevelInput, LevelDocume
     if (level.id !== input.pathId) {
       throw new ValidationError([{ pointer: '/id', code: 'id-mismatch' }]);
     }
-    const stored = await this.levels.findVersion(level.id);
-    if (stored === undefined) throw new NotFoundError();
-    if (level.version <= stored) throw new ConflictError('stale-version');
+    // The repository checks the version in the same statement that writes (optimistic guard), and answers
+    // `NotFoundError` or `ConflictError('stale-version')` itself, so a version read before would only repeat it
     await this.levels.update(level);
     return level.document;
   }

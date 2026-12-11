@@ -161,6 +161,11 @@ export class LevelsTestApi {
     expect(this.error).toMatchObject({ code: 'stale-version' });
   }
 
+  /** The use case left the version check to the store, which does it in the same statement that writes. */
+  thenTheStoredVersionWasNotReadBeforeTheUpdate(): void {
+    expect(this.repository.versionReads).toBe(0);
+  }
+
   thenItAnswersNotFound(): void {
     expect(this.error).toBeInstanceOf(NotFoundError);
   }

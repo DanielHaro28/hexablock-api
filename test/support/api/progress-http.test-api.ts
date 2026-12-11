@@ -44,11 +44,14 @@ export class ProgressHttpTestApi extends HttpTestApi<PrismaClient> {
     super(app, prisma, contract);
   }
 
-  /** The API with PostgreSQL and limits high enough for any number of requests. Close it with {@link close}. */
-  static async start(): Promise<ProgressHttpTestApi> {
+  /**
+   * The API with PostgreSQL and limits high enough for any number of requests. `env` overrides more of the
+   * environment, e.g. a low `SCORE_CAP_HEXA_LINES`. Close it with {@link close}.
+   */
+  static async start(env: Readonly<Record<string, string>> = {}): Promise<ProgressHttpTestApi> {
     const prisma = await emptyDatabase();
     const contract = await contractChecker();
-    const app = await createTestApp({ database: true, env: HIGH_LIMITS });
+    const app = await createTestApp({ database: true, env: { ...HIGH_LIMITS, ...env } });
     return new ProgressHttpTestApi(app, contract, prisma);
   }
 
@@ -119,6 +122,12 @@ export class ProgressHttpTestApi extends HttpTestApi<PrismaClient> {
       ProgressHttpTestApi.bodyOf(progress),
       this.registered(user).token,
     );
+    return this;
+  }
+
+  /** The account of the user is deleted straight in the database; the token of its registration stays valid. */
+  async givenTheUserWasDeleted(user: RegisterInput): Promise<this> {
+    await this.prisma.user.delete({ where: { id: this.registered(user).id } });
     return this;
   }
 
@@ -213,6 +222,11 @@ export class ProgressHttpTestApi extends HttpTestApi<PrismaClient> {
 
   thenItAsksForABearerToken(): void {
     expect(this.last().headers['www-authenticate']).toBe('Bearer');
+  }
+
+  /** The same header the guard sends for a token that is no longer valid (RFC 6750 §3). */
+  thenItSaysTheTokenIsInvalid(): void {
+    expect(this.last().headers['www-authenticate']).toBe('Bearer error="invalid_token"');
   }
 
   thenTheAnswerDoesNotShow(text: string): void {

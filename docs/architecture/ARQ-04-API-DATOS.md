@@ -120,13 +120,13 @@ Todo ocurre en **una transacción** (`SyncProgressUseCase`):
 2. **Plausibilidad (RN-COM-108):**
    - cada `levelId` existe y es de ese `gameId` y de esa figura (o `any`, en Sort). La API conoce también los 25 niveles incluidos en el APK porque el *seed* los publica (D-61, §5);
    - las estrellas están entre 1 y 3;
-   - el puntaje está entre 0 y el tope de la variante (configurable);
+   - el puntaje está entre 0 y el tope de la variante, que se configura con `SCORE_CAP_HEXA_LINES`, `SCORE_CAP_HEXA_MERGE` y `SCORE_CAP_HEXA_SORT` (enteros desde 1, validados al arrancar; `DEPLOY.md` §3);
    - `achievedAt` no está en el futuro (con 5 minutos de tolerancia por relojes desfasados).
 
    Si algo falla → `400 implausible-result`, y no se guarda nada.
-3. `SELECT … FROM progress WHERE user_id = $1 AND game_id = $2 FOR UPDATE`. El bloqueo de la fila evita que dos teléfonos del mismo usuario, sincronizando a la vez, se pisen. Igualmente sería seguro reintentar, porque la consolidación da lo mismo sin importar el orden (RN-COM-84).
+3. `SELECT … FROM progress WHERE user_id = $1 AND game_id = $2 FOR UPDATE`. El bloqueo de la fila evita que dos teléfonos del mismo usuario, sincronizando a la vez, se pisen. Igualmente sería seguro reintentar, porque la consolidación da lo mismo sin importar el orden (RN-COM-84). Si el usuario del token ya no existe (se borró con el token aún vigente), PostgreSQL rechaza la fila por la clave foránea de `user_id` (`23503`); `PrismaTransactionRunner` lo traduce a `UnauthorizedError` y se responde `401 unauthorized` con `WWW-Authenticate: Bearer error="invalid_token"`, igual que un token que ya no sirve, en lugar de un `500`.
 4. Se consolida sección por sección con lo recibido (RN-COM-83): unión de niveles, máximo del récord y mejor intento según el criterio de la variante. El empate final lo gana el `achievedAt` más antiguo. El **resultado sin poderes** (`ranked` de cada sección) se consolida aparte, con la misma regla (RN-COM-116). Una sección sin `ranked` cuenta como lograda sin poderes: así se lee el progreso de una app sin poderes, que sigue funcionando y contando para el ranking; y el servidor guarda y responde la sección sin `ranked` cuando es igual a sus resultados, así que una app sin poderes recibe lo mismo que antes.
-5. `UPSERT` de la fila de `progress` y de cada fila de `best_attempts` que cambió, con su resultado sin poderes en las columnas `ranked_*` (vacías si no lo hay).
+5. `UPSERT` de la fila de `progress` y un solo `INSERT … ON CONFLICT (user_id, game_id, topology, level_id) DO UPDATE` con todas las filas de `best_attempts` de lo enviado, cada una con su resultado sin poderes en las columnas `ranked_*` (vacías si no lo hay), en lugar de un `UPSERT` por fila dentro de la transacción bloqueada. Las filas ya vienen consolidadas en el paso 4, así que la existente se reemplaza tal cual. Todos los valores van como parámetros (SEC-WEB-05).
 6. Se responde el valor consolidado de **lo que se envió** (D-49), con el resultado sin poderes de esos mismos niveles.
 
 `GET /v1/me/progress` lee las filas de `progress` del usuario. Las secciones salen tal cual están guardadas.
@@ -142,7 +142,7 @@ Todas las consultas filtran por `game_id` y `topology` y leen **solo el resultad
 | `sortLevel` | `level_id = $levelId` | `ranked_moves ASC, ranked_score DESC, ranked_achieved_at ASC` (RN-COM-103, 105) |
 | `levelsGlobal` (Fit, Sort sin `levelId`) | `GROUP BY user_id` | `count(*) DESC`, `sum(ranked_stars) DESC` (solo Fit), `max(ranked_achieved_at) ASC` (RN-COM-104, 105) |
 
-- La página usa `LIMIT`/`OFFSET` (D-46).
+- La página usa `LIMIT`/`OFFSET` (D-46) en **una sola consulta**: `count(*) OVER ()` se calcula antes del `LIMIT`, así que cada fila trae el total del ranking. Una página vacía no trae ninguna fila con el total: si empieza en la primera posición, el ranking está vacío (total 0); si el `offset` pasó del final, una segunda consulta cuenta el total, que se sigue respondiendo bien. Solo ese caso raro cuesta dos consultas.
 - La posición propia (`me`) se calcula con `ROW_NUMBER() OVER (…)` sobre el mismo orden, solo si llegó un token válido.
 - Se une con `users` **solo** para traer `display_name`; el correo nunca entra en la consulta (SEC-API-03).
 - El resultado se guarda en caché 30 segundos (D-42).
@@ -155,7 +155,7 @@ Para el tamaño del proyecto basta el índice `(game_id, topology, level_id)`. C
 - **Por qué una secuencia y no la fecha:** dos cambios en el mismo milisegundo tendrían la misma fecha; la secuencia nunca se repite. Un riesgo conocido de los cursores es que una transacción que tomó un número menor confirme después de que alguien ya leyó uno mayor. Aquí es despreciable, porque solo el administrador publica y lo hace de a uno.
 - **Publicar:** el nivel pasa por el esquema y por las reglas estructurales (D-19, RN-COM-76); la geométrica la revisa antes el validador de la app.
   - `POST` con un `id` existente → `409 level-exists`.
-  - `PUT` con una `version` que no es mayor → `409 stale-version`.
+  - `PUT` con una `version` que no es mayor → `409 stale-version`. La versión se compara en la misma sentencia que escribe (`UPDATE … WHERE id = $1 AND version < $2`), sin leerla antes; si no actualiza ninguna fila, se mira si el nivel existe para responder `404 not-found` o `409 stale-version`.
   - El `id` del cuerpo distinto del de la ruta → `400 validation-failed`.
 - **No hay borrado.** Un nivel publicado solo se actualiza (RN-COM-73, 74).
 - **Niveles incluidos en el APK (D-61):** la fuente es `hexablock-app/app/assets/levels/`. La API guarda una copia en `prisma/seed/levels/`. Al arrancar, el contenedor corre `dist/seed.js` después de `prisma migrate deploy` y antes de la API: `PublishBundledLevelsUseCase` valida todos los niveles con el `LevelValidator` de LVL-02 antes de escribir (si uno falla, no publica ninguno y el contenedor no arranca), crea los que faltan y actualiza un nivel solo si el archivo trae una `version` mayor, así que nunca baja la versión que haya publicado un administrador. Correrlo de nuevo no cambia nada, ni el `change_seq`. El CI de la API compara la copia con la del repo de la app y falla si difieren, como el contrato (D-23) pero al revés.

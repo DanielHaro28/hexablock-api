@@ -148,6 +148,32 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       );
     });
 
+    it('should_store_every_level_and_keep_the_better_attempt_of_each_when_a_sync_sends_several_levels', async () => {
+      // Arrange
+      await api.givenTheUserSynced(
+        ANA,
+        ProgressMother.fit({ 'fit-hex-001': { stars: 3 }, 'fit-hex-002': { stars: 1 } }),
+      );
+
+      // Act: fit-hex-001 is worse than the stored one, fit-hex-002 is better and fit-hex-003 is new
+      await api.whenTheUserSyncs(
+        ANA,
+        ProgressMother.fit({
+          'fit-hex-001': { stars: 1 },
+          'fit-hex-002': { stars: 3 },
+          'fit-hex-003': { stars: 2 },
+        }),
+      );
+
+      // Assert
+      await api.thenTheBestAttemptsOf(
+        ANA,
+        { levelId: 'fit-hex-001', stars: 3 },
+        { levelId: 'fit-hex-002', stars: 3 },
+        { levelId: 'fit-hex-003', stars: 2 },
+      );
+    });
+
     it('should_store_one_best_attempt_per_topology_when_the_variant_has_a_record', async () => {
       // Act
       await api.whenTheUserSyncs(ANA, PROGRESS_BY_GAME['hexa-lines'] as GameProgress);
@@ -389,6 +415,22 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
     });
   });
 
+  describe('API-03 · the user of a valid token no longer exists', () => {
+    it('should_answer_401_with_invalid_token_and_store_nothing_when_the_user_was_deleted_after_the_token_was_issued', async () => {
+      // Arrange: the token of Ana is still valid, but her account is gone
+      await api.givenTheUserWasDeleted(ANA);
+
+      // Act
+      await api.whenTheUserSyncs(ANA, ProgressMother.fit({ 'fit-hex-001': {} }));
+
+      // Assert
+      api.thenTheAnswerIs(401);
+      api.thenTheProblemCodeIs('unauthorized');
+      api.thenItSaysTheTokenIsInvalid();
+      await api.thenNoProgressIsStored();
+    });
+  });
+
   describe('ARQ-04-API §3 · syncs of the same user at the same time', () => {
     it('should_keep_every_level_when_8_syncs_of_the_same_variant_arrive_at_once', async () => {
       // Arrange: 8 devices, each with a different level, and no stored progress yet
@@ -402,5 +444,35 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       await api.thenTheStoredLevelsOf(ANA, 'hex', FIT_HEX_LEVELS);
       await api.thenTheNumberOfBestAttemptsOf(ANA, 8);
     });
+  });
+});
+
+describe('RN-COM-108 · PUT /v1/me/progress/{gameId} with the score caps of the configuration', () => {
+  let capped: ProgressHttpTestApi;
+
+  beforeAll(async () => {
+    capped = await ProgressHttpTestApi.start({ SCORE_CAP_HEXA_LINES: '1000' });
+  });
+
+  afterAll(async () => {
+    await capped.close();
+  });
+
+  beforeEach(async () => {
+    await capped.reset();
+    await capped.givenTheUsers(ANA);
+  });
+
+  it('should_answer_400_implausible_result_when_a_record_is_over_the_cap_set_in_the_environment', async () => {
+    // Arrange: 1240 is far below the default cap of Hexa Lines, but over the one of this environment
+    const record = ProgressMother.record({ score: 1240, achievedAt: '2026-11-12T18:30:00Z' });
+
+    // Act
+    await capped.whenTheUserSyncs(ANA, record);
+
+    // Assert
+    capped.thenTheAnswerIs(400);
+    capped.thenTheProblemCodeIs('implausible-result');
+    await capped.thenNoProgressIsStored();
   });
 });

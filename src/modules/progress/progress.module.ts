@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import type { AppConfig } from '../../common/config/app-config.js';
 import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
+import { APP_CONFIG } from '../../common/config/config.module.js';
 import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
 import { CLOCK, type IClock } from '../../common/application/clock.js';
 import type { ILevelCatalog } from '../levels/application/level-catalog.js';
@@ -12,7 +14,7 @@ import { SyncProgressUseCase } from './application/sync-progress.use-case.js';
 import type { ITransactionRunner } from './application/transaction-runner.js';
 import { PlausibilityPolicy } from './domain/plausibility-policy.js';
 import { ProgressConsolidator } from './domain/progress-consolidator.js';
-import { DEFAULT_SCORE_CAPS, ProgressVariantRegistry } from './domain/progress-variant-registry.js';
+import { ProgressVariantRegistry } from './domain/progress-variant-registry.js';
 import { AjvProgressSchemaChecker } from './infrastructure/ajv-progress-schema-checker.js';
 import { PrismaProgressRepository } from './infrastructure/prisma-progress-repository.js';
 import { PrismaTransactionRunner } from './infrastructure/prisma-transaction-runner.js';
@@ -49,9 +51,11 @@ import {
     { provide: PROGRESS_SCHEMA_CHECKER, useFactory: () => AjvProgressSchemaChecker.create() },
     PrismaTransactionRunner,
     { provide: TRANSACTION_RUNNER, useExisting: PrismaTransactionRunner },
+    // The caps come from the configuration validated at startup (`SCORE_CAP_*`, RN-COM-108)
     {
       provide: PROGRESS_VARIANTS,
-      useFactory: () => ProgressVariantRegistry.withCaps(DEFAULT_SCORE_CAPS),
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => ProgressVariantRegistry.withCaps(config.scoreCaps),
     },
     {
       provide: SYNC_PROGRESS,

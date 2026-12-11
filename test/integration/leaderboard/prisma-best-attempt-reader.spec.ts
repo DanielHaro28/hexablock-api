@@ -281,6 +281,57 @@ describe('API-04 · PrismaBestAttemptReader (PostgreSQL)', () => {
       ranking.thenThePageIs({ total: 5, rows: [] });
     });
 
+    it('should_answer_the_total_and_no_rows_when_the_offset_is_exactly_the_number_of_results', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(...fiveRecords());
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 20, 5);
+
+      // Assert
+      ranking.thenThePageIs({ total: 5, rows: [] });
+    });
+
+    it('should_answer_a_total_of_zero_and_no_rows_when_nobody_has_a_result_in_that_ranking', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(
+        BestAttemptMother.record({ name: 'Ana', score: 10, scope: BestAttemptMother.mergeHex }),
+      );
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 20, 0);
+
+      // Assert
+      ranking.thenThePageIs({ total: 0, rows: [] });
+    });
+
+    it('should_answer_the_total_of_the_whole_ranking_when_the_page_is_the_last_and_shorter', async () => {
+      // Arrange
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(...fiveRecords());
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, new EndlessRanking(), 3, 3);
+
+      // Assert
+      ranking.thenTheTotalIs(5);
+      ranking.thenTheRanksAndNamesAre([4, 'Eli'], [5, 'Ana']);
+    });
+
+    it('should_count_players_and_not_levels_when_a_global_page_is_past_the_end', async () => {
+      // Arrange: Ana has two levels and Beto one, so the global ranking has two players
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(
+        BestAttemptMother.fitLevel({ name: 'Ana' }),
+        BestAttemptMother.fitLevel({ name: 'Ana', scope: FIT_HEX_004 }),
+        BestAttemptMother.fitLevel({ name: 'Beto' }),
+      );
+
+      // Act
+      await ranking.whenAPageIsRead(FIT_GLOBAL_HEX, new LevelsGlobalRanking(true), 20, 10);
+
+      // Assert
+      ranking.thenThePageIs({ total: 2, rows: [] });
+    });
+
     it('should_answer_the_position_of_a_user_in_the_whole_ranking_when_they_have_a_result', async () => {
       // Arrange: Ana is last
       const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(...fiveRecords());
