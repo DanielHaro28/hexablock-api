@@ -2,7 +2,18 @@ import { expect } from '@jest/globals';
 import { type FieldError, InvalidLevelError } from '../../../src/common/domain/domain-error.js';
 import type { ValidatedLevel } from '../../../src/modules/levels/application/level-repository.js';
 import { LevelValidator } from '../../../src/modules/levels/application/level-validator.js';
+import type { LevelGameId } from '../../../src/modules/levels/domain/level-topologies.js';
+import {
+  LevelVariantRegistry,
+  levelVariantStrategies,
+} from '../../../src/modules/levels/domain/level-variant-registry.js';
+import type { ILevelVariantStrategy } from '../../../src/modules/levels/domain/level-variant-strategy.js';
 import { AjvLevelSchemaChecker } from '../../../src/modules/levels/infrastructure/ajv-level-schema-checker.js';
+import {
+  FIFTH_LEVEL_GAME_ID,
+  FifthLevelVariantStrategy,
+  SchemaWithTheFifthVariant,
+} from '../fifth-variant-level.js';
 
 let checker: Promise<AjvLevelSchemaChecker> | undefined;
 
@@ -11,20 +22,43 @@ function schemaChecker(): Promise<AjvLevelSchemaChecker> {
   return (checker ??= AjvLevelSchemaChecker.create());
 }
 
-/** The validator of LVL-02 as the API builds it: over the schema of the contract (RN-COM-71). */
+/** The validator of LVL-02 as the API builds it: over the schema of the contract (RN-COM-71) and the registry. */
 export async function levelValidator(): Promise<LevelValidator> {
-  return new LevelValidator(await schemaChecker());
+  return new LevelValidator(await schemaChecker(), LevelVariantRegistry.ofTheSuite());
+}
+
+/**
+ * The validator with the synthetic fifth variant registered as a new variant would be (api #93, D-261): one more
+ * strategy in the registry, and a schema that knows its `gameId`. `LevelValidator` itself does not change.
+ */
+async function levelValidatorWithAFifthVariant(): Promise<LevelValidator> {
+  const variants: Record<LevelGameId, ILevelVariantStrategy> = {
+    ...levelVariantStrategies(),
+    [FIFTH_LEVEL_GAME_ID]: new FifthLevelVariantStrategy(),
+  };
+  return new LevelValidator(
+    new SchemaWithTheFifthVariant(await schemaChecker()),
+    new LevelVariantRegistry(variants),
+  );
 }
 
 /**
  * What the backend checks before it publishes a level, as a test sees it (RN-COM-71, D-231): `given…` chooses the
  * body that arrives, a single `when…` checks it against the schema of the contract (`AjvLevelSchemaChecker`) or
- * with the whole `LevelValidator`, and `then…` reads the errors found or the level accepted.
+ * with the whole `LevelValidator`, and `then…` reads the errors found or the level accepted. The variants are the
+ * ones of the suite, unless `givenAFifthVariant` adds one.
  */
 export class LevelValidationTestApi {
+  private fifthVariant = false;
   private level: unknown;
   private errors: readonly FieldError[] = [];
   private validated: ValidatedLevel | undefined;
+
+  /** The synthetic fifth variant is registered with its own level strategy (`FifthLevelVariantStrategy`). */
+  givenAFifthVariant(): this {
+    this.fifthVariant = true;
+    return this;
+  }
 
   givenTheLevel(level: unknown): this {
     this.level = level;
@@ -38,7 +72,9 @@ export class LevelValidationTestApi {
 
   /** The schema and then the structural rules of the variant, as LVL-02 and the seed do. */
   async whenItIsValidated(): Promise<void> {
-    const validator = await levelValidator();
+    const validator = this.fifthVariant
+      ? await levelValidatorWithAFifthVariant()
+      : await levelValidator();
     try {
       this.validated = validator.validate(this.level);
     } catch (error) {

@@ -140,12 +140,18 @@ package "Capa 1 · Entidades (domain/)" {
     + topology: string
     + version: number
   }
-  abstract class LevelValidator <<Template Method>> {
+  class LevelValidator <<Template Method>> {
     + validate(l: LevelDefinition): void
-    # validateSection(l: LevelDefinition): void
   }
-  class FitLevelValidator
-  class SortLevelValidator
+  interface ILevelVariantStrategy <<interface>> <<Strategy>> {
+    + acceptsAnyTopology: boolean
+    + checkStructure(topology: string, variant: unknown): FieldError[]
+  }
+  class FitLevelVariantStrategy
+  class SortLevelVariantStrategy
+  class LevelVariantRegistry <<Registry>> {
+    + for(gameId: string): ILevelVariantStrategy
+  }
   abstract class DomainError {
     + code: string
   }
@@ -195,6 +201,7 @@ SyncProgressUseCase --> PlausibilityPolicy : usa
 SyncProgressUseCase --> ProgressVariantRegistry : usa
 GetLeaderboardUseCase --> RankingPolicyRegistry : usa
 UpsertLevelUseCase --> LevelValidator : usa
+ListLevelsUseCase --> LevelVariantRegistry : usa
 
 ' ===== Dominio =====
 User *-- Role
@@ -216,8 +223,10 @@ EndlessRanking ..|> IRankingPolicy
 FitLevelRanking ..|> IRankingPolicy
 SortLevelRanking ..|> IRankingPolicy
 LevelsGlobalRanking ..|> IRankingPolicy
-FitLevelValidator --|> LevelValidator
-SortLevelValidator --|> LevelValidator
+LevelValidator --> LevelVariantRegistry : usa
+LevelVariantRegistry o-- ILevelVariantStrategy : una por gameId
+FitLevelVariantStrategy ..|> ILevelVariantStrategy
+SortLevelVariantStrategy ..|> ILevelVariantStrategy
 ConflictError --|> DomainError
 ImplausibleResultError --|> DomainError
 

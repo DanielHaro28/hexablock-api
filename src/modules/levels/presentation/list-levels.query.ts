@@ -10,11 +10,11 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import type { LevelGameId, Topology } from '../domain/level-topologies.js';
+import { LEVEL_GAME_IDS, type LevelGameId, type Topology } from '../domain/level-topologies.js';
 
 /** The query of `GET /v1/levels` (`gameId`, `topology`, `cursor` and `limit` of the contract). */
 export class ListLevelsQuery {
-  @IsIn(['hexa-fit', 'hexa-sort'])
+  @IsIn(LEVEL_GAME_IDS)
   gameId!: LevelGameId;
 
   @IsIn(['hex', 'square', 'tri', 'cube'])

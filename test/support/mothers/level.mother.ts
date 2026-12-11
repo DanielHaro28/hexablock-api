@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { ValidatedLevel } from '../../../src/modules/levels/application/level-repository.js';
 import type { FitVariant } from '../../../src/modules/levels/domain/fit-level-rules.js';
 import type { SortVariant } from '../../../src/modules/levels/domain/sort-level-rules.js';
+import { FIFTH_LEVEL_GAME_ID } from '../fifth-variant-level.js';
 
 const EXAMPLES = resolve(import.meta.dirname, '../../../docs/contracts/examples');
 
@@ -80,6 +81,21 @@ export class LevelMother {
   /** The Hexa Sort level with two initial stacks on the hexagon board (`sort-hex-007`). */
   static sortWithStacks(changes: LevelChanges = {}): LevelJson {
     return LevelMother.changed('sort-hex-007.level.json', changes);
+  }
+
+  /**
+   * The level `fifth-any-001` of the synthetic fifth variant (api #93), of topology `any`, with a goal inside its
+   * rule unless the test gives another one.
+   */
+  static fifthOfAnyTopology(goal = 3): LevelJson {
+    return {
+      id: 'fifth-any-001',
+      gameId: FIFTH_LEVEL_GAME_ID,
+      topology: 'any',
+      order: 1,
+      version: 1,
+      variant: { goal },
+    };
   }
 
   /**
