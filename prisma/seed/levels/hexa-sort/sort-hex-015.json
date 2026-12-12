@@ -1,0 +1,129 @@
+{
+  "id": "sort-hex-015",
+  "gameId": "hexa-sort",
+  "topology": "hex",
+  "order": 15,
+  "version": 1,
+  "name": {
+    "es": "Panal de maestros",
+    "en": "Master's comb"
+  },
+  "variant": {
+    "goals": 16,
+    "palette": [
+      "red",
+      "green",
+      "blue",
+      "yellow",
+      "purple",
+      "orange"
+    ],
+    "seed": 407342,
+    "generation": {
+      "minHeight": 2,
+      "maxHeight": 6,
+      "maxBlocks": 3
+    },
+    "initialStacks": [
+      {
+        "cell": [
+          2,
+          -1
+        ],
+        "stack": [
+          "yellow",
+          "yellow",
+          "orange",
+          "orange",
+          "orange",
+          "yellow"
+        ]
+      },
+      {
+        "cell": [
+          1,
+          -1
+        ],
+        "stack": [
+          "green",
+          "green",
+          "green"
+        ]
+      },
+      {
+        "cell": [
+          -2,
+          1
+        ],
+        "stack": [
+          "yellow",
+          "purple",
+          "purple"
+        ]
+      },
+      {
+        "cell": [
+          -1,
+          2
+        ],
+        "stack": [
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow",
+          "yellow"
+        ]
+      }
+    ],
+    "board": [
+      [0, -2], [1, -2], [2, -2],
+      [-1, -1], [0, -1], [1, -1], [2, -1],
+      [-1, 0], [0, 0], [1, 0],
+      [-2, 1], [-1, 1], [0, 1], [1, 1],
+      [-2, 2], [-1, 2], [0, 2]
+    ],
+    "wasps": [
+      {
+        "cell": [
+          1,
+          -1
+        ],
+        "goals": 1
+      },
+      {
+        "cell": [
+          -2,
+          1
+        ],
+        "goals": 2
+      }
+    ],
+    "honeyCells": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "covered": [
+      {
+        "cell": [
+          0,
+          -1
+        ],
+        "goals": 1
+      },
+      {
+        "cell": [
+          1,
+          0
+        ],
+        "goals": 2
+      }
+    ]
+  }
+}

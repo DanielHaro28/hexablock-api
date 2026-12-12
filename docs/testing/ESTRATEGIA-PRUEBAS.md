@@ -181,7 +181,7 @@ services:
 Pasos, en orden:
 1. `npm ci`
 2. `npm run lint` y `npm run format:check`
-3. Contrato: `python3 docs/contracts/check_contracts.py` y un linter de OpenAPI (Redocly o Spectral); `prisma/seed/levels/` igual a `hexablock-app/app/assets/levels/` (D-61), que comprueba `check_shared.py` en docs-check; las pruebas unitarias validan además esos 28 niveles con las reglas de LVL-02, así que una copia que la API rechazaría falla antes de desplegar
+3. Contrato: `python3 docs/contracts/check_contracts.py` y un linter de OpenAPI (Redocly o Spectral); `prisma/seed/levels/` igual a `hexablock-app/app/assets/levels/` (D-61), que comprueba `check_shared.py` en docs-check; las pruebas unitarias validan además esos 33 niveles con las reglas de LVL-02, así que una copia que la API rechazaría falla antes de desplegar
 4. `npx prisma migrate deploy` sobre la base de prueba
 5. `npm test -- --coverage` (unitarias, integración y e2e, con los umbrales de §7)
 6. Script de trazabilidad (§6)

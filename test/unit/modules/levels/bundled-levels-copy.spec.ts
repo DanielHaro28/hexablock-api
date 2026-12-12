@@ -13,8 +13,8 @@ describe('D-61 · the copy of the levels bundled in the app', () => {
     // Act
     await copy.whenEveryLevelOfTheCopyIsValidated();
 
-    // Assert: the 25 levels of D-61 and the 3 with modifiers of HF-08, each with its own id
-    copy.thenTheValidLevelsAre(28);
+    // Assert: the 33 levels of D-61, each with its own id
+    copy.thenTheValidLevelsAre(33);
     copy.thenEachLevelHasItsOwnId();
   });
 });
