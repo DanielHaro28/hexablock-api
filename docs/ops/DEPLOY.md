@@ -113,6 +113,7 @@ El archivo `/opt/hexablock/.env` vive únicamente en EC2 (`root:root 0600`), nun
 | `SCORE_CAP_HEXA_LINES` | No | Por defecto `1000000` (entero de 1 a 2147483647) | Puntaje máximo de un récord de Hexa Lines al sincronizar; uno mayor es `400 implausible-result` (`RN-COM-108`) |
 | `SCORE_CAP_HEXA_MERGE` | No | Por defecto `10000000` (entero de 1 a 2147483647) | Puntaje máximo de un récord de Hexa Merge (`RN-COM-108`) |
 | `SCORE_CAP_HEXA_SORT` | No | Por defecto `1000000` (entero de 1 a 2147483647) | Puntaje máximo de un nivel de Hexa Sort (`RN-COM-108`) |
+| `CORS_ALLOWED_ORIGINS` | No | Por defecto vacío (CORS desactivado) | Orígenes web exactos autorizados por NestJS (en producción `https://danielharo28.github.io`, `SEC-API-08`) |
 
 Para generar `JWT_SECRET` o contraseñas sin dejar valores en el historial ni en documentos:
 
@@ -121,6 +122,12 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 ```
 
 > **Variables administradas automáticamente:** `NODE_ENV=production`, `PORT=3000`, `DATABASE_URL` y `TRUST_PROXY_HOPS=1` se fijan directamente en `ops/docker-compose.yml`. La etiqueta `API_IMAGE_TAG` se escribe de forma atómica en `/opt/hexablock/.image-tag` (`0600`) en cada ejecución de `/opt/hexablock/deploy.sh`.
+
+### CORS para Flutter Web (`SEC-API-08`)
+
+- **Motivo y alcance:** Flutter Web se sirve desde GitHub Pages (`https://danielharo28.github.io/hexablock-app/`). La ruta `/hexablock-app/` no forma parte del origen HTTP, por lo que `CORS_ALLOWED_ORIGINS` autoriza el origen exacto `https://danielharo28.github.io` (sin comodines, sin rutas ni cookies entre orígenes, y compartido por cualquier otro proyecto publicado bajo esa misma cuenta de GitHub Pages).
+- **Punto único de configuración:** NestJS (`configureApp`) gestiona las cabeceras CORS (`GET`, `POST`, `PUT`; `Authorization`, `Content-Type`; `Retry-After` expuesto). `ops/Caddyfile` no agrega cabeceras `Access-Control-*` para no duplicarlas.
+- **Cómo volver a desactivar CORS:** eliminar o dejar vacío `CORS_ALLOWED_ORIGINS=` en `/opt/hexablock/.env` y recrear el contenedor `api` (`docker compose ... up -d api`).
 
 ---
 
