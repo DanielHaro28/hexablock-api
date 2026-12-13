@@ -4,6 +4,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import type { AppConfig, NodeEnv } from './common/config/app-config.js';
+import { buildCorsOptions } from './common/config/cors-config.js';
 import { loadOpenApiDocument } from './common/openapi/openapi-document.js';
 import { accessLogMiddleware } from './common/presentation/access-log.js';
 import { correlationIdMiddleware } from './common/presentation/correlation-id.js';
@@ -38,9 +39,9 @@ const apiHelmet = helmet();
 
 /**
  * Everything that is not a route (layer 4): the same setup for `main.ts` and for the tests, so the tests
- * exercise the real pipeline. Order matters: correlation id, access log, security headers, body limit, then the
- * global filter, pipe and the interceptor that hands the correlation id to the log of the use cases (D-248), then
- * Swagger. CORS stays off: the mobile app does not need it (SEC-API-08).
+ * exercise the real pipeline. Order matters: correlation id, access log, security headers, optional CORS,
+ * body limit, then the global filter, pipe and the interceptor that hands the correlation id to the log of
+ * the use cases (D-248), then Swagger. CORS stays off unless `CORS_ALLOWED_ORIGINS` is configured (SEC-API-08).
  */
 export async function configureApp(app: NestExpressApplication, config: AppConfig): Promise<void> {
   // Behind Caddy the client IP comes from X-Forwarded-For; without this every client would share one limit.
@@ -51,6 +52,8 @@ export async function configureApp(app: NestExpressApplication, config: AppConfi
   app.use((req: Request, res: Response, next: NextFunction) =>
     (req.path.toLowerCase().startsWith('/docs') ? docsHelmet : apiHelmet)(req, res, next),
   );
+  const corsOptions = buildCorsOptions(config.corsAllowedOrigins);
+  if (corsOptions !== undefined) app.enableCors(corsOptions);
   app.useBodyParser('json', { limit: MAX_BODY_SIZE });
 
   app.useGlobalFilters(new GlobalExceptionFilter(config.problemBaseUri));

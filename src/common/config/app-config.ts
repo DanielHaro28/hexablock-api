@@ -7,8 +7,9 @@ import {
   DEFAULT_SCORE_CAPS,
   type ScoreCaps,
 } from '../../modules/progress/domain/progress-variant-registry.js';
+import { parseCorsAllowedOrigins, type RuntimeEnv } from './cors-config.js';
 
-export type NodeEnv = 'development' | 'test' | 'production';
+export type NodeEnv = RuntimeEnv;
 
 export interface AppConfig {
   readonly nodeEnv: NodeEnv;
@@ -30,6 +31,8 @@ export interface AppConfig {
   readonly metricsBudgetMs: number;
   /** The highest score each variant with a score accepts in a sync (RN-COM-108). */
   readonly scoreCaps: ScoreCaps;
+  /** Exact browser origins allowed for CORS; empty keeps CORS disabled (SEC-API-08). */
+  readonly corsAllowedOrigins: readonly string[];
 }
 
 export const MIN_JWT_SECRET_BYTES = 32;
@@ -126,6 +129,9 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     'hexa-sort': integer('SCORE_CAP_HEXA_SORT', DEFAULT_SCORE_CAPS['hexa-sort'], 1, MAX_SCORE_CAP),
   };
 
+  const corsResult = parseCorsAllowedOrigins(text('CORS_ALLOWED_ORIGINS'), nodeEnvRaw as NodeEnv);
+  if (corsResult.problem !== undefined) problems.push(corsResult.problem);
+
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -140,5 +146,6 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): A
     trustProxyHops,
     metricsBudgetMs,
     scoreCaps,
+    corsAllowedOrigins: corsResult.origins,
   };
 }
