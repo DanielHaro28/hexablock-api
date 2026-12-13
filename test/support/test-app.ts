@@ -10,12 +10,13 @@ import { NestLogger } from '../../src/common/infrastructure/nest-logger.js';
 import { HEALTH_PROBE } from '../../src/modules/health/health.tokens.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { PrivateProbeController, ProbeController } from './probe.controllers.js';
+import { TEST_JWT_SECRET } from './test-jwt.js';
 
 const TEST_ENV: Readonly<Record<string, string>> = {
   NODE_ENV: 'test',
   PORT: '3000',
   DATABASE_URL: 'postgresql://test:test@localhost:5433/test',
-  JWT_SECRET: 'a-test-secret-with-more-than-32-bytes-0123456789',
+  JWT_SECRET: TEST_JWT_SECRET,
   PROBLEM_BASE_URI: 'https://hexablock-api.example/problems/',
 };
 

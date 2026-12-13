@@ -49,6 +49,7 @@ describe('SEC-API-02 · configuration validated at startup (ARQ-01-API §7)', ()
       throttleAuthLimit: 5,
       trustProxyHops: 0,
       metricsBudgetMs: 500,
+      corsAllowedOrigins: [],
       scoreCaps: { 'hexa-lines': 1_000_000, 'hexa-merge': 10_000_000, 'hexa-sort': 1_000_000 },
     });
   });
@@ -287,5 +288,112 @@ describe('SEC-API-02 · configuration validated at startup (ARQ-01-API §7)', ()
       // Assert
       expect(problems).toEqual([`${name}: must be an integer from 1 to ${MAX_SCORE_CAP}`]);
     });
+  });
+
+  describe('SEC-API-08 · CORS_ALLOWED_ORIGINS', () => {
+    it.each([undefined, '', '   '])(
+      'should_default_to_empty_list_when_cors_allowed_origins_is_%j',
+      (value) => {
+        // Arrange
+        const env = { ...validEnv() };
+        if (value === undefined) delete env.CORS_ALLOWED_ORIGINS;
+        else env.CORS_ALLOWED_ORIGINS = value;
+
+        // Act
+        const config = loadConfig(env);
+
+        // Assert
+        expect(config.corsAllowedOrigins).toEqual([]);
+      },
+    );
+
+    it('should_accept_single_exact_https_origin_when_configured', () => {
+      // Arrange
+      const env = { ...validEnv(), CORS_ALLOWED_ORIGINS: 'https://danielharo28.github.io' };
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.corsAllowedOrigins).toEqual(['https://danielharo28.github.io']);
+    });
+
+    it('should_trim_and_deduplicate_preserving_order_when_multiple_origins_are_configured', () => {
+      // Arrange
+      const env = {
+        ...validEnv(),
+        CORS_ALLOWED_ORIGINS:
+          '  https://danielharo28.github.io , https://staging.example.com:8443 , https://danielharo28.github.io  ',
+      };
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.corsAllowedOrigins).toEqual([
+        'https://danielharo28.github.io',
+        'https://staging.example.com:8443',
+      ]);
+    });
+
+    it.each([
+      ['development', 'http://localhost:8080'],
+      ['development', 'http://127.0.0.1:8080'],
+      ['test', 'http://localhost:8080'],
+      ['test', 'http://127.0.0.1:8080'],
+    ])('should_accept_loopback_http_origin_in_%s_when_%s_is_configured', (nodeEnv, origin) => {
+      // Arrange
+      const env = { ...validEnv(), NODE_ENV: nodeEnv, CORS_ALLOWED_ORIGINS: origin };
+
+      // Act
+      const config = loadConfig(env);
+
+      // Assert
+      expect(config.corsAllowedOrigins).toEqual([origin]);
+    });
+
+    it.each(['http://localhost:8080', 'http://127.0.0.1:8080'])(
+      'should_reject_loopback_http_origin_in_production_when_%s_is_configured',
+      (origin) => {
+        // Arrange
+        const env = { ...validEnv(), NODE_ENV: 'production', CORS_ALLOWED_ORIGINS: origin };
+
+        // Act
+        const problems = problemsOf(env);
+
+        // Assert
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch(/^CORS_ALLOWED_ORIGINS:/);
+        expect(problems[0]).not.toContain(origin);
+      },
+    );
+
+    it.each([
+      '*',
+      'https://*.github.io',
+      'null',
+      'https://danielharo28.github.io/hexablock-app/',
+      'https://danielharo28.github.io/',
+      'https://danielharo28.github.io?a=1',
+      'https://user:pass@danielharo28.github.io',
+      'http://danielharo28.github.io',
+      'http://localhost',
+      'https://danielharo28.github.io,',
+      'not-a-url',
+    ])(
+      'should_reject_invalid_origin_without_echoing_it_when_cors_allowed_origins_is_%s',
+      (invalid) => {
+        // Arrange
+        const env = { ...validEnv(), CORS_ALLOWED_ORIGINS: invalid };
+
+        // Act
+        const problems = problemsOf(env);
+
+        // Assert
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch(/^CORS_ALLOWED_ORIGINS:/);
+        expect(problems[0]).not.toContain(invalid);
+      },
+    );
   });
 });

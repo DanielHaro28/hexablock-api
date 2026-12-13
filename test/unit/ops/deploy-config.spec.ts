@@ -71,6 +71,9 @@ describe('SEC-WEB-01 · ops/docker-compose.yml and ops/Caddyfile', () => {
     }
     expect(compose.services.api.environment?.NODE_ENV).toBe('production');
     expect(compose.services.api.environment?.TRUST_PROXY_HOPS).toBe(1);
+    expect(compose.services.api.environment?.CORS_ALLOWED_ORIGINS).toBe(
+      '${CORS_ALLOWED_ORIGINS:-}',
+    );
   });
 
   it('should_proxy_to_api_3000_for_the_duckdns_domain_when_caddyfile_is_loaded', () => {
@@ -80,6 +83,7 @@ describe('SEC-WEB-01 · ops/docker-compose.yml and ops/Caddyfile', () => {
     // Assert
     expect(caddyfile).toContain('hexablock.duckdns.org');
     expect(caddyfile).toContain('reverse_proxy api:3000');
+    expect(caddyfile).not.toContain('Access-Control-');
   });
 });
 
