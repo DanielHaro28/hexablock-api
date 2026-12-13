@@ -36,6 +36,13 @@ Formato de las reglas y estados: ver `02-RN-COMUNES.md` §0 en el repo de la app
 | `avatar-abi-taza` | Avatar | Abi con su taza | 40 |
 | `avatar-abi-celebrando` | Avatar | Abi celebrando | 40 |
 | `avatar-avispa` | Avatar | La avispa de los modificadores | 60 |
+| `avatar-flor` | Avatar | La flor | 40 |
+| `avatar-tarro` | Avatar | El tarro de miel | 40 |
+| `avatar-panal` | Avatar | El panal | 40 |
+| `avatar-mariquita` | Avatar | La mariquita | 60 |
+| `avatar-caracol` | Avatar | El caracol | 60 |
+| `avatar-oruga` | Avatar | La oruga | 60 |
+| `avatar-mariposa` | Avatar | La mariposa | 60 |
 
 ## 2. Comprar
 
