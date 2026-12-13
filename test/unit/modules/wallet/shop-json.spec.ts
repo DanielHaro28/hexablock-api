@@ -8,15 +8,15 @@ import { ShopMother } from '../../../support/mothers/shop.mother.js';
 // (ESTRATEGIA-PRUEBAS §5.1), the same one the app reads.
 
 describe('RN-TND-02 · the catalog file of the build', () => {
-  it('should_sell_the_22_items_in_their_order_when_the_real_file_is_parsed', () => {
+  it('should_sell_the_29_items_in_their_order_when_the_real_file_is_parsed', () => {
     // Act
     const items = ShopMother.catalog().items;
 
     // Assert
-    expect([items.length, items[0]?.id, items[21]?.id]).toEqual([
-      22,
+    expect([items.length, items[0]?.id, items.at(-1)?.id]).toEqual([
+      29,
       ShopMother.hammerPack,
-      'fit-melt',
+      'avatar-mariposa',
     ]);
   });
 
