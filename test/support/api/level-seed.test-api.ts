@@ -14,6 +14,7 @@ import { PUBLISH_BUNDLED_LEVELS } from '../../../src/modules/levels/levels.token
 import type { Level } from '../../../src/prisma/generated/client.js';
 import type { PrismaService } from '../../../src/prisma/prisma.service.js';
 import { SeedModule } from '../../../src/seed.module.js';
+import { TEST_JWT_SECRET } from '../test-jwt.js';
 import { IntegrationDatabase } from './integration-database.js';
 import { levelValidator } from './level-validation.test-api.js';
 
@@ -24,7 +25,7 @@ const BUNDLED = resolve(import.meta.dirname, '../../../prisma/seed/levels');
 const SEED_ENV: Readonly<Record<string, string>> = {
   NODE_ENV: 'test',
   DATABASE_URL: process.env.DATABASE_URL ?? '',
-  JWT_SECRET: 'a-test-secret-with-more-than-32-bytes-0123456789',
+  JWT_SECRET: TEST_JWT_SECRET,
   PROBLEM_BASE_URI: 'https://hexablock-api.example/problems/',
 };
 

@@ -4,9 +4,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type request from 'supertest';
 import { UserMother } from '../mothers/user.mother.js';
 import { createTestApp } from '../test-app.js';
+import { TEST_JWT_SECRET } from '../test-jwt.js';
 import { contractChecker, HttpTestApi, type ContractChecker } from './http.test-api.js';
 
-const TEST_JWT_SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
 const PROBLEM_JSON = /^application\/problem\+json/;
 
 export interface CorsAppOptions {

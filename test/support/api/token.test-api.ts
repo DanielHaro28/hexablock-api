@@ -6,8 +6,8 @@ import type { IssuedToken } from '../../../src/modules/auth/application/token-is
 import type { AuthenticatedUser } from '../../../src/modules/auth/application/token-verifier.js';
 import { JwtTokenIssuer } from '../../../src/modules/auth/infrastructure/jwt-token-issuer.js';
 import { JwtTokenVerifier } from '../../../src/modules/auth/infrastructure/jwt-token-verifier.js';
+import { TEST_JWT_SECRET } from '../test-jwt.js';
 
-const SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
 const ANOTHER_SECRET = 'another-secret-with-more-than-32-bytes-9876543210';
 /** A time far in the future, for a token made by hand. */
 const FAR_FUTURE = 9_999_999_999;
@@ -25,8 +25,11 @@ function base64url(value: object): string {
  * adapters share a `JwtService` with a test secret, and tokens last 24 hours.
  */
 export class TokenTestApi {
-  private readonly jwt = new JwtService({ secret: SECRET });
-  private readonly config = { jwtSecret: SECRET, jwtExpiresInSeconds: 86_400 } as AppConfig;
+  private readonly jwt = new JwtService({ secret: TEST_JWT_SECRET });
+  private readonly config = {
+    jwtSecret: TEST_JWT_SECRET,
+    jwtExpiresInSeconds: 86_400,
+  } as AppConfig;
   private token = '';
   private issued: IssuedToken | undefined;
   private caller: AuthenticatedUser | undefined;

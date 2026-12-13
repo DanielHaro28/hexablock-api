@@ -6,6 +6,7 @@ import type { AuthenticatedUser } from '../../../src/modules/auth/application/to
 import type { PrismaClient } from '../../../src/prisma/generated/client.js';
 import { createTestApp, type TestAppOptions } from '../test-app.js';
 import { createTestPrisma, truncateAll } from '../test-database.js';
+import { TEST_JWT_SECRET } from '../test-jwt.js';
 import { UserMother } from '../mothers/user.mother.js';
 import {
   contractChecker,
@@ -14,8 +15,7 @@ import {
   type ContractChecker,
 } from './http.test-api.js';
 
-/** The secret `createTestApp` signs with, and another one. */
-const SECRET = 'a-test-secret-with-more-than-32-bytes-0123456789';
+/** Another secret, for invalid-signature token tests. */
 const OTHER_SECRET = 'another-secret-with-more-than-32-bytes-9876543210';
 /** An `exp` far in the future, for the tokens a test forges. */
 const NEVER = 9_999_999_999;
@@ -331,7 +331,7 @@ export class AccountHttpTestApi extends HttpTestApi<PrismaClient | undefined> {
   }
 
   private sign({ userId, role }: AuthenticatedUser, expiresIn: number): string {
-    return new JwtService({ secret: SECRET }).sign(
+    return new JwtService({ secret: TEST_JWT_SECRET }).sign(
       { sub: userId, role },
       { algorithm: 'HS256', expiresIn },
     );
@@ -345,7 +345,7 @@ export class AccountHttpTestApi extends HttpTestApi<PrismaClient | undefined> {
 
   private payload(): Promise<TokenPayload> {
     const token = (this.last().body as { accessToken: string }).accessToken;
-    return new JwtService({ secret: SECRET }).verifyAsync<TokenPayload>(token, {
+    return new JwtService({ secret: TEST_JWT_SECRET }).verifyAsync<TokenPayload>(token, {
       algorithms: ['HS256'],
     });
   }
