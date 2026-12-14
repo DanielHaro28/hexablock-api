@@ -1,3 +1,4 @@
+import { toFieldErrors } from '../../../common/application/json-pointer.js';
 import { type FieldError, InvalidLevelError } from '../../../common/domain/domain-error.js';
 import type { LevelGameId, LevelTopology } from '../domain/level-topologies.js';
 import type { LevelVariantRegistry } from '../domain/level-variant-registry.js';
@@ -53,6 +54,8 @@ export class LevelValidator {
 
   /** The structural rules are the ones of the strategy of the variant (api #93, D-261). */
   private checkStructure(level: SchemaValidLevel): FieldError[] {
-    return this.variants.for(level.gameId).checkStructure(level.topology, level.variant);
+    return toFieldErrors(
+      this.variants.for(level.gameId).checkStructure(level.topology, level.variant),
+    );
   }
 }

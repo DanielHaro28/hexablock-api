@@ -1,11 +1,11 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
-import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
+import type { ResultMetrics } from '../domain/progress-variant-strategy.js';
 
 /**
- * The values of one result as `best_attempts` keeps them: the columns its variant fills (the strategy of the
+ * The values of one result as `best_attempts` keeps them: the metrics its variant fills (the strategy of the
  * variant, api #93) and the instant.
  */
-export interface ResultColumns extends BestAttemptColumns {
+export interface ResultColumns extends ResultMetrics {
   readonly achievedAt: string;
 }
 
@@ -24,6 +24,13 @@ export interface BestAttemptRecord extends ResultColumns {
 
 /** What a sync does inside its transaction. Every call uses the same transaction. */
 export interface ProgressUnitOfWork {
+  /**
+   * Acquires shared row locks (`FOR SHARE`) on the referenced `levels` rows ordered by `id`, so concurrent progress
+   * syncs do not block each other while `PUT /v1/levels/{id}` (`FOR UPDATE`) serializes against in-flight syncs
+   * before snapshotting `user_level_entitlements` (RN-COM-74, RN-ECO-12).
+   */
+  lockLevels(levelIds: readonly string[]): Promise<void>;
+
   /**
    * Locks the row of this user and variant until the transaction ends (`FOR UPDATE`) and returns what is stored,
    * or `undefined` when the user has no progress in the variant yet. Two syncs of the same user wait for each

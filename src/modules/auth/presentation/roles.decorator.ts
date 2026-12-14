@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { Role } from '../../users/domain/user.js';
+import type { Role } from '../application/token-verifier.js';
 
 export const ROLES_KEY = 'roles';
 

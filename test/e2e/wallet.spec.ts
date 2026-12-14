@@ -190,4 +190,36 @@ describe('RF-111 · GET /v1/me/wallet and POST /v1/me/wallet/spends (PostgreSQL)
       await api.thenNoSpendIsStored();
     });
   });
+
+  describe('ECO-03 · the user of a valid token no longer exists', () => {
+    it('should_answer_401_with_invalid_token_and_store_nothing_when_a_deleted_user_sends_a_valid_spend', async () => {
+      // Arrange: Ana's token is still valid, but her account was deleted
+      await api.givenTheUserWasDeleted(ANA);
+      const avatar = SpendEntryMother.purchase(ShopMother.avatar, { jars: 40 });
+
+      // Act
+      await api.whenTheUserSends(ANA, avatar);
+
+      // Assert
+      api.thenTheAnswerIs(401);
+      api.thenTheProblemCodeIs('unauthorized');
+      api.thenItSaysTheTokenIsInvalid();
+      await api.thenNoSpendIsStored();
+    });
+
+    it('should_answer_401_with_invalid_token_and_store_nothing_when_a_deleted_user_sends_a_rejected_batch', async () => {
+      // Arrange: a batch whose entries are all rejected by domain rules (wrong price)
+      await api.givenTheUserWasDeleted(ANA);
+      const [wrongPrice] = WalletMother.tnd3Batch();
+
+      // Act
+      await api.whenTheUserSends(ANA, wrongPrice!);
+
+      // Assert
+      api.thenTheAnswerIs(401);
+      api.thenTheProblemCodeIs('unauthorized');
+      api.thenItSaysTheTokenIsInvalid();
+      await api.thenNoSpendIsStored();
+    });
+  });
 });

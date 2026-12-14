@@ -7,29 +7,26 @@ import {
   type Achievement,
   type EconomyConfig,
   type GameReward,
-} from './economy.js';
-import { MalformedFileError } from './malformed-file.error.js';
+} from '../domain/economy.js';
+import { MalformedFileError } from '../domain/malformed-file.error.js';
 
 type Json = Readonly<Record<string, unknown>>;
 
 /**
- * The economy configuration in the parsed JSON of `economy.json` (RN-ECO-11, 14, RN-POD-10, D-274), the same file
- * the app reads (`EconomyConfigMapper`), with the same rules: each game has the reward its `kind` names (`levels`,
- * whose missing parts are 0, or `record`), and an achievement names the `level` (its order) or the `record` it
- * needs. Pure: reading the file is the job of an adapter.
- * @throws MalformedFileError if the JSON does not have this shape or a value is rejected by the configuration.
+ * Maps the parsed JSON of `economy.json` (RN-ECO-11, 14, RN-POD-10, D-274) into `EconomyConfig` (layer 3).
+ * @throws MalformedFileError if the JSON does not have the expected shape or a value is rejected by the domain.
  */
-export function parseEconomyConfig(json: unknown): EconomyConfig {
+export function mapEconomyConfig(json: unknown): EconomyConfig {
   try {
     if (!isObject(json)) throw malformed('not an object');
     const { startingGift, powersPerGame, rewards, achievements } = json;
-    if (!isInteger(startingGift) || !isInteger(powersPerGame) || !isObject(rewards)) {
+    if (!Number.isInteger(startingGift) || !Number.isInteger(powersPerGame) || !isObject(rewards)) {
       throw malformed('missing startingGift, powersPerGame or rewards');
     }
     if (!Array.isArray(achievements)) throw malformed('missing achievements');
     return economyConfig({
-      startingGift,
-      powersPerGame,
+      startingGift: startingGift as number,
+      powersPerGame: powersPerGame as number,
       rewards: new Map(
         Object.entries(rewards).map(([gameId, reward]) => [gameId, parseReward(gameId, reward)]),
       ),
@@ -56,32 +53,30 @@ function parseReward(gameId: string, json: unknown): GameReward {
     });
   }
   const { divisor, cap } = json;
-  if (json['kind'] === 'record' && isInteger(divisor) && isInteger(cap))
-    return recordReward({ divisor, cap });
+  if (json['kind'] === 'record' && Number.isInteger(divisor) && Number.isInteger(cap)) {
+    return recordReward({ divisor: divisor as number, cap: cap as number });
+  }
   throw malformed(`malformed reward of ${gameId}`);
 }
 
 function parseAchievement(json: unknown): Achievement {
   if (isObject(json) && typeof json['gameId'] === 'string' && typeof json['item'] === 'string') {
     const { gameId, item, level, record } = json;
-    if (isInteger(level)) return levelAchievement({ gameId, order: level, item });
-    if (isInteger(record)) return recordAchievement({ gameId, score: record, item });
+    if (Number.isInteger(level)) return levelAchievement({ gameId, order: level as number, item });
+    if (Number.isInteger(record))
+      return recordAchievement({ gameId, score: record as number, item });
   }
   throw malformed('malformed achievement');
 }
 
 function optionalInteger(json: Json, key: string): number {
   const value = json[key] ?? 0;
-  if (!isInteger(value)) throw malformed(`malformed ${key}`);
-  return value;
+  if (!Number.isInteger(value)) throw malformed(`malformed ${key}`);
+  return value as number;
 }
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isInteger(value: unknown): value is number {
-  return Number.isInteger(value);
 }
 
 function malformed(reason: string): MalformedFileError {

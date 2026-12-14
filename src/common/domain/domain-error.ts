@@ -24,6 +24,15 @@ export type ProblemCode =
   | 'internal-error'
   | 'service-unavailable';
 
+/** Path segments of a domain validation problem (persistence- and RFC-6901-agnostic). */
+export type DomainPathSegment = string | number;
+
+/** One domain rule violation, with its logical path and rule code. */
+export interface DomainIssue {
+  readonly path: readonly DomainPathSegment[];
+  readonly code: string;
+}
+
 /** One problem in one field: a JSON Pointer (RFC 6901) and the rule that failed, never the submitted value. */
 export interface FieldError {
   readonly pointer: string;

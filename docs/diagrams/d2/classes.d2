@@ -1,0 +1,1530 @@
+# Generado con render.mjs
+vars: { d2-config: { layout-engine: elk; pad: 24 } }
+grid-columns: 1
+grid-gap: 36
+L0: "1 · Dominio" {
+  style: { fill: "#EFF5FC"; stroke: "#1E3A5F"; font-color: "#1E3A5F"; font-size: 32; bold: true }
+  grid-columns: 2
+  grid-gap: 24
+  auth: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    PasswordPolicy: "«object» PasswordPolicy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+MIN_LENGTH": "15"
+      "+MAX_LENGTH": "128"
+      "+violation(password: string)": "PasswordViolation | undefined"
+    }
+  }
+  common: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    ConflictError: "ConflictError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "'email-taken' | 'display-name-taken' | 'level-exists' | 'stale-version'"
+      "+constructor(code: 'email-taken' | 'display-name-taken' | 'level-exists' | 'stale-version')"
+    }
+    DomainError: "«abstract» DomainError\nError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+abstract readonly code": "ProblemCode"
+      "#constructor(message: string)"
+    }
+    FieldError: "«interface» FieldError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly pointer": "string"
+      "+readonly code": "string"
+    }
+    ForbiddenError: "ForbiddenError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"forbidden\""
+      "+constructor()"
+    }
+    ImplausibleResultError: "ImplausibleResultError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"implausible-result\""
+      "+constructor()"
+    }
+    InvalidCredentialsError: "InvalidCredentialsError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"invalid-credentials\""
+      "+constructor()"
+    }
+    InvalidLevelError: "InvalidLevelError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"invalid-level\""
+      "+readonly errors": "readonly FieldError[]"
+      "+constructor(errors?: readonly FieldError[])"
+    }
+    NotFoundError: "NotFoundError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"not-found\""
+      "+constructor()"
+    }
+    ServiceUnavailableError: "ServiceUnavailableError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"service-unavailable\""
+      "+constructor()"
+    }
+    TooManyRequestsError: "TooManyRequestsError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"too-many-requests\""
+      "+readonly retryAfterSeconds": "number"
+      "+constructor(retryAfterSeconds: number)"
+    }
+    UnauthorizedError: "UnauthorizedError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"unauthorized\""
+      "+readonly invalidToken": "boolean"
+      "+constructor(invalidToken?: boolean)"
+    }
+    ValidationError: "ValidationError\nDomainError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly code": "\"validation-failed\""
+      "+readonly errors": "readonly FieldError[]"
+      "+constructor(errors?: readonly FieldError[])"
+    }
+    ConflictError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    ForbiddenError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    ImplausibleResultError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    InvalidCredentialsError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    InvalidLevelError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    NotFoundError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    ServiceUnavailableError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    TooManyRequestsError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    UnauthorizedError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    ValidationError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+  }
+  leaderboard: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    CriteriaRanking: "«abstract» CriteriaRanking\nIRankingPolicy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+abstract readonly kind": "RankingKind"
+      "+abstract readonly criteria": "readonly RankingCriterion[]"
+      "+get fields()": "readonly RankedField[]"
+      "+compare(a: RankedResult, b: RankedResult)": "number"
+      "+toEntry(rank: number, displayName: string, result: RankedResult)": "LeaderboardEntry"
+    }
+    EndlessRanking: "EndlessRanking\nCriteriaRanking" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "\"highScore\""
+      "+readonly criteria": "readonly [{ readonly field: \"score\"; readonly direction: \"desc\"; }]"
+    }
+    FitLevelRanking: "FitLevelRanking\nCriteriaRanking" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "\"fitLevel\""
+      "+readonly criteria": "readonly [{ readonly field: \"stars\"; readonly direction: \"desc\"; }, { readonly field: \"timeMs\"; readonly direction: \"asc\"; }, { readonly field: \"moves\"; readonly direction: \"asc\"; }]"
+    }
+    IRankingPolicy: "«interface» IRankingPolicy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "RankingKind"
+      "+readonly criteria": "readonly RankingCriterion[]"
+      "+readonly fields": "readonly RankedField[]"
+      "+compare(a: RankedResult, b: RankedResult)": "number"
+      "+toEntry(rank: number, displayName: string, result: RankedResult)": "LeaderboardEntry"
+    }
+    IRankingVariantStrategy: "«interface» IRankingVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly global": "IRankingPolicy"
+      "+readonly level?": "IRankingPolicy"
+      "+readonly acceptsAnyTopology": "boolean"
+    }
+    LevelsGlobalRanking: "LevelsGlobalRanking\nCriteriaRanking" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "\"levelsGlobal\""
+      "+readonly criteria": "readonly RankingCriterion[]"
+      "+constructor(withStars: boolean)"
+    }
+    RankedResult: "«interface» RankedResult" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+      "+readonly achievedAt": "string"
+      "+readonly score?": "number | null"
+      "+readonly stars?": "number | null"
+      "+readonly timeMs?": "number | null"
+      "+readonly moves?": "number | null"
+      "+readonly completedLevels?": "number | null"
+      "+readonly totalStars?": "number | null"
+    }
+    RankingCriterion: "«interface» RankingCriterion" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly field": "RankedField"
+      "+readonly direction": "'asc' | 'desc'"
+    }
+    RankingPolicyRegistry: "RankingPolicyRegistry" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly strategies": "RankingVariantStrategies"
+      "+constructor(strategies: RankingVariantStrategies)"
+      "+static ofTheSuite()": "RankingPolicyRegistry"
+      "+for(gameId: GameId)": "IRankingVariantStrategy"
+      "+policyFor(gameId: GameId, levelId: string | null)": "IRankingPolicy"
+    }
+    SortLevelRanking: "SortLevelRanking\nCriteriaRanking" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "\"sortLevel\""
+      "+readonly criteria": "readonly [{ readonly field: \"moves\"; readonly direction: \"asc\"; }, { readonly field: \"score\"; readonly direction: \"desc\"; }]"
+    }
+    CriteriaRanking -> IRankingPolicy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    EndlessRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
+    FitLevelRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
+    IRankingPolicy -> RankedResult { style.stroke: "#73859A" }
+    IRankingVariantStrategy -> IRankingPolicy { style.stroke: "#73859A" }
+    LevelsGlobalRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
+    RankingPolicyRegistry -> IRankingPolicy { style.stroke: "#73859A" }
+    SortLevelRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
+  }
+  levels: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    FitLevelVariantStrategy: "FitLevelVariantStrategy\nILevelVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "false"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+    }
+    FitPiece: "«interface» FitPiece" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+id": "string"
+      "+color": "string"
+      "+shape": "Cell[]"
+      "+anchored?": "boolean"
+      "+spare?": "boolean"
+      "+noRotate?": "boolean"
+    }
+    FitVariant: "«interface» FitVariant" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+figure": "Cell[]"
+      "+pieces": "FitPiece[]"
+      "+starThresholds": "{ moves: number; timeMs: number }"
+      "+solution": "Record<string, Cell[]>"
+    }
+    ILevelVariantStrategy: "«interface» ILevelVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "boolean"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+    }
+    LevelCursor: "«object» LevelCursor" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+START": "0n"
+      "+encode(sequence: bigint)": "string"
+      "+decode(cursor: string)": "bigint | undefined"
+    }
+    LevelVariantRegistry: "LevelVariantRegistry" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly strategies": "LevelVariantStrategies"
+      "+constructor(strategies: LevelVariantStrategies)"
+      "+static ofTheSuite()": "LevelVariantRegistry"
+      "+for(gameId: LevelGameId)": "ILevelVariantStrategy"
+    }
+    ModifierCell: "«interface» ModifierCell" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+kind": "'wasp' | 'honey' | 'covered'"
+      "+cell": "Cell"
+      "+at": "string"
+    }
+    SortCountdownCell: "«interface» SortCountdownCell" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+cell": "Cell"
+      "+goals": "number"
+    }
+    SortLevelVariantStrategy: "SortLevelVariantStrategy\nILevelVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "true"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+    }
+    SortStack: "«interface» SortStack" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+cell": "Cell"
+      "+stack": "string[]"
+    }
+    SortVariant: "«interface» SortVariant" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+goals": "number"
+      "+palette": "string[]"
+      "+seed": "number"
+      "+generation": "{ minHeight: number; maxHeight: number; maxBlocks: number }"
+      "+board?": "Cell[]"
+      "+initialStacks?": "SortStack[]"
+      "+wasps?": "SortCountdownCell[]"
+      "+honeyCells?": "Cell[]"
+      "+covered?": "SortCountdownCell[]"
+    }
+    FitLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    FitVariant -> FitPiece { style.stroke: "#73859A" }
+    LevelVariantRegistry -> ILevelVariantStrategy { style.stroke: "#73859A" }
+    SortLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    SortVariant -> SortCountdownCell { style.stroke: "#73859A" }
+  }
+  progress: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    BestAttemptColumns: "«interface» BestAttemptColumns" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly stars?": "number"
+      "+readonly timeMs?": "number"
+      "+readonly moves?": "number"
+      "+readonly score?": "number"
+    }
+    FitAttempt: "«interface» FitAttempt" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly stars": "number"
+      "+readonly timeMs": "number"
+      "+readonly moves": "number"
+      "+readonly achievedAt": "string"
+    }
+    FitVariantStrategy: "FitVariantStrategy\nIProgressVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "false"
+      "+sortKey(result: VariantResult)": "number[]"
+      "+isPlausible(result: VariantResult)": "boolean"
+      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+    }
+    GameProgress: "«interface» GameProgress" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "GameId"
+      "+readonly sections": "Readonly<Record<string, Section>>"
+    }
+    HighScoreBest: "«interface» HighScoreBest" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly score": "number"
+      "+readonly achievedAt": "string"
+    }
+    HighScoreSection: "«interface» HighScoreSection" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'highScore'"
+      "+readonly best": "HighScoreBest"
+      "+readonly ranked?": "RankedRecord"
+    }
+    HighScoreVariantStrategy: "HighScoreVariantStrategy\nIProgressVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "false"
+      "-readonly scoreCap": "number"
+      "+constructor(scoreCap: number)"
+      "+sortKey(result: VariantResult)": "number[]"
+      "+isPlausible(result: VariantResult)": "boolean"
+      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+    }
+    IProgressVariantStrategy: "«interface» IProgressVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "boolean"
+      "+sortKey(result: VariantResult)": "number[]"
+      "+isPlausible(result: VariantResult)": "boolean"
+      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+    }
+    LevelsSection: "«interface» LevelsSection" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'levels'"
+      "+readonly levels": "Readonly<Record<string, LevelAttempt>>"
+      "+readonly ranked?": "RankedLevels"
+    }
+    PlausibilityPolicy: "PlausibilityPolicy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly variants": "ProgressVariantRegistry"
+      "+constructor(variants: ProgressVariantRegistry)"
+      "+isPlausible(gameId: GameId, sections: Readonly<Record<string, Section>>, now: Date)": "boolean"
+    }
+    ProgressConsolidator: "ProgressConsolidator" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly variants": "ProgressVariantRegistry"
+      "+constructor(variants: ProgressVariantRegistry)"
+      "+consolidate(a: GameProgress, b: GameProgress)": "GameProgress"
+    }
+    ProgressVariantRegistry: "ProgressVariantRegistry" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly strategies": "ProgressVariantStrategies"
+      "+constructor(strategies: ProgressVariantStrategies)"
+      "+static withCaps(caps?: ScoreCaps)": "ProgressVariantRegistry"
+      "+for(gameId: GameId)": "IProgressVariantStrategy"
+    }
+    RankedLevels: "«interface» RankedLevels" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly levels": "Readonly<Record<string, LevelAttempt>>"
+    }
+    RankedRecord: "«interface» RankedRecord" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly best?": "HighScoreBest"
+    }
+    RankedResults: "«object» RankedResults" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+ofRecord(section: HighScoreSection)": "RankedRecord"
+      "+ofLevels(section: LevelsSection)": "RankedLevels"
+      "+canonical<T extends Section>(section: T)": "T"
+      "+levelsNotCompleted(sections: Readonly<Record<string, Section>>)": "FieldError[]"
+    }
+    SortAttempt: "«interface» SortAttempt" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly moves": "number"
+      "+readonly score": "number"
+      "+readonly achievedAt": "string"
+    }
+    SortVariantStrategy: "SortVariantStrategy\nIProgressVariantStrategy" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly acceptsAnyTopology": "true"
+      "-readonly scoreCap": "number"
+      "+constructor(scoreCap: number)"
+      "+sortKey(result: VariantResult)": "number[]"
+      "+isPlausible(result: VariantResult)": "boolean"
+      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+    }
+    FitVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    HighScoreSection -> HighScoreBest { style.stroke: "#73859A" }
+    HighScoreVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    IProgressVariantStrategy -> BestAttemptColumns { style.stroke: "#73859A" }
+    LevelsSection -> RankedLevels { style.stroke: "#73859A" }
+    PlausibilityPolicy -> ProgressVariantRegistry { style.stroke: "#73859A" }
+    ProgressConsolidator -> GameProgress { style.stroke: "#73859A" }
+    ProgressVariantRegistry -> IProgressVariantStrategy { style.stroke: "#73859A" }
+    RankedRecord -> HighScoreBest { style.stroke: "#73859A" }
+    RankedResults -> HighScoreSection { style.stroke: "#73859A" }
+    SortVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+  }
+  users: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    NewUser: "«interface» NewUser" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly email": "string"
+      "+readonly passwordHash": "string"
+      "+readonly displayName": "string"
+    }
+    User: "«interface» User" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly email": "string"
+      "+readonly displayName": "string"
+      "+readonly role": "Role"
+    }
+    UserCredentials: "«interface» UserCredentials" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly displayName": "string"
+      "+readonly role": "Role"
+      "+readonly passwordHash": "string"
+    }
+  }
+  wallet: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    Earnings: "«interface» Earnings" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly earned": "number"
+      "+readonly gifts": "ReadonlyMap<string, number>"
+    }
+    EconomyConfig: "«interface» EconomyConfig" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly startingGift": "number"
+      "+readonly rewards": "ReadonlyMap<string, GameReward>"
+      "+readonly achievements": "readonly Achievement[]"
+      "+readonly powersPerGame": "number"
+    }
+    LevelAchievement: "«interface» LevelAchievement" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'level'"
+      "+readonly gameId": "string"
+      "+readonly order": "number"
+      "+readonly item": "string"
+    }
+    LevelReward: "«interface» LevelReward" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'levels'"
+      "+readonly perLevel": "number"
+      "+readonly perStar": "number"
+      "+readonly levelField": "string | null"
+      "+readonly perFieldUnit": "number"
+    }
+    MalformedFileError: "MalformedFileError\nError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly file": "'economy' | 'catalog'"
+      "+constructor(file: 'economy' | 'catalog', reason: string)"
+    }
+    RecordAchievement: "«interface» RecordAchievement" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'record'"
+      "+readonly gameId": "string"
+      "+readonly score": "number"
+      "+readonly item": "string"
+    }
+    RecordReward: "«interface» RecordReward" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly kind": "'record'"
+      "+readonly divisor": "number"
+      "+readonly cap": "number"
+    }
+    RewardLevel: "«interface» RewardLevel" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "string"
+      "+readonly id": "string"
+      "+readonly order": "number"
+      "+readonly variant": "Readonly<Record<string, unknown>>"
+    }
+    ShopCatalog: "ShopCatalog" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "-readonly byIdMap": "ReadonlyMap<string, ShopItem>"
+      "+constructor(items: Iterable<ShopItem>)"
+      "+get items()": "readonly ShopItem[]"
+      "+byId(id: string)": "ShopItem | null"
+      "+priceOfPower(power: string)": "number | null"
+      "+knowsPower(power: string)": "boolean"
+      "+inventoryKeyOf(id: string)": "string"
+    }
+    ShopItem: "«interface» ShopItem" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly kind": "ShopItemKind"
+      "+readonly price": "number"
+      "+readonly order": "number"
+      "+readonly name": "Readonly<Record<string, string>>"
+      "+readonly power": "string | null"
+      "+readonly units": "number"
+      "+readonly look": "string | null"
+      "+readonly retired": "boolean"
+    }
+    SpendEntry: "«interface» SpendEntry" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly kind": "SpendKind"
+      "+readonly item": "string"
+      "+readonly jars": "number"
+      "+readonly units": "number"
+      "+readonly createdAt": "string"
+    }
+    SpendValidation: "«interface» SpendValidation" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly outcomes": "readonly SpendOutcome[]"
+      "+readonly toStore": "readonly SpendEntry[]"
+    }
+    Wallet: "Wallet" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly earned": "number"
+      "+readonly spent": "number"
+      "+readonly inventory": "ReadonlyMap<string, number>"
+      "-constructor(earned: number, spent: number, inventory: ReadonlyMap<string, number>)"
+      "+static of({ earnings, entries, catalog, }: { readonly earnings: Earnings; readonly entries: Iterable<SpendEntry>; readonly catalog: ShopCatalog; })": "Wallet"
+      "+get balance()": "number"
+      "+canPay(price: number)": "boolean"
+      "+units(key: string)": "number"
+      "+canUse(key: string)": "boolean"
+    }
+    ShopCatalog -> ShopItem { style.stroke: "#73859A" }
+    SpendValidation -> SpendEntry { style.stroke: "#73859A" }
+    Wallet -> Earnings { style.stroke: "#73859A" }
+  }
+}
+L1: "2 · Aplicación" {
+  style: { fill: "#ECF9F5"; stroke: "#00675F"; font-color: "#00675F"; font-size: 32; bold: true }
+  grid-columns: 2
+  grid-gap: 24
+  auth: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    AuthenticatedUser: "«interface» AuthenticatedUser" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+      "+readonly role": "Role"
+    }
+    AuthResult: "«interface» AuthResult" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly accessToken": "string"
+      "+readonly expiresIn": "number"
+      "+readonly displayName": "string"
+    }
+    Credentials: "«interface» Credentials" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly email": "string"
+      "+readonly password": "string"
+    }
+    IPasswordHasher: "«interface» IPasswordHasher" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+hash(password: string)": "Promise<string>"
+      "+verify(hash: string, password: string)": "Promise<boolean>"
+    }
+    IssuedToken: "«interface» IssuedToken" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly accessToken": "string"
+      "+readonly expiresIn": "number"
+    }
+    ITokenIssuer: "«interface» ITokenIssuer" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+issue(subject: { readonly userId: string; readonly role: Role })": "Promise<IssuedToken>"
+    }
+    ITokenVerifier: "«interface» ITokenVerifier" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+verify(token: string)": "Promise<AuthenticatedUser>"
+    }
+    LoginUseCase: "LoginUseCase\nUseCase<Credentials, AuthResult>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-dummyHash": "Promise<string> | undefined"
+      "-readonly users": "IUserRepository"
+      "-readonly hasher": "IPasswordHasher"
+      "-readonly tokens": "ITokenIssuer"
+      "+constructor(users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer)"
+      "+execute(credentials: Credentials)": "Promise<AuthResult>"
+      "-hashOfNobody()": "Promise<string>"
+    }
+    RegisterInput: "«interface» RegisterInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly email": "string"
+      "+readonly password": "string"
+      "+readonly displayName": "string"
+    }
+    RegisterUserUseCase: "RegisterUserUseCase\nUseCase<RegisterInput, AuthResult>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly users": "IUserRepository"
+      "-readonly hasher": "IPasswordHasher"
+      "-readonly tokens": "ITokenIssuer"
+      "+constructor(users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer)"
+      "+execute(input: RegisterInput)": "Promise<AuthResult>"
+    }
+    ITokenIssuer -> IssuedToken { style.stroke: "#73859A" }
+    ITokenVerifier -> AuthenticatedUser { style.stroke: "#73859A" }
+    LoginUseCase -> AuthResult { style.stroke: "#73859A" }
+    RegisterUserUseCase -> AuthResult { style.stroke: "#73859A" }
+  }
+  common: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    CacheAspect: "CacheAspect<I, O>\nUseCase<I, O>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly entries": "Map<string, Entry<O>>"
+      "-readonly key": "(input: I) => string"
+      "-readonly inner": "UseCase<I, O>"
+      "-readonly clock": "IClock"
+      "-readonly options": "CacheOptions<I>"
+      "+constructor(inner: UseCase<I, O>, clock: IClock, options: CacheOptions<I>)"
+      "+execute(input: I)": "Promise<O>"
+      "-forgetTheOldest()": "void"
+    }
+    CacheOptions: "«interface» CacheOptions<I>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly ttlSeconds": "number"
+      "+readonly maxEntries": "number"
+      "+readonly key?": "(input: I) => string"
+    }
+    Entry: "«interface» Entry<O>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly expiresAt": "number"
+      "+readonly answer": "Promise<O>"
+    }
+    IClock: "«interface» IClock" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+now()": "Date"
+    }
+    ILogger: "«interface» ILogger" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+isDebugEnabled()": "boolean"
+      "+debug(message: string, data?: LogData)": "void"
+      "+info(message: string, data?: LogData)": "void"
+      "+warn(message: string, data?: LogData)": "void"
+    }
+    IMetrics: "«interface» IMetrics" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+recordDuration(name: string, milliseconds: number)": "void"
+      "+reportOverBudget(name: string, milliseconds: number, budgetMilliseconds: number)": "void"
+    }
+    LoggingAspect: "LoggingAspect<I, O>\nUseCase<I, O>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-static readonly redactor": "Redactor"
+      "-readonly inner": "UseCase<I, O>"
+      "-readonly logger": "ILogger"
+      "-readonly clock": "IClock"
+      "-readonly name": "string"
+      "-readonly options": "LoggingOptions"
+      "+constructor(inner: UseCase<I, O>, logger: ILogger, clock: IClock, name: string, options?: LoggingOptions)"
+      "+execute(input: I)": "Promise<O>"
+      "-safely(write: () => void)": "void"
+    }
+    LoggingOptions: "«interface» LoggingOptions" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly logInput?": "boolean"
+    }
+    MetricsAspect: "MetricsAspect<I, O>\nUseCase<I, O>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly inner": "UseCase<I, O>"
+      "-readonly metrics": "IMetrics"
+      "-readonly clock": "IClock"
+      "-readonly name": "string"
+      "-readonly budgetMilliseconds": "number"
+      "+constructor(inner: UseCase<I, O>, metrics: IMetrics, clock: IClock, name: string, budgetMilliseconds: number)"
+      "+execute(input: I)": "Promise<O>"
+      "-safely(record: () => void)": "void"
+    }
+    Redactor: "Redactor" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+static readonly mask": "\"***\""
+      "-static readonly maxDepth": "8"
+      "+static readonly maxText": "512"
+      "-static readonly secretKeys": "string[]"
+      "-static readonly keySeparators": "RegExp"
+      "-static readonly jwt": "RegExp"
+      "-static readonly bearer": "RegExp"
+      "-static readonly email": "RegExp"
+      "-static readonly secretField": "RegExp"
+      "+redact(value: unknown)": "unknown"
+      "+redactText(text: string)": "string"
+      "-value(value: unknown, depth: number)": "unknown"
+      "-static isSecret(key: string)": "boolean"
+    }
+    UseCase: "«interface» UseCase<I, O>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+execute(input: I)": "Promise<O>"
+    }
+    CacheAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LoggingAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    MetricsAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+  }
+  health: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    CheckHealthUseCase: "CheckHealthUseCase\nUseCase<void, HealthStatus>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly probe": "IHealthProbe"
+      "+constructor(probe: IHealthProbe)"
+      "+execute()": "Promise<HealthStatus>"
+    }
+    HealthStatus: "«interface» HealthStatus" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly status": "'ok'"
+    }
+    IHealthProbe: "«interface» IHealthProbe" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+isDatabaseAvailable()": "Promise<boolean>"
+    }
+    CheckHealthUseCase -> HealthStatus { style.stroke: "#73859A" }
+  }
+  leaderboard: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    GetLeaderboardInput: "«interface» GetLeaderboardInput\nLeaderboardQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId?": "string"
+    }
+    GetLeaderboardPageUseCase: "GetLeaderboardPageUseCase\nUseCase<LeaderboardQuery, LeaderboardPage>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IBestAttemptReader"
+      "-readonly rankings": "RankingPolicyRegistry"
+      "+constructor(reader: IBestAttemptReader, rankings: RankingPolicyRegistry)"
+      "+execute(query: LeaderboardQuery)": "Promise<LeaderboardPage>"
+    }
+    GetLeaderboardUseCase: "GetLeaderboardUseCase\nUseCase<GetLeaderboardInput, Leaderboard>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly page": "UseCase<LeaderboardQuery, LeaderboardPage>"
+      "-readonly reader": "IBestAttemptReader"
+      "-readonly catalog": "ILevelCatalog"
+      "-readonly rankings": "RankingPolicyRegistry"
+      "+constructor(page: UseCase<LeaderboardQuery, LeaderboardPage>, reader: IBestAttemptReader, catalog: ILevelCatalog, rankings: RankingPolicyRegistry)"
+      "+execute(input: GetLeaderboardInput)": "Promise<Leaderboard>"
+      "-checkLevelExists(input: GetLeaderboardInput)": "Promise<void>"
+    }
+    IBestAttemptReader: "«interface» IBestAttemptReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+page(scope: RankingScope, policy: IRankingPolicy, limit: number, offset: number)": "Promise<{ total: number; rows: RankedRow[] }>"
+      "+positionOf(scope: RankingScope, policy: IRankingPolicy, userId: string)": "Promise<RankedRow | null>"
+    }
+    Leaderboard: "«interface» Leaderboard\nLeaderboardPage" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly me": "LeaderboardEntry | null"
+    }
+    LeaderboardPage: "«interface» LeaderboardPage" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "RankingScope['gameId']"
+      "+readonly topology": "RankingScope['topology']"
+      "+readonly levelId": "string | null"
+      "+readonly kind": "RankingKind"
+      "+readonly total": "number"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+      "+readonly entries": "readonly LeaderboardEntry[]"
+    }
+    LeaderboardQuery: "«interface» LeaderboardQuery\nRankingScope" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    RankedRow: "«interface» RankedRow" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly rank": "number"
+      "+readonly displayName": "string"
+      "+readonly result": "RankedResult"
+    }
+    RankingScope: "«interface» RankingScope" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "GameId"
+      "+readonly topology": "Topology"
+      "+readonly levelId": "string | null"
+    }
+    GetLeaderboardInput -> LeaderboardQuery { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetLeaderboardPageUseCase -> IBestAttemptReader { style.stroke: "#73859A" }
+    GetLeaderboardUseCase -> GetLeaderboardInput { style.stroke: "#73859A" }
+    IBestAttemptReader -> RankedRow { style.stroke: "#73859A" }
+    Leaderboard -> LeaderboardPage { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LeaderboardPage -> RankingScope { style.stroke: "#73859A" }
+    LeaderboardQuery -> RankingScope { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+  }
+  levels: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    BundledLevelFile: "«interface» BundledLevelFile" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly path": "string"
+      "+readonly content": "unknown"
+    }
+    CatalogEntry: "«interface» CatalogEntry" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "LevelGameId"
+      "+readonly topology": "LevelTopology"
+    }
+    IBundledLevelSource: "«interface» IBundledLevelSource" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+load()": "Promise<readonly BundledLevelFile[]>"
+    }
+    ILevelCatalog: "«interface» ILevelCatalog" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+findByIds(ids: readonly string[])": "Promise<ReadonlyMap<string, CatalogEntry>>"
+      "+findDetailsByIds(ids: readonly string[])": "Promise<readonly LevelDetails[]>"
+    }
+    ILevelRepository: "«interface» ILevelRepository" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+listChangedAfter(query: LevelChangesQuery)": "Promise<LevelChange[]>"
+      "+findVersion(id: string)": "Promise<number | undefined>"
+      "+create(level: ValidatedLevel)": "Promise<void>"
+      "+update(level: ValidatedLevel)": "Promise<void>"
+    }
+    ILevelSchemaChecker: "«interface» ILevelSchemaChecker" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+check(level: unknown)": "FieldError[]"
+    }
+    LevelChange: "«interface» LevelChange" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly changeSeq": "bigint"
+      "+readonly level": "LevelDocument"
+    }
+    LevelChangesQuery: "«interface» LevelChangesQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "LevelGameId"
+      "+readonly topologies": "readonly LevelTopology[]"
+      "+readonly afterSeq": "bigint"
+      "+readonly limit": "number"
+    }
+    LevelDetails: "«interface» LevelDetails" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly gameId": "LevelGameId"
+      "+readonly order": "number"
+      "+readonly variant": "Readonly<Record<string, unknown>>"
+    }
+    LevelsPage: "«interface» LevelsPage" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly levels": "readonly LevelDocument[]"
+      "+readonly nextCursor": "string"
+    }
+    LevelValidator: "LevelValidator" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly schema": "ILevelSchemaChecker"
+      "-readonly variants": "LevelVariantRegistry"
+      "+constructor(schema: ILevelSchemaChecker, variants: LevelVariantRegistry)"
+      "+validate(input: unknown)": "ValidatedLevel"
+      "-checkId(level: SchemaValidLevel)": "FieldError[]"
+      "-checkStructure(level: SchemaValidLevel)": "FieldError[]"
+    }
+    ListLevelsInput: "«interface» ListLevelsInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "LevelGameId"
+      "+readonly topology": "Topology"
+      "+readonly cursor?": "string"
+      "+readonly limit": "number"
+    }
+    ListLevelsUseCase: "ListLevelsUseCase\nUseCase<ListLevelsInput, LevelsPage>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly levels": "ILevelRepository"
+      "-readonly variants": "LevelVariantRegistry"
+      "+constructor(levels: ILevelRepository, variants: LevelVariantRegistry)"
+      "+execute(input: ListLevelsInput)": "Promise<LevelsPage>"
+    }
+    PublishBundledLevelsUseCase: "PublishBundledLevelsUseCase\nUseCase<void, PublishSummary>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly source": "IBundledLevelSource"
+      "-readonly validator": "LevelValidator"
+      "-readonly levels": "ILevelRepository"
+      "+constructor(source: IBundledLevelSource, validator: LevelValidator, levels: ILevelRepository)"
+      "+execute()": "Promise<PublishSummary>"
+      "-validateAll(files: readonly BundledLevelFile[])": "ValidatedLevel[]"
+    }
+    PublishSummary: "«interface» PublishSummary" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly created": "number"
+      "+readonly updated": "number"
+      "+readonly unchanged": "number"
+    }
+    SchemaValidLevel: "«interface» SchemaValidLevel" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+id": "string"
+      "+gameId": "LevelGameId"
+      "+topology": "LevelTopology"
+      "+order": "number"
+      "+version": "number"
+      "+variant": "unknown"
+    }
+    UpsertLevelInput: "«interface» UpsertLevelInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly level": "unknown"
+      "+readonly pathId?": "string"
+    }
+    UpsertLevelUseCase: "UpsertLevelUseCase\nUseCase<UpsertLevelInput, LevelDocument>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly validator": "LevelValidator"
+      "-readonly levels": "ILevelRepository"
+      "+constructor(validator: LevelValidator, levels: ILevelRepository)"
+      "+execute(input: UpsertLevelInput)": "Promise<LevelDocument>"
+    }
+    ValidatedLevel: "«interface» ValidatedLevel" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly gameId": "LevelGameId"
+      "+readonly topology": "LevelTopology"
+      "+readonly order": "number"
+      "+readonly version": "number"
+      "+readonly document": "LevelDocument"
+    }
+    IBundledLevelSource -> BundledLevelFile { style.stroke: "#73859A" }
+    ILevelCatalog -> CatalogEntry { style.stroke: "#73859A" }
+    ILevelRepository -> LevelChange { style.stroke: "#73859A" }
+    LevelValidator -> ILevelSchemaChecker { style.stroke: "#73859A" }
+    ListLevelsUseCase -> ILevelRepository { style.stroke: "#73859A" }
+    PublishBundledLevelsUseCase -> BundledLevelFile { style.stroke: "#73859A" }
+    UpsertLevelUseCase -> ILevelRepository { style.stroke: "#73859A" }
+  }
+  progress: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    AllProgress: "«interface» AllProgress" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly games": "readonly GameProgress[]"
+    }
+    BestAttemptRecord: "«interface» BestAttemptRecord\nResultColumns" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "GameId"
+      "+readonly topology": "string"
+      "+readonly levelId": "string"
+      "+readonly ranked": "ResultColumns | null"
+    }
+    GetProgressInput: "«interface» GetProgressInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+    }
+    GetProgressUseCase: "GetProgressUseCase\nUseCase<GetProgressInput, AllProgress>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly progress": "IProgressRepository"
+      "+constructor(progress: IProgressRepository)"
+      "+execute(input: GetProgressInput)": "Promise<AllProgress>"
+    }
+    IProgressRepository: "«interface» IProgressRepository" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+findAllOf(userId: string)": "Promise<GameProgress[]>"
+    }
+    IProgressSchemaChecker: "«interface» IProgressSchemaChecker" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+checkUpdate(body: unknown)": "FieldError[]"
+      "+checkGameProgress(progress: unknown)": "FieldError[]"
+    }
+    ITransactionRunner: "«interface» ITransactionRunner" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>)": "Promise<T>"
+    }
+    ProgressUnitOfWork: "«interface» ProgressUnitOfWork" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+lockProgress(userId: string, gameId: GameId)": "Promise<GameProgress | undefined>"
+      "+saveProgress(userId: string, progress: GameProgress)": "Promise<void>"
+      "+saveBestAttempts(userId: string, attempts: readonly BestAttemptRecord[])": "Promise<void>"
+    }
+    ResultColumns: "«interface» ResultColumns\nBestAttemptColumns" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly achievedAt": "string"
+    }
+    SyncProgressInput: "«interface» SyncProgressInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+      "+readonly gameId": "GameId"
+      "+readonly body": "unknown"
+    }
+    SyncProgressUseCase: "SyncProgressUseCase\nUseCase<SyncProgressInput, GameProgress>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly schema": "IProgressSchemaChecker"
+      "-readonly variants": "ProgressVariantRegistry"
+      "-readonly plausibility": "PlausibilityPolicy"
+      "-readonly consolidator": "ProgressConsolidator"
+      "-readonly catalog": "ILevelCatalog"
+      "-readonly transactions": "ITransactionRunner"
+      "-readonly clock": "IClock"
+      "+constructor(schema: IProgressSchemaChecker, variants: ProgressVariantRegistry, plausibility: PlausibilityPolicy, consolidator: ProgressConsolidator, catalog: ILevelCatalog, transactions: ITransactionRunner, clock: IClock)"
+      "+execute(input: SyncProgressInput)": "Promise<GameProgress>"
+      "-parse(input: SyncProgressInput)": "GameProgress"
+      "-checkLevelsExist(gameId: GameId, variant: IProgressVariantStrategy, sections: Sections)": "Promise<void>"
+    }
+    BestAttemptRecord -> ResultColumns { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetProgressUseCase -> AllProgress { style.stroke: "#73859A" }
+    ITransactionRunner -> ProgressUnitOfWork { style.stroke: "#73859A" }
+    ProgressUnitOfWork -> BestAttemptRecord { style.stroke: "#73859A" }
+    SyncProgressUseCase -> IProgressSchemaChecker { style.stroke: "#73859A" }
+  }
+  users: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    IUserRepository: "«interface» IUserRepository" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+create(user: NewUser)": "Promise<User>"
+      "+findCredentialsByEmail(email: string)": "Promise<UserCredentials | undefined>"
+    }
+  }
+  wallet: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    GetWalletInput: "«interface» GetWalletInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+    }
+    GetWalletUseCase: "GetWalletUseCase\nUseCase<GetWalletInput, WalletView>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly history": "ISpendHistory"
+      "-readonly wallets": "WalletCalculator"
+      "+constructor(history: ISpendHistory, wallets: WalletCalculator)"
+      "+execute(input: GetWalletInput)": "Promise<WalletView>"
+    }
+    IEconomySource: "«interface» IEconomySource" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+config()": "EconomyConfig"
+      "+catalog()": "ShopCatalog"
+    }
+    ISpendHistory: "«interface» ISpendHistory" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+findAllOf(userId: string)": "Promise<SpendEntry[]>"
+    }
+    ISpendSchemaChecker: "«interface» ISpendSchemaChecker" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+checkBatch(body: unknown)": "FieldError[]"
+    }
+    ISpendTransactionRunner: "«interface» ISpendTransactionRunner" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+run<T>(work: (unit: SpendUnitOfWork) => Promise<T>)": "Promise<T>"
+    }
+    RecordSpendsInput: "«interface» RecordSpendsInput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId": "string"
+      "+readonly body": "unknown"
+    }
+    RecordSpendsUseCase: "RecordSpendsUseCase\nUseCase<RecordSpendsInput, SpendResult>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly schema": "ISpendSchemaChecker"
+      "-readonly economy": "IEconomySource"
+      "-readonly transactions": "ISpendTransactionRunner"
+      "-readonly wallets": "WalletCalculator"
+      "+constructor(schema: ISpendSchemaChecker, economy: IEconomySource, transactions: ISpendTransactionRunner, wallets: WalletCalculator)"
+      "+execute(input: RecordSpendsInput)": "Promise<SpendResult>"
+    }
+    SpendResult: "«interface» SpendResult" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly results": "readonly SpendOutcome[]"
+      "+readonly wallet": "WalletView"
+    }
+    SpendUnitOfWork: "«interface» SpendUnitOfWork\nISpendHistory" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+lockUser(userId: string)": "Promise<void>"
+      "+add(userId: string, entries: readonly SpendEntry[])": "Promise<void>"
+    }
+    WalletCalculator: "WalletCalculator" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly progress": "IProgressRepository"
+      "-readonly levels": "ILevelCatalog"
+      "-readonly economy": "IEconomySource"
+      "+constructor(progress: IProgressRepository, levels: ILevelCatalog, economy: IEconomySource)"
+      "+walletOf(userId: string, history: readonly SpendEntry[])": "Promise<WalletView>"
+    }
+    WalletView: "«interface» WalletView" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly earned": "number"
+      "+readonly spent": "number"
+      "+readonly balance": "number"
+      "+readonly inventory": "Readonly<Record<string, number>>"
+      "+readonly history": "readonly SpendEntry[]"
+    }
+    GetWalletUseCase -> GetWalletInput { style.stroke: "#73859A" }
+    ISpendTransactionRunner -> SpendUnitOfWork { style.stroke: "#73859A" }
+    RecordSpendsUseCase -> IEconomySource { style.stroke: "#73859A" }
+    SpendResult -> WalletView { style.stroke: "#73859A" }
+    SpendUnitOfWork -> ISpendHistory { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    WalletCalculator -> IEconomySource { style.stroke: "#73859A" }
+  }
+}
+L2: "3 · Adaptadores" {
+  style: { fill: "#F8F2FC"; stroke: "#754091"; font-color: "#754091"; font-size: 32; bold: true }
+  grid-columns: 4
+  grid-gap: 24
+  auth: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    Argon2PasswordHasher: "Argon2PasswordHasher\nIPasswordHasher" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+hash(password: string)": "Promise<string>"
+      "+verify(passwordHash: string, password: string)": "Promise<boolean>"
+    }
+    AuthController: "AuthController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly registerUser": "UseCase<RegisterInput, AuthResult>"
+      "-readonly loginUser": "UseCase<Credentials, AuthResult>"
+      "+constructor(registerUser: UseCase<RegisterInput, AuthResult>, loginUser: UseCase<Credentials, AuthResult>)"
+      "+register(dto: RegisterDto)": "Promise<AuthResponse>"
+      "+login(dto: LoginDto)": "Promise<AuthResponse>"
+    }
+    AuthResponse: "«interface» AuthResponse" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly accessToken": "string"
+      "+readonly tokenType": "'Bearer'"
+      "+readonly expiresIn": "number"
+      "+readonly displayName": "string"
+    }
+    JwtAuthGuard: "JwtAuthGuard\nCanActivate" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly reflector": "Reflector"
+      "-readonly verifier": "ITokenVerifier"
+      "+constructor(reflector: Reflector, verifier: ITokenVerifier)"
+      "+canActivate(context: ExecutionContext)": "Promise<boolean>"
+      "-readsOptionalUser(context: ExecutionContext)": "boolean"
+      "-authenticateIfPossible(request: AuthenticatedRequest)": "Promise<void>"
+    }
+    JwtTokenIssuer: "JwtTokenIssuer\nITokenIssuer" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly jwt": "JwtService"
+      "-readonly config": "AppConfig"
+      "+constructor(jwt: JwtService, config: AppConfig)"
+      "+issue(subject: { readonly userId: string; readonly role: Role })": "Promise<IssuedToken>"
+    }
+    JwtTokenVerifier: "JwtTokenVerifier\nITokenVerifier" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly jwt": "JwtService"
+      "+constructor(jwt: JwtService)"
+      "+verify(token: string)": "Promise<AuthenticatedUser>"
+    }
+    LoginDto: "LoginDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+email": "string"
+      "+password": "string"
+    }
+    RegisterDto: "RegisterDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+email": "string"
+      "+password": "string"
+      "+displayName": "string"
+    }
+    RolesGuard: "RolesGuard\nCanActivate" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly reflector": "Reflector"
+      "+constructor(reflector: Reflector)"
+      "+canActivate(context: ExecutionContext)": "boolean"
+    }
+    AuthController -> AuthResponse { style.stroke: "#73859A" }
+  }
+  common: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    AccessLogger: "«interface» AccessLogger" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+log(message: string)": "void"
+      "+warn(message: string)": "void"
+      "+error(message: string)": "void"
+    }
+    AppThrottlerGuard: "AppThrottlerGuard\nThrottlerGuard" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "#throwThrottlingException(_context: ExecutionContext, detail: ThrottlerLimitDetail)": "Promise<void>"
+    }
+    ContractSchemaValidator: "ContractSchemaValidator" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly validate": "ValidateFunction"
+      "-constructor(validate: ValidateFunction)"
+      "+static create(files: readonly string[], reference: string)": "Promise<ContractSchemaValidator>"
+      "+check(value: unknown)": "FieldError[]"
+    }
+    GlobalExceptionFilter: "GlobalExceptionFilter\nExceptionFilter" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly logger": "Logger"
+      "-readonly problemBaseUri": "string"
+      "+constructor(problemBaseUri: string)"
+      "+catch(exception: unknown, host: ArgumentsHost)": "void"
+    }
+    LoggerMetrics: "LoggerMetrics\nIMetrics" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly logger": "ILogger"
+      "+constructor(logger: ILogger)"
+      "+recordDuration(name: string, milliseconds: number)": "void"
+      "+reportOverBudget(name: string, milliseconds: number, budgetMilliseconds: number)": "void"
+    }
+    MappedException: "«interface» MappedException" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly code": "ProblemCode"
+      "+readonly errors?": "readonly FieldError[]"
+      "+readonly headers": "Readonly<Record<string, string>>"
+      "+readonly unexpected?": "unknown"
+    }
+    NestLogger: "NestLogger\nILogger" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly sink": "LoggerService"
+      "-readonly debugEnabled": "() => boolean"
+      "+constructor(sink?: LoggerService, debugEnabled?: () => boolean)"
+      "+isDebugEnabled()": "boolean"
+      "+debug(message: string, data?: LogData)": "void"
+      "+info(message: string, data?: LogData)": "void"
+      "+warn(message: string, data?: LogData)": "void"
+      "-line(message: string, data: LogData | undefined)": "string"
+      "-static fields(data: LogData | undefined)": "string"
+    }
+    ProblemDetails: "«interface» ProblemDetails" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly type": "string"
+      "+readonly title": "string"
+      "+readonly status": "number"
+      "+readonly detail": "string"
+      "+readonly instance": "string"
+      "+readonly code": "ProblemCode"
+      "+readonly errors?": "readonly FieldError[]"
+    }
+    ProblemType: "«interface» ProblemType" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly status": "number"
+      "+readonly title": "string"
+      "+readonly detail": "string"
+    }
+    RequestContext: "«object» RequestContext" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+run<T>(correlationId: string, work: () => T)": "T"
+      "+correlationId()": "string | undefined"
+    }
+    RequestContextInterceptor: "RequestContextInterceptor\nNestInterceptor" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+intercept(context: ExecutionContext, next: CallHandler)": "Observable<unknown>"
+    }
+    RequestStore: "«interface» RequestStore" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly correlationId": "string"
+    }
+    SystemClock: "SystemClock\nIClock" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+now()": "Date"
+    }
+  }
+  health: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    HealthController: "HealthController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly checkHealth": "UseCase<void, HealthStatus>"
+      "+constructor(checkHealth: UseCase<void, HealthStatus>)"
+      "+check()": "Promise<HealthStatus>"
+    }
+    PrismaHealthProbe: "PrismaHealthProbe\nIHealthProbe" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "-readonly timeoutMs": "number"
+      "+constructor(prisma: PrismaService, timeoutMs?: number)"
+      "+isDatabaseAvailable()": "Promise<boolean>"
+    }
+  }
+  leaderboard: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    LeaderboardController: "LeaderboardController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly getLeaderboard": "UseCase<GetLeaderboardInput, Leaderboard>"
+      "+constructor(getLeaderboard: UseCase<GetLeaderboardInput, Leaderboard>)"
+      "+get(params: LeaderboardParams, query: LeaderboardQueryDto, user: AuthenticatedUser | undefined)": "Promise<Leaderboard>"
+    }
+    LeaderboardParams: "LeaderboardParams" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+gameId": "GameId"
+    }
+    LeaderboardQueryDto: "LeaderboardQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+topology": "Topology"
+      "+levelId?": "string"
+      "+limit?": "number"
+      "+offset?": "number"
+    }
+    PrismaBestAttemptReader: "PrismaBestAttemptReader\nIBestAttemptReader" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+page(scope: RankingScope, policy: IRankingPolicy, limit: number, offset: number)": "Promise<{ total: number; rows: RankedRow[] }>"
+      "+positionOf(scope: RankingScope, policy: IRankingPolicy, userId: string)": "Promise<RankedRow | null>"
+      "-count(results: Prisma.Sql)": "Promise<number>"
+    }
+    ResultRow: "«interface» ResultRow" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+user_id": "string"
+      "+display_name": "string"
+      "+score": "number | null"
+      "+stars": "number | null"
+      "+time_ms": "number | null"
+      "+moves": "number | null"
+      "+completed_levels": "number | null"
+      "+total_stars": "number | null"
+      "+achieved_at": "Date"
+      "+rank": "number"
+    }
+    LeaderboardController -> LeaderboardParams { style.stroke: "#73859A" }
+  }
+  levels: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    AjvLevelSchemaChecker: "AjvLevelSchemaChecker\nILevelSchemaChecker" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly validator": "ContractSchemaValidator"
+      "-constructor(validator: ContractSchemaValidator)"
+      "+static create()": "Promise<AjvLevelSchemaChecker>"
+      "+check(level: unknown)": "FieldError[]"
+    }
+    FileBundledLevelSource: "FileBundledLevelSource\nIBundledLevelSource" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly root": "string"
+      "+constructor(root: string)"
+      "+load()": "Promise<readonly BundledLevelFile[]>"
+      "-read(path: string)": "Promise<unknown>"
+    }
+    LevelsController: "LevelsController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly listLevels": "UseCase<ListLevelsInput, LevelsPage>"
+      "-readonly upsertLevel": "UseCase<UpsertLevelInput, LevelDocument>"
+      "+constructor(listLevels: UseCase<ListLevelsInput, LevelsPage>, upsertLevel: UseCase<UpsertLevelInput, LevelDocument>)"
+      "+list(query: ListLevelsQuery)": "Promise<LevelsPage>"
+      "+publish(body: unknown, response: Response)": "Promise<LevelDocument>"
+      "+update(id: string, body: unknown)": "Promise<LevelDocument>"
+    }
+    ListLevelsQuery: "ListLevelsQuery" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+gameId": "LevelGameId"
+      "+topology": "Topology"
+      "+cursor?": "string"
+      "+limit?": "number"
+    }
+    PrismaLevelCatalog: "PrismaLevelCatalog\nILevelCatalog" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+findByIds(ids: readonly string[])": "Promise<ReadonlyMap<string, CatalogEntry>>"
+      "+findDetailsByIds(ids: readonly string[])": "Promise<readonly LevelDetails[]>"
+    }
+    PrismaLevelRepository: "PrismaLevelRepository\nILevelRepository" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+listChangedAfter(query: LevelChangesQuery)": "Promise<LevelChange[]>"
+      "+findVersion(id: string)": "Promise<number | undefined>"
+      "+create(level: ValidatedLevel)": "Promise<void>"
+      "+update(level: ValidatedLevel)": "Promise<void>"
+    }
+    LevelsController -> ListLevelsQuery { style.stroke: "#73859A" }
+  }
+  progress: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    AjvProgressSchemaChecker: "AjvProgressSchemaChecker\nIProgressSchemaChecker" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly update": "ContractSchemaValidator"
+      "-readonly gameProgress": "ContractSchemaValidator"
+      "-constructor(update: ContractSchemaValidator, gameProgress: ContractSchemaValidator)"
+      "+static create()": "Promise<AjvProgressSchemaChecker>"
+      "+checkUpdate(body: unknown)": "FieldError[]"
+      "+checkGameProgress(progress: unknown)": "FieldError[]"
+    }
+    PrismaProgressRepository: "PrismaProgressRepository\nIProgressRepository" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+findAllOf(userId: string)": "Promise<GameProgress[]>"
+    }
+    PrismaTransactionRunner: "PrismaTransactionRunner\nITransactionRunner" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>)": "Promise<T>"
+    }
+    ProgressController: "ProgressController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly getProgress": "UseCase<GetProgressInput, AllProgress>"
+      "-readonly syncProgress": "UseCase<SyncProgressInput, GameProgress>"
+      "+constructor(getProgress: UseCase<GetProgressInput, AllProgress>, syncProgress: UseCase<SyncProgressInput, GameProgress>)"
+      "+list(user: AuthenticatedUser)": "Promise<AllProgress>"
+      "+sync(user: AuthenticatedUser, params: SyncProgressParams, body: unknown)": "Promise<GameProgress>"
+    }
+    SyncProgressParams: "SyncProgressParams" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+gameId": "GameId"
+    }
+    ProgressController -> SyncProgressParams { style.stroke: "#73859A" }
+  }
+  users: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    PrismaUserRepository: "PrismaUserRepository\nIUserRepository" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+create(user: NewUser)": "Promise<User>"
+      "+findCredentialsByEmail(email: string)": "Promise<UserCredentials | undefined>"
+      "-whichIsTaken(email: string)": "Promise<'email-taken' | 'display-name-taken'>"
+    }
+  }
+  wallet: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    AjvSpendSchemaChecker: "AjvSpendSchemaChecker\nISpendSchemaChecker" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly batch": "ContractSchemaValidator"
+      "-constructor(batch: ContractSchemaValidator)"
+      "+static create()": "Promise<AjvSpendSchemaChecker>"
+      "+checkBatch(body: unknown)": "FieldError[]"
+    }
+    FileEconomySource: "FileEconomySource\nIEconomySource" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly economy": "EconomyConfig"
+      "-readonly shop": "ShopCatalog"
+      "-constructor(economy: EconomyConfig, shop: ShopCatalog)"
+      "+static load(files: { readonly economy: string; readonly catalog: string; })": "Promise<FileEconomySource>"
+      "+config()": "EconomyConfig"
+      "+catalog()": "ShopCatalog"
+    }
+    PrismaSpendHistory: "PrismaSpendHistory\nISpendHistory" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+findAllOf(userId: string)": "Promise<SpendEntry[]>"
+    }
+    PrismaSpendTransactionRunner: "PrismaSpendTransactionRunner\nISpendTransactionRunner" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+run<T>(work: (unit: SpendUnitOfWork) => Promise<T>)": "Promise<T>"
+    }
+    WalletController: "WalletController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly getWallet": "UseCase<GetWalletInput, WalletView>"
+      "-readonly recordSpends": "UseCase<RecordSpendsInput, SpendResult>"
+      "+constructor(getWallet: UseCase<GetWalletInput, WalletView>, recordSpends: UseCase<RecordSpendsInput, SpendResult>)"
+      "+wallet(user: AuthenticatedUser)": "Promise<WalletView>"
+      "+spends(user: AuthenticatedUser, body: unknown)": "Promise<SpendResult>"
+    }
+  }
+}
+L3: "4 · Infraestructura" {
+  style: { fill: "#FFF6EB"; stroke: "#944813"; font-color: "#944813"; font-size: 32; bold: true }
+  grid-columns: 4
+  grid-gap: 24
+  auth: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    AuthModule: "AuthModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  core: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    AppConfig: "«interface» AppConfig" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+      "+readonly nodeEnv": "NodeEnv"
+      "+readonly port": "number"
+      "+readonly databaseUrl": "string"
+      "+readonly jwtSecret": "string"
+      "+readonly jwtExpiresInSeconds": "number"
+      "+readonly problemBaseUri": "string"
+      "+readonly throttleLimit": "number"
+      "+readonly throttleAuthLimit": "number"
+      "+readonly trustProxyHops": "number"
+      "+readonly metricsBudgetMs": "number"
+      "+readonly scoreCaps": "ScoreCaps"
+      "+readonly corsAllowedOrigins": "readonly string[]"
+    }
+    AppModule: "AppModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    AspectsModule: "AspectsModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    ConfigError: "ConfigError\nError" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+      "+readonly problems": "readonly string[]"
+      "+constructor(problems: readonly string[])"
+    }
+    ConfigModule: "ConfigModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    CorsOriginsParseResult: "«interface» CorsOriginsParseResult" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+      "+readonly origins": "readonly string[]"
+      "+readonly problem?": "string"
+    }
+    PrismaModule: "PrismaModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    PrismaService: "PrismaService\nPrismaClient, OnModuleInit, OnModuleDestroy" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+      "+constructor(config: AppConfig)"
+      "+onModuleInit()": "Promise<void>"
+      "+onModuleDestroy()": "Promise<void>"
+    }
+    SeedModule: "SeedModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    UseCaseAspects: "UseCaseAspects" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+      "-readonly logger": "ILogger"
+      "-readonly metrics": "IMetrics"
+      "-readonly clock": "IClock"
+      "-readonly budgetMilliseconds": "number"
+      "+constructor(logger: ILogger, metrics: IMetrics, clock: IClock, budgetMilliseconds: number)"
+      "+logged<I, O>(name: string, useCase: UseCase<I, O>, options?: LoggingOptions)": "UseCase<I, O>"
+      "+measured<I, O>(name: string, useCase: UseCase<I, O>)": "UseCase<I, O>"
+    }
+    PrismaService -> AppConfig { style.stroke: "#73859A" }
+  }
+  health: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    HealthModule: "HealthModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  leaderboard: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    LeaderboardModule: "LeaderboardModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  levels: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    LevelsModule: "LevelsModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    LevelsSeedModule: "LevelsSeedModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  progress: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    ProgressModule: "ProgressModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  users: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    UsersModule: "UsersModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+  wallet: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    WalletModule: "WalletModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+  }
+}

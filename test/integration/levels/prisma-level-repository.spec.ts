@@ -225,3 +225,43 @@ describe('LVL-02 · PrismaLevelRepository, publishing (PostgreSQL)', () => {
     levels.thenTheOtherIsRejectedWithTheCode('stale-version');
   });
 });
+
+describe('RN-COM-77 · concurrent incremental download (D-48)', () => {
+  const SORT_ANY_002 = LevelMother.sortOfAnyTopology({ id: 'sort-any-002', order: 2 });
+
+  it('should_deliver_both_levels_when_concurrent_inserts_commit_in_reverse_order_with_intermediate_read', async () => {
+    // Arrange
+    const levels = await LevelStoreTestApi.start();
+
+    // Act
+    await levels.whenConcurrentInsertsCommitInReverseOrderWithIntermediateRead(
+      LevelMother.validated(SORT_ANY_001, 1),
+      LevelMother.validated(SORT_ANY_002, 1),
+    );
+
+    // Assert
+    levels.thenBothLevelsWereDelivered(
+      { id: 'sort-any-001', version: 1 },
+      { id: 'sort-any-002', version: 1 },
+    );
+  });
+
+  it('should_deliver_both_updated_levels_when_concurrent_updates_commit_in_reverse_order_with_intermediate_read', async () => {
+    // Arrange
+    const levels = (await LevelStoreTestApi.start())
+      .givenThePublishedLevel(SORT_ANY_001)
+      .givenThePublishedLevel(SORT_ANY_002);
+
+    // Act
+    await levels.whenConcurrentUpdatesCommitInReverseOrderWithIntermediateRead(
+      LevelMother.validated(SORT_ANY_001, 2),
+      LevelMother.validated(SORT_ANY_002, 2),
+    );
+
+    // Assert
+    levels.thenBothLevelsWereDelivered(
+      { id: 'sort-any-001', version: 2 },
+      { id: 'sort-any-002', version: 2 },
+    );
+  });
+});

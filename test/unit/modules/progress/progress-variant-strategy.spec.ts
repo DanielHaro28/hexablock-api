@@ -50,12 +50,12 @@ describe('RN-COM-101 · HighScoreVariantStrategy (Hexa Lines, Hexa Merge)', () =
     expect(strategy.isPlausible(fit(3))).toBe(false);
   });
 
-  it('should_fill_only_the_score_column_when_the_best_attempt_is_stored', () => {
+  it('should_extract_only_the_score_metric_when_the_result_is_a_record', () => {
     // Act
-    const columns = strategy.toBestAttemptColumns(record(700));
+    const metrics = strategy.metricsOf(record(700));
 
     // Assert
-    expect(columns).toEqual({ score: 700 });
+    expect(metrics).toEqual({ score: 700 });
   });
 
   it('should_not_accept_the_topology_any_when_the_variant_has_no_levels', () => {
@@ -90,17 +90,30 @@ describe('RN-COM-102 · FitVariantStrategy (Hexa Fit)', () => {
     expect(strategy.isPlausible(record(10))).toBe(false);
   });
 
-  it('should_fill_the_stars_time_and_moves_columns_when_the_best_attempt_is_stored', () => {
+  it('should_extract_the_stars_time_and_moves_metrics_when_the_result_is_hexa_fit', () => {
     // Act
-    const columns = strategy.toBestAttemptColumns(fit(2, 41000, 5));
+    const metrics = strategy.metricsOf(fit(2, 41000, 5));
 
     // Assert
-    expect(columns).toEqual({ stars: 2, timeMs: 41000, moves: 5 });
+    expect(metrics).toEqual({ stars: 2, timeMs: 41000, moves: 5 });
   });
 
   it('should_not_accept_the_topology_any_when_the_variant_is_hexa_fit (RN-COM-75)', () => {
     // Act + Assert
     expect(strategy.acceptsAnyTopology).toBe(false);
+  });
+
+  it('should_accept_timeMs_and_moves_at_2147483647_when_within_int32', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(fit(3, 2_147_483_647, 2_147_483_647))).toBe(true);
+  });
+
+  it.each([
+    ['timeMs', fit(3, 2_147_483_648, 3)],
+    ['moves', fit(3, 38000, 2_147_483_648)],
+  ])('should_reject_the_attempt_when_%s_is_2147483648', (_label, attempt) => {
+    // Act + Assert
+    expect(strategy.isPlausible(attempt)).toBe(false);
   });
 });
 
@@ -125,16 +138,26 @@ describe('RN-COM-103 · SortVariantStrategy (Hexa Sort, D-04)', () => {
     expect(strategy.isPlausible(sort(5, score))).toBe(false);
   });
 
-  it('should_fill_the_moves_and_score_columns_when_the_best_attempt_is_stored', () => {
+  it('should_extract_the_moves_and_score_metrics_when_the_result_is_hexa_sort', () => {
     // Act
-    const columns = strategy.toBestAttemptColumns(sort(6, 120));
+    const metrics = strategy.metricsOf(sort(6, 120));
 
     // Assert
-    expect(columns).toEqual({ moves: 6, score: 120 });
+    expect(metrics).toEqual({ moves: 6, score: 120 });
   });
 
   it('should_accept_the_topology_any_when_the_variant_is_hexa_sort (RN-COM-75, D-260)', () => {
     // Act + Assert
     expect(strategy.acceptsAnyTopology).toBe(true);
+  });
+
+  it('should_accept_moves_at_2147483647_when_within_int32', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(sort(2_147_483_647, 100))).toBe(true);
+  });
+
+  it('should_reject_the_attempt_when_moves_is_2147483648', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(sort(2_147_483_648, 100))).toBe(false);
   });
 });

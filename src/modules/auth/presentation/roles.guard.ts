@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ForbiddenError } from '../../../common/domain/domain-error.js';
-import type { Role } from '../../users/domain/user.js';
+import type { Role } from '../application/token-verifier.js';
 import type { AuthenticatedRequest } from './current-user.decorator.js';
 import { ROLES_KEY } from './roles.decorator.js';
 

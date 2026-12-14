@@ -1,5 +1,4 @@
-import type { FieldError } from '../../../common/domain/domain-error.js';
-import { jsonPointer } from '../../../common/domain/json-pointer.js';
+import type { DomainIssue, DomainPathSegment } from '../../../common/domain/domain-error.js';
 import type { Topology } from './level-topologies.js';
 import {
   CELL_LENGTH,
@@ -31,23 +30,21 @@ export interface FitVariant {
   solution: Record<string, Cell[]>;
 }
 
-const VARIANT = '/variant';
-
 /** Cells whose numbers do not match the topology, and cells repeated inside one list. */
 function checkCellList(
   topology: Topology,
   cells: readonly Cell[],
-  at: string,
-  errors: FieldError[],
+  at: readonly DomainPathSegment[],
+  issues: DomainIssue[],
   options: { duplicates: boolean },
 ): void {
   const seen = new Set<string>();
   cells.forEach((cell, index) => {
     if (cell.length !== CELL_LENGTH[topology]) {
-      errors.push({ pointer: `${at}/${index}`, code: 'cell-dimension' });
+      issues.push({ path: [...at, index], code: 'cell-dimension' });
     } else if (options.duplicates) {
       const key = cellKey(cell);
-      if (seen.has(key)) errors.push({ pointer: `${at}/${index}`, code: 'duplicate-cell' });
+      if (seen.has(key)) issues.push({ path: [...at, index], code: 'duplicate-cell' });
       seen.add(key);
     }
   });
@@ -61,27 +58,26 @@ function checkCellList(
  * app checks it before the level is published; h needs no rotation, only a move, so it is checked here.
  *
  * The schema was already checked, so the shapes are right (1 to 6 cells, thresholds that are numbers). Every
- * problem is reported, each with the JSON Pointer of what is wrong and the id of the rule as its `code`
- * (`rn-hf-12-d`); when a cell has the wrong number of coordinates only that is reported, because the other rules
- * cannot read it.
+ * problem is reported, each with its logical path and the id of the rule as its `code` (`rn-hf-12-d`); when a
+ * cell has the wrong number of coordinates only that is reported, because the other rules cannot read it.
  */
-export function checkFitStructure(topology: Topology, variant: FitVariant): FieldError[] {
-  const errors: FieldError[] = [];
+export function checkFitStructure(topology: Topology, variant: FitVariant): DomainIssue[] {
+  const issues: DomainIssue[] = [];
 
   // Cells that the other rules can read
-  checkCellList(topology, variant.figure, `${VARIANT}/figure`, errors, { duplicates: true });
+  checkCellList(topology, variant.figure, ['variant', 'figure'], issues, { duplicates: true });
   variant.pieces.forEach((piece, index) => {
-    checkCellList(topology, piece.shape, jsonPointer('variant', 'pieces', index, 'shape'), errors, {
+    checkCellList(topology, piece.shape, ['variant', 'pieces', index, 'shape'], issues, {
       duplicates: true,
     });
   });
   for (const [id, cells] of Object.entries(variant.solution)) {
-    checkCellList(topology, cells, jsonPointer('variant', 'solution', id), errors, {
+    checkCellList(topology, cells, ['variant', 'solution', id], issues, {
       duplicates: true,
     });
   }
-  if (errors.some((error) => error.code === 'cell-dimension')) {
-    return errors.filter((error) => error.code === 'cell-dimension');
+  if (issues.some((issue) => issue.code === 'cell-dimension')) {
+    return issues.filter((issue) => issue.code === 'cell-dimension');
   }
 
   const figure = new Set(variant.figure.map(cellKey));
@@ -90,13 +86,13 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   const piecesArea = variant.pieces
     .filter((piece) => piece.spare !== true)
     .reduce((sum, piece) => sum + piece.shape.length, 0);
-  if (piecesArea !== figure.size) errors.push({ pointer: `${VARIANT}/pieces`, code: 'rn-hf-12-a' });
+  if (piecesArea !== figure.size) issues.push({ path: ['variant', 'pieces'], code: 'rn-hf-12-a' });
 
   // (b) each piece is one connected shape
   variant.pieces.forEach((piece, index) => {
     if (!isConnected(topology, piece.shape)) {
-      errors.push({
-        pointer: jsonPointer('variant', 'pieces', index, 'shape'),
+      issues.push({
+        path: ['variant', 'pieces', index, 'shape'],
         code: 'rn-hf-12-b',
       });
     }
@@ -106,23 +102,23 @@ export function checkFitStructure(topology: Topology, variant: FitVariant): Fiel
   const ids = new Set<string>();
   variant.pieces.forEach((piece, index) => {
     if (ids.has(piece.id)) {
-      errors.push({ pointer: jsonPointer('variant', 'pieces', index, 'id'), code: 'rn-hf-12-c' });
+      issues.push({ path: ['variant', 'pieces', index, 'id'], code: 'rn-hf-12-c' });
     }
     ids.add(piece.id);
   });
 
-  checkSolution(topology, variant, ids, figure, errors);
-  checkModifiers(variant, errors);
+  checkSolution(topology, variant, ids, figure, issues);
+  checkModifiers(variant, issues);
 
   // (g) the thresholds are coherent (RN-HF-63)
   if (variant.starThresholds.moves < variant.pieces.length) {
-    errors.push({ pointer: `${VARIANT}/starThresholds/moves`, code: 'rn-hf-12-g' });
+    issues.push({ path: ['variant', 'starThresholds', 'moves'], code: 'rn-hf-12-g' });
   }
   if (variant.starThresholds.timeMs <= 0) {
-    errors.push({ pointer: `${VARIANT}/starThresholds/timeMs`, code: 'rn-hf-12-g' });
+    issues.push({ path: ['variant', 'starThresholds', 'timeMs'], code: 'rn-hf-12-g' });
   }
 
-  return errors;
+  return issues;
 }
 
 /**
@@ -134,11 +130,12 @@ function checkSolution(
   variant: FitVariant,
   pieceIds: ReadonlySet<string>,
   figure: ReadonlySet<string>,
-  errors: FieldError[],
+  issues: DomainIssue[],
 ): void {
   for (const id of Object.keys(variant.solution)) {
-    if (!pieceIds.has(id))
-      errors.push({ pointer: jsonPointer('variant', 'solution', id), code: 'rn-hf-12-d' });
+    if (!pieceIds.has(id)) {
+      issues.push({ path: ['variant', 'solution', id], code: 'rn-hf-12-d' });
+    }
   }
 
   // The first piece of each id: a repeated id was already reported by (c), so its cells are checked once
@@ -156,7 +153,7 @@ function checkSolution(
     const hasEntry = Object.hasOwn(variant.solution, piece.id);
     if (piece.spare === true) {
       if (hasEntry) {
-        errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-14-d' });
+        issues.push({ path: ['variant', 'solution', piece.id], code: 'rn-hf-14-d' });
       }
       continue;
     }
@@ -168,15 +165,15 @@ function checkSolution(
 
     const cells = variant.solution[piece.id] as Cell[];
     if (cells.length !== piece.shape.length) {
-      errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-12-e' });
+      issues.push({ path: ['variant', 'solution', piece.id], code: 'rn-hf-12-e' });
     } else if (piece.noRotate === true && !isTranslationOf(topology, piece.shape, cells)) {
-      errors.push({ pointer: jsonPointer('variant', 'solution', piece.id), code: 'rn-hf-14-h' });
+      issues.push({ path: ['variant', 'solution', piece.id], code: 'rn-hf-14-h' });
     }
     cells.forEach((cell, index) => {
       const key = cellKey(cell);
       if (!figure.has(key) || covered.has(key)) {
-        errors.push({
-          pointer: jsonPointer('variant', 'solution', piece.id, index),
+        issues.push({
+          path: ['variant', 'solution', piece.id, index],
           code: 'rn-hf-12-d',
         });
       }
@@ -184,23 +181,23 @@ function checkSolution(
     });
   }
 
-  if (missingEntry) errors.push({ pointer: `${VARIANT}/solution`, code: 'rn-hf-12-e' });
+  if (missingEntry) issues.push({ path: ['variant', 'solution'], code: 'rn-hf-12-e' });
   if ([...figure].some((key) => !covered.has(key))) {
-    errors.push({ pointer: `${VARIANT}/solution`, code: 'rn-hf-12-d' });
+    issues.push({ path: ['variant', 'solution'], code: 'rn-hf-12-d' });
   }
 }
 
 /** RN-HF-14: no piece is anchored and spare at once, and (i) a piece is left that is neither. */
-function checkModifiers(variant: FitVariant, errors: FieldError[]): void {
+function checkModifiers(variant: FitVariant, issues: DomainIssue[]): void {
   variant.pieces.forEach((piece, index) => {
     if (piece.anchored === true && piece.spare === true) {
-      errors.push({
-        pointer: jsonPointer('variant', 'pieces', index),
+      issues.push({
+        path: ['variant', 'pieces', index],
         code: 'rn-hf-14-anchored-spare',
       });
     }
   });
   if (variant.pieces.every((piece) => piece.anchored === true || piece.spare === true)) {
-    errors.push({ pointer: `${VARIANT}/pieces`, code: 'rn-hf-14-i' });
+    issues.push({ path: ['variant', 'pieces'], code: 'rn-hf-14-i' });
   }
 }

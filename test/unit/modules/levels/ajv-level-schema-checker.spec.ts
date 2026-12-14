@@ -171,4 +171,69 @@ describe('RN-COM-71, SEC-API-10 · AjvLevelSchemaChecker (level.schema.json)', (
     // Assert
     schema.thenNoErrorIsRepeated();
   });
+
+  describe('int32 bounds (2147483647 vs 2147483648)', () => {
+    const INT32_MAX = 2_147_483_647;
+    const INT32_OVERFLOW = 2_147_483_648;
+
+    it('should_accept_2147483647_when_version_is_at_the_int32_limit', async () => {
+      // Arrange
+      const schema = new LevelValidationTestApi().givenTheLevel(
+        LevelMother.fit({ version: INT32_MAX }),
+      );
+
+      // Act
+      await schema.whenTheSchemaChecksIt();
+
+      // Assert
+      schema.thenItIsValid();
+    });
+
+    it('should_reject_2147483648_when_version_exceeds_int32', async () => {
+      // Arrange
+      const schema = new LevelValidationTestApi().givenTheLevel(
+        LevelMother.fit({ version: INT32_OVERFLOW }),
+      );
+
+      // Act
+      await schema.whenTheSchemaChecksIt();
+
+      // Assert
+      schema.thenAnErrorIs('/version', 'too-large');
+    });
+
+    it('should_accept_2147483647_when_starThresholds_moves_and_timeMs_are_at_the_int32_limit', async () => {
+      // Arrange
+      const schema = new LevelValidationTestApi().givenTheLevel(
+        LevelMother.fit({
+          variant: { starThresholds: { moves: INT32_MAX, timeMs: INT32_MAX } },
+        }),
+      );
+
+      // Act
+      await schema.whenTheSchemaChecksIt();
+
+      // Assert
+      schema.thenItIsValid();
+    });
+
+    it.each([
+      ['moves', { moves: INT32_OVERFLOW, timeMs: 60000 }, '/variant/starThresholds/moves'],
+      ['timeMs', { moves: 5, timeMs: INT32_OVERFLOW }, '/variant/starThresholds/timeMs'],
+    ])(
+      'should_reject_2147483648_when_starThresholds_%s_exceeds_int32',
+      async (_label, starThresholds, pointer) => {
+        // Arrange
+        const schema = new LevelValidationTestApi().givenTheLevel(
+          LevelMother.fit({ variant: { starThresholds } }),
+        );
+
+        // Act
+        await schema.whenTheSchemaChecksIt();
+
+        // Assert
+        schema.thenAnErrorIs(pointer, 'too-large');
+      },
+    );
+  });
 });

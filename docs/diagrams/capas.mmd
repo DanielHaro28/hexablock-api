@@ -2,33 +2,34 @@
 flowchart TB
     subgraph L4["Capa 4 · Frameworks e infraestructura"]
         direction TB
-        NEST["NestJS: main.ts · *.module.ts (composition root)<br/>guards · ValidationPipe · throttler · filtro global de errores"]
+        NEST["NestJS: main.ts · seed.ts · *.module.ts (composition root)<br/>guards · ValidationPipe · throttler · filtro global de errores"]
         DB["PrismaService · PostgreSQL<br/>Docker · Caddy (HTTPS) en EC2"]
         subgraph L3["Capa 3 · Adaptadores (presentation/ e infrastructure/)"]
             direction TB
-            CTRL["Controladores y DTOs<br/>AuthController · ProgressController<br/>LeaderboardController · LevelsController · HealthController"]
-            ADP["Adaptadores de salida<br/>PrismaUserRepository · PrismaProgressRepository<br/>PrismaBestAttemptRepository · PrismaLevelRepository<br/>Argon2PasswordHasher · JwtTokenIssuer"]
+            CTRL["Adaptadores de entrada (presentation/)<br/>AuthController · ProgressController · LeaderboardController<br/>LevelsController · WalletController · HealthController · SeedConsoleAdapter"]
+            ADP["Adaptadores de salida (infrastructure/)<br/>PrismaUserRepository · PrismaProgressRepository · PrismaTransactionRunner<br/>PrismaBestAttemptReader · PrismaLevelRepository · Base64LevelCursorCodec<br/>PrismaSpendHistory · PrismaSpendTransactionRunner · FileEconomySource<br/>Argon2PasswordHasher · JwtTokenIssuer"]
             subgraph L2["Capa 2 · Casos de uso (application/)"]
                 direction TB
-                UC["UseCase&lt;I, O&gt;<br/>RegisterUser · Login · GetProgress · SyncProgress<br/>GetLeaderboard · ListLevels · UpsertLevel · CheckHealth"]
+                UC["UseCase&lt;I, O&gt; y coordinadores<br/>RegisterUser · Login · GetProgress · SyncProgress<br/>GetLeaderboard · ListLevels · UpsertLevel · PublishBundledLevels<br/>GetWallet · RecordSpends · LoadEconomy · CheckHealth · LevelValidator"]
                 ASP["Aspectos AOP (decoradores)<br/>Cache → Metrics → Logging"]
-                PORT(["Puertos<br/>IUserRepository · IProgressRepository · IBestAttemptRepository<br/>IBestAttemptReader · ILevelRepository · IPasswordHasher<br/>ITokenIssuer · ILogger · IMetrics · IClock"])
-                subgraph L1["Capa 1 · Entidades (domain/)"]
+                PORT(["Puertos<br/>IUserRepository · IProgressRepository · ITransactionRunner (ProgressUnitOfWork)<br/>IBestAttemptReader · ILevelRepository · ILevelCursorCodec · IPasswordHasher<br/>ITokenIssuer · ISpendHistory · ISpendTransactionRunner · IEconomySource · IEconomyFileReader<br/>ILogger · IMetrics · IClock"])
+                subgraph L1["Capa 1 · Entidades y reglas puras (domain/)"]
                     direction TB
-                    ENT["User · Role · VariantProgress · BestAttempt · LevelDefinition"]
-                    SRV["ProgressConsolidator · LevelValidator<br/>IRankingPolicy (una por gameId) · IPlausibilityPolicy"]
+                    ENT["User · Role · VariantProgress · BestAttempt · LevelDefinition<br/>EconomyConfig · ShopCatalog · Wallet"]
+                    SRV["ProgressConsolidator · IRankingPolicy (una por gameId)<br/>IPlausibilityPolicy · IProgressVariantStrategy · ILevelVariantStrategy"]
                 end
             end
         end
     end
 
+    %% Dependencias de código (composición e implementación) y llamadas en ejecución
     NEST --> CTRL
     NEST --> ADP
-    DB --> ADP
-    CTRL --> ASP
-    ASP --> UC
+    ADP --> DB
+    CTRL ==>|"llamada en ejecución"| ASP
+    ASP ==>|"llamada en ejecución"| UC
     UC --> PORT
-    ADP -. implementa .-> PORT
+    ADP -. "implementa (DIP)" .-> PORT
     UC --> ENT
     UC --> SRV
     SRV --> ENT
@@ -40,7 +41,7 @@ flowchart TB
         K3["Capa 3 · Adaptadores"]:::c3
         K4["Capa 4 · Frameworks"]:::c4
         KP(["Puerto (interfaz)"]):::port
-        KA["→ depende de · ⇢ implementa"]:::note
+        KA["==> llamada en ejecución · --> depende de · ⇢ implementa"]:::note
     end
 
     classDef c1 fill:#FDE2B5,stroke:#B26A00,color:#3A2300

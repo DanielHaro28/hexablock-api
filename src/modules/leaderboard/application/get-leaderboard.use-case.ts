@@ -1,10 +1,14 @@
 import type { UseCase } from '../../../common/application/use-case.js';
 import { NotFoundError } from '../../../common/domain/domain-error.js';
 import type { ILevelCatalog } from '../../levels/application/level-catalog.js';
-import type { LeaderboardEntry } from '../domain/ranking-policies.js';
 import type { RankingPolicyRegistry } from '../domain/ranking-policy-registry.js';
 import type { IBestAttemptReader } from './best-attempt-reader.js';
 import type { LeaderboardPage, LeaderboardQuery } from './get-leaderboard-page.use-case.js';
+import {
+  type LeaderboardEntry,
+  resolveRankingPolicy,
+  toLeaderboardEntry,
+} from './leaderboard-entry.js';
 
 export interface GetLeaderboardInput extends LeaderboardQuery {
   /** The user of a valid token, if one came. Only used for `me`; never from the URL or the query (SEC-API-01). */
@@ -37,7 +41,7 @@ export class GetLeaderboardUseCase implements UseCase<GetLeaderboardInput, Leade
   ) {}
 
   async execute(input: GetLeaderboardInput): Promise<Leaderboard> {
-    const policy = this.rankings.policyFor(input.gameId, input.levelId);
+    const policy = resolveRankingPolicy(this.rankings, input.gameId, input.levelId);
     if (input.levelId !== null) await this.checkLevelExists(input);
 
     // The query is built again without the user, so the cache keeps one page for everyone
@@ -54,7 +58,10 @@ export class GetLeaderboardUseCase implements UseCase<GetLeaderboardInput, Leade
     const own = await this.reader.positionOf(query, policy, input.userId);
     return {
       ...page,
-      me: own === null ? null : policy.toEntry(own.rank, own.displayName, own.result),
+      me:
+        own === null
+          ? null
+          : toLeaderboardEntry(policy.fields, own.rank, own.displayName, own.result),
     };
   }
 

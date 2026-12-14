@@ -1,4 +1,5 @@
 import type { IClock } from '../../../common/application/clock.js';
+import { toFieldErrors } from '../../../common/application/json-pointer.js';
 import type { UseCase } from '../../../common/application/use-case.js';
 import { ImplausibleResultError, ValidationError } from '../../../common/domain/domain-error.js';
 import type { ILevelCatalog } from '../../levels/application/level-catalog.js';
@@ -21,6 +22,9 @@ export interface SyncProgressInput {
   /** The body as it arrived: it is validated here, not trusted. */
   readonly body: unknown;
 }
+
+/** The consolidated progress returned by `SyncProgressUseCase` (application contract). */
+export type SyncProgressOutput = GameProgress;
 
 /** The sections of a progress, to see what a request sent. */
 type Sections = Readonly<Record<string, Section>>;
@@ -63,9 +67,13 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     if (!this.plausibility.isPlausible(input.gameId, sent.sections, this.clock.now())) {
       throw new ImplausibleResultError();
     }
-    await this.checkLevelsExist(input.gameId, variant, sent.sections);
+    const rankedErrors = RankedResults.inconsistentResults(variant, sent.sections);
+    if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
+    const levelIds = levelIdsOf(sent.sections);
+    await this.checkLevelsExist(input.gameId, variant, sent.sections, levelIds);
 
     return this.transactions.run(async (unit) => {
+      await unit.lockLevels(levelIds);
       const stored = (await unit.lockProgress(input.userId, input.gameId)) ?? {
         gameId: input.gameId,
         sections: {},
@@ -91,8 +99,8 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     const shapeErrors = this.schema.checkGameProgress(sent);
     if (shapeErrors.length > 0) throw new ValidationError(shapeErrors);
 
-    const rankedErrors = RankedResults.levelsNotCompleted(sent.sections);
-    if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
+    const rankedIssues = RankedResults.levelsNotCompleted(sent.sections);
+    if (rankedIssues.length > 0) throw new ValidationError(toFieldErrors(rankedIssues));
     return sent;
   }
 
@@ -101,14 +109,11 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     gameId: GameId,
     variant: IProgressVariantStrategy,
     sections: Sections,
+    ids: readonly string[],
   ): Promise<void> {
-    const ids = new Set<string>();
-    for (const section of Object.values(sections)) {
-      if (section.kind === 'levels') Object.keys(section.levels).forEach((id) => ids.add(id));
-    }
-    if (ids.size === 0) return;
+    if (ids.length === 0) return;
 
-    const published = await this.catalog.findByIds([...ids]);
+    const published = await this.catalog.findByIds(ids);
     for (const [topology, section] of Object.entries(sections)) {
       if (section.kind !== 'levels') continue;
       for (const id of Object.keys(section.levels)) {
@@ -121,6 +126,15 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
       }
     }
   }
+}
+
+/** Unique level ids across all `levels` sections of a progress payload. */
+function levelIdsOf(sections: Sections): string[] {
+  const ids = new Set<string>();
+  for (const section of Object.values(sections)) {
+    if (section.kind === 'levels') Object.keys(section.levels).forEach((id) => ids.add(id));
+  }
+  return [...ids];
 }
 
 /**
@@ -189,7 +203,7 @@ function bestAttemptsOf(
   return records;
 }
 
-/** The columns of `best_attempts` of a result: the ones its variant fills, and the instant (ARQ-04-API §2). */
+/** The columns of `best_attempts` of a result: the variant metrics, and the instant (ARQ-04-API §2). */
 function columnsOf(variant: IProgressVariantStrategy, result: VariantResult): ResultColumns {
-  return { ...variant.toBestAttemptColumns(result), achievedAt: result.achievedAt };
+  return { ...variant.metricsOf(result), achievedAt: result.achievedAt };
 }

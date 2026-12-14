@@ -1,4 +1,3 @@
-import { ValidationError } from '../../../common/domain/domain-error.js';
 import type { GameId } from '../../progress/domain/progress.js';
 import {
   EndlessRanking,
@@ -62,6 +61,14 @@ export function rankingVariantStrategies(): RankingVariantStrategies {
  * variant: `GetLeaderboardUseCase` and `GetLeaderboardPageUseCase` ask it for the policy of a request and for the
  * traits of a variant, so a new variant is one more entry and none of them changes.
  */
+/** Raised by the domain when a level ranking is requested for a variant without levels. */
+export class LevelRankingNotAllowedError extends Error {
+  constructor(gameId: GameId) {
+    super(`The variant ${gameId} has no ranking by level`);
+    this.name = 'LevelRankingNotAllowedError';
+  }
+}
+
 export class RankingPolicyRegistry {
   constructor(private readonly strategies: RankingVariantStrategies) {}
 
@@ -85,7 +92,7 @@ export class RankingPolicyRegistry {
     const variant = this.for(gameId);
     if (levelId === null) return variant.global;
     if (variant.level === undefined) {
-      throw new ValidationError([{ pointer: '/levelId', code: 'not-allowed' }]);
+      throw new LevelRankingNotAllowedError(gameId);
     }
     return variant.level;
   }

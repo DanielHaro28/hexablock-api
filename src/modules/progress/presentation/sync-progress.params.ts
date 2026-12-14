@@ -1,5 +1,5 @@
 import { IsIn } from 'class-validator';
-import { GAME_IDS, type GameId } from '../domain/progress.js';
+import { GAME_IDS, type GameId } from '../application/progress-options.js';
 
 /**
  * The path of `PUT /v1/me/progress/{gameId}` (`GameIdPath` of the contract). A variant that is not in the closed

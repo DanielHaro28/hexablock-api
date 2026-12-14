@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-11-25 (IA-85)
+> **Última actualización:** 2026-12-13 (IA-325)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1033,6 +1033,50 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | El usuario aprobó el plan (incluido el PR pareado en `hexablock-app` para `SECURITY-BASELINE.md`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda verificar el preflight en vivo tras desplegar en EC2. |
 | Lecciones | Las pruebas unitarias detectaron que el mensaje de error de `CORS_ALLOWED_ORIGINS` contenía el ejemplo literal `http://localhost`, haciendo fallar la aserción de no reflejar el valor inválido (CWE-209); se reescribió en términos genéricos. La revisión de arquitectura señaló el alias duplicado `RuntimeEnv` / `NodeEnv`, que se unificó en `app-config.ts`. |
 
+### IA-325 · Diagramas D2 de la API — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Codex (GPT-6) |
+| Prompt | Documentar las cuatro capas como en APP, con un diagrama ampliable de clases y miembros y otro de arquitectura con las clases y las dependencias externas. Separar las líneas, agilizar el visor y disponer las capas en círculos concéntricos con una caja por clase. |
+| Resultado | Generador a partir de TypeScript, fuentes D2, SVG y visor local en `docs/diagrams/d2/`, con enlaces desde el README. |
+| Modificaciones del equipo | Pendiente de revisión. |
+| Lecciones | Las conexiones externas se mantienen a mano. El visor agrupa los cambios de zoom por fotograma. El trazado ELK y la selección de conexiones evitan cruces en el diagrama de clases. |
+
+### IA-329 · Descarga concurrente de niveles y preservación de recompensas al actualizar el catálogo (#119) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium), con subagentes de pruebas, revisión de arquitectura y revisión de seguridad |
+| Prompt | «Implementar story #119, como el skill, los sub agentes de seguridad y arquitectura de modelo hydrogen medium, tambien el de las pruebas hydrogen, me asignas el issue. recuerda DRY, SOLID.» y «B, ok» |
+| Resultado | Issue `hexablock-api#119` asignado a `@DanielHaro28`, rama `fix/119-concurrent-levels-and-rewards`. Migración `20261213220000_concurrent_level_cursor_and_entitlements` en `prisma/schema.prisma` (`levels.change_xid` tipo `xid8` con trigger `BEFORE UPDATE` y tabla `user_level_entitlements`). En `levels`: cursor compuesto `(change_xid, change_seq)` retrocompatible con cursores legados (`level-cursor.ts`), filtrado por `change_xid < pg_snapshot_xmin(pg_current_snapshot())` en `PrismaLevelRepository.listChangedAfter`, helper `level-variant-fields.ts` reutilizado por `PrismaLevelCatalog` y snapshot atómico de derechos previos en `PrismaLevelRepository.update` (cubre API y semilla). En `progress`: bloqueo compartido `FOR SHARE` por nivel (`lockLevels`) en `SyncProgressUseCase` / `PrismaTransactionRunner` para serializar la captura de derechos frente a actualizaciones concurrentes del catálogo. En `wallet`: puerto `IRewardSnapshotReader`, adaptador `PrismaRewardSnapshotReader` con transacción `REPEATABLE READ`, integración en `WalletCalculator` y `rewardOf` para conservar el máximo de campos económicos positivos y logros (`orders`). Pruebas TDD: `test/unit/modules/levels/level-cursor.spec.ts`, `test/unit/modules/wallet/reward-policy.spec.ts`, `test/integration/levels/prisma-level-repository.spec.ts` (concurrencia con dos conexiones en orden inverso), `test/integration/wallet/catalog-reward-concurrency.spec.ts` (concurrencia sync/catálogo y lectura `REPEATABLE READ`) y `test/e2e/catalog-rewards.spec.ts` (cambios de metas y orden por API y semilla). Documentación en `docs/architecture/ARQ-04-API-DATOS.md` (incluyendo procedimiento de resincronización) y `docs/requirements/05-TRAZABILIDAD.md`. |
+| Modificaciones del equipo | El usuario eligió la opción B (conservar derechos adquiridos por perfil en `user_level_entitlements` en lugar de congelar campos económicos publicados) y aprobó el plan de implementación. @DanielHaro28 revisó las pruebas escritas por la IA (D-59). |
+| Lecciones | Al correr `npm test` en TDD se detectó que la prueba unitaria generada por el subagente usaba `2^63` como límite superior de `xid8`, cuando `xid8` en PostgreSQL es un entero sin signo de 64 bits (`2^64 - 1`); se corrigió la aserción. La revisión de arquitectura detectó que `ARQ-04-API-DATOS.md` aún describía `PUT /v1/levels/{id}` sin `SELECT ... FOR UPDATE` y omitía `levelEntitlements` en `User`; se actualizó antes del PR. La revisión del PR #123 detectó además sección `'any'` inválida en el progreso de `catalog-rewards.spec.ts` (debía omitirse para usar `'hex'`), falta de bloqueo compartido `FOR SHARE` sobre `levels` durante `SyncProgressUseCase` y lectura no atómica de `entitlements` + `levels` en `WalletCalculator`; se corrigieron los tres puntos y se añadieron pruebas de integración de concurrencia. |
+
+### IA-330 · Coherencia de ranking, límites int32/lote de progreso y gastos de cuentas eliminadas (#120) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium), con subagentes de pruebas, revisión de arquitectura y revisión de seguridad (Gemini Flash) |
+| Prompt | «Implementar story #120, como el skill, los sub agentes de seguridad y arquitectura de modelo hydrogen medium, tambien el de las pruebas hydrogen, me asignas el issue. recuerda DRY, SOLID.» y «Ok» |
+| Resultado | Issue `hexablock-api#120` asignado, rama `fix/120-progress-ranking-wallet-limits`. Contratos (`docs/contracts/schemas/level.schema.json`, `progress.schema.json`): cotas `int32` (`2147483647`) en `version`, `starThresholds`, `score`, `timeMs` y `moves`, y separación del límite de lote (`batchLevelsLimit`, 1 000 por sección en `progressUpdate`) del histórico (`gameProgress`/`allProgress`). Dominio y aplicación (`src/modules/progress/`): comparador único `src/modules/progress/domain/result-comparison.ts` compartido entre `ProgressConsolidator` y `RankedResults.inconsistentResults`, `MAX_INT32` en `progress-variant-strategy.ts` y validación en `SyncProgressUseCase` antes de la transacción. Cartera (`src/modules/wallet/infrastructure/prisma-spend-transaction-runner.ts`): `lockUser` verifica fila existente y lanza `UnauthorizedError(true)` (401 `invalid_token`). Pruebas TDD en `test/unit/`, `test/integration/wallet/` y `test/e2e/` (`progress-sync`, `progress-read`, `level-admin`, `wallet`). |
+| Modificaciones del equipo | El usuario aprobó el plan (opción A de `batchLevelsLimit` y preparar el cambio de contrato aquí para luego emparejarlo con `hexablock-app`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda pendiente la ejecución de integración/E2E contra PostgreSQL en CI (no había Docker/PostgreSQL local). |
+| Lecciones | Ejecutar `RankedResults.inconsistentResults` antes de `PlausibilityPolicy` ocultaba `ImplausibleResultError` cuando un resultado `ranked` superaba simultáneamente el tope de la variante y el récord general; se ordenó después de `isPlausible` y antes del catálogo y la transacción. Las revisiones de seguridad y arquitectura señalaron usar `Object.hasOwn` en `RankedResults` y proteger `Date.parse` contra `NaN` en `result-comparison.ts`, ambos aplicados. |
+
+### IA-331 · Clean Architecture: corregir saltos de capa en tienda y semilla, desacoplar dominio y reforzar límites en CI (api #121) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium), con subagentes `architecture-reviewer`, `security-reviewer` y revisor de pruebas (`tests.md`) |
+| Prompt | «Implementar story #121, como el skill, los sub agentes de seguridad y arquitectura de modelo hydrogen medium, tambien el de las pruebas hydrogen, me asignas el issue. recuerda DRY, SOLID.» y «Ya el PR de 119 esta ahi coordina.» |
+| Resultado | Issue `hexablock-api#121` asignado a `@DanielHaro28`, rama `refactor/121-clean-architecture-boundaries` desde `main` (`5c1d0f4`). **Tienda y economía:** invariantes puras RN-TND-04 en `validateShopCatalog` (`wallet/domain/shop.ts`), puerto `IEconomyFileReader` y coordinador `LoadEconomyUseCase` en `application/`, mappers JSON (`economy-json-mapper.ts`, `shop-json-mapper.ts`) y `FileEconomySource` en `infrastructure/`, cableado en `WalletModule`. **Semilla:** `SeedConsoleAdapter` en `levels/presentation/` invoca `PUBLISH_BUNDLED_LEVELS` decorado y `src/seed.ts` conserva solo el ciclo de vida. **Aislamiento:** `ILevelCursorCodec` / `Base64LevelCursorCodec` (aísla `Buffer` y `bigint` de `LevelCursor`); `IPasswordHasher.verifyDummy` / `Argon2PasswordHasher` (aísla `node:crypto` de `LoginUseCase`). **Presentación y contratos:** opciones y salidas expuestas desde `application/` (`level-options.ts`, `progress-options.ts`, `leaderboard-options.ts`, `SyncProgressOutput`, `Role` en `token-verifier.ts`) y eliminación de topologías duplicadas en `list-levels.query.ts`. **Desacoplamiento y DRY/SOLID:** `IProgressVariantStrategy.metricsOf` (`ResultMetrics` sin columnas SQL), `toLeaderboardEntry` en `leaderboard/application/leaderboard-entry.ts`, `RANKING_TIE_BREAKERS` compartido entre `CriteriaRanking.compare` y `PrismaBestAttemptReader`, y `DomainIssue` (sin JSON Pointers en dominio) convertido con `toFieldErrors` (`src/common/application/json-pointer.ts`). **CI y documentación:** reglas ampliadas en `eslint.config.js` (`node:*`/`Buffer` en dominio, `@nestjs/*`/`node:*` en aplicación, Prisma/repositorios/dominio de módulo en presentación), `docs/diagrams/capas.mmd` y `docs/architecture/ARQ-03-API-DETALLE.md`. **Pruebas:** `eslint-boundaries.spec.ts` (pruebas negativas), `EconomyLoaderTestApi` + `load-economy.use-case.spec.ts`, `SeedConsoleTestApi` + `seed-console.adapter.spec.ts`, caso de desempate en `prisma-best-attempt-reader.spec.ts` y aserción de `/levelId` `not-allowed` en `get-leaderboard.use-case.spec.ts`. |
+| Modificaciones del equipo | `@DanielHaro28` pidió coordinar con el PR abierto de `#119` (`PR #123`), revisó las pruebas escritas por la IA (D-59) e indicó 1 hora real (D-169). En revisión del PR `#126`, se endurecieron las reglas de presentación en `eslint.config.js` (rutas relativas a `domain/` manteniendo la excepción D-22 de `common/domain/domain-error.js`, puertos y tokens de repositorio), se desacopló `LevelsController` reexportando `LevelDocument` en `upsert-level.use-case.ts`, se añadieron 3 pruebas negativas en `eslint-boundaries.spec.ts`, se corrigió la flecha `ADP --> DB` en `docs/diagrams/capas.mmd` y se regeneró `docs/diagrams/capas.png`. |
+| Lecciones | En `eslint.config.js`, incluir `'domain'` desde `builtinModules` de Node bloqueaba por coincidencia de patrón todas las rutas `**/domain/**`; se listaron los built-ins sin `'domain'` más `'node:*'`. Además, `ESLint.lintText` con `projectService` requiere rutas de archivos existentes en `tsconfig.json` para ejecutar las reglas de imports/globals. |
+
 ### IA-332 · Panel web de solo lectura para logs y datos del juego (#125) — compartido
 
 | Campo | Contenido |
@@ -1084,6 +1128,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | `check-traceability.js` buscaba `describe(` en todo el texto de los `.spec.ts` y los *fixtures* de su propia prueba usaban IDs reales (`E-COM-2`, `SEC-API-01`, etc.), creando un falso positivo permanente (IA-157) | Revisión de arquitectura y seguridad antes del PR | Se ancló `DESCRIBE_CALL_RE` al inicio de línea, se cambiaron los *fixtures* a IDs sintéticos (`E-TST-*`, `SEC-*-9*`) y se añadió prueba contra falsos positivos en comentarios y cadenas |
 | La IA escribió el código de ECO-01 antes que sus pruebas, al revés de `/implement-story` §3 | La IA lo advirtió al correr las pruebas (IA-260) | Tres mutaciones del código para confirmar que las pruebas fallan por la razón esperada; las siguientes historias empiezan por las pruebas |
 | E-ECO-2 usaba, con el perfil de E-ECO-1, una Bomba pagando su precio, aunque ese perfil tiene la Bomba del logro de Lines y RN-POD-11 gasta primero el inventario | La prueba de E-ECO-1 con el `economy.json` real (IA-262) | E-ECO-2 usa dos Bombas, la del regalo y una pagada: los números no cambian |
+| `SeedConsoleAdapter` usó `ILogger.log`/`error` (que solo existen en `Logger` de NestJS) y `seed-console.adapter.spec.ts` instanció el adaptador directo incumpliendo D-231 | `npm run build` y el subagente revisor de pruebas (IA-331) | Se introdujo `SeedConsoleOutput` con `new Logger('Seed')` por defecto en `SeedConsoleAdapter` y se extrajo `SeedConsoleTestApi` en `test/support/api/` |
 | `admin-query.dto.ts` y `admin-panel.html.ts` listaban `hexa-match` y `triangle` en lugar de `hexa-merge`, `tri`, `cube` y `any` del contrato (IA-332) | Revisión de arquitectura contra `docs/contracts/schemas/common.schema.json` | Se alinearon `GAME_IDS`, `TOPOLOGIES`, `LEVEL_TOPOLOGIES` y los `<select>` del panel con el contrato |
 
 ### 4.3 Reflexión del equipo
