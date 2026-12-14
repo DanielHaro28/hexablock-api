@@ -1107,7 +1107,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Herramienta | Codex (GPT-6) |
 | Prompt | Permitir dependencias 3 → 1 solo para mappers y repositorios. Corregir el código, ESLint y los diagramas. |
 | Resultado | Política de acceso en Aplicación, contratos de errores, operaciones transaccionales en repositorios y validación común en ESLint y D2. |
-| Modificaciones del equipo | Pendiente de revisión de código y pruebas por el equipo (D-59). |
+| Modificaciones del equipo | @DanielHaro28 revisó el código, la lista de excepciones y las pruebas escritas por la IA (D-59), e indicó 1 hora real (D-169). Se actualizó la rama con main (#131 y #132) y se verificó el CI completo en verde antes de fusionar el PR #130. |
 | Lecciones | Modelar los mappers y los tipos de salida permite distinguir dependencias directas de transitivas. |
 
 ## 4. Evaluación crítica
