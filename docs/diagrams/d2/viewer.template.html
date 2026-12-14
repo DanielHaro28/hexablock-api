@@ -111,8 +111,18 @@
       stroke-width: 3px !important;
       stroke: #bd5200 !important;
     }
+    svg.arch path.related {
+      stroke-width: 4.5px !important;
+    }
     path.muted {
       opacity: 0.2;
+    }
+    path.extra {
+      fill: none;
+      stroke: #bd5200;
+      stroke-width: 3.5px;
+      stroke-dasharray: 12 8;
+      opacity: 0.85;
     }
     [data-ref] {
       cursor: pointer;
@@ -214,11 +224,85 @@
       const to = idTo.replace('ref_' + from + '_', '');
       paths.push({ from, to, path });
     }
+    arch.classList.add('arch');
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const activeTip = document.createElementNS(svgNS, 'marker');
+    activeTip.setAttribute('id', 'tip-active');
+    activeTip.setAttribute('markerWidth', '5');
+    activeTip.setAttribute('markerHeight', '5');
+    activeTip.setAttribute('refX', '5');
+    activeTip.setAttribute('refY', '2.5');
+    activeTip.setAttribute('orient', 'auto');
+    const activeTipPath = document.createElementNS(svgNS, 'path');
+    activeTipPath.setAttribute('d', 'M0 0L5 2.5L0 5Z');
+    activeTipPath.setAttribute('fill', '#bd5200');
+    activeTip.append(activeTipPath);
+    arch.querySelector('defs')?.append(activeTip);
+    const archOverlay = document.createElementNS(svgNS, 'g');
+    archOverlay.setAttribute('pointer-events', 'none');
+    arch.append(archOverlay);
+    const archPaths = [...arch.querySelectorAll('path[data-from]')].map((path) => ({
+      from: path.dataset.from,
+      to: path.dataset.to,
+      path,
+    }));
+    const archStaticSet = new Set(archPaths.map(({ from, to }) => `${from}>${to}`));
+    function borderPoint(box, tx, ty) {
+      const cx = box.x + box.w / 2,
+        cy = box.y + box.h / 2;
+      const dx = tx - cx,
+        dy = ty - cy;
+      if (!dx && !dy) return [cx, cy];
+      const t = Math.min(
+        dx ? box.w / 2 / Math.abs(dx) : Infinity,
+        dy ? box.h / 2 / Math.abs(dy) : Infinity,
+      );
+      return [cx + dx * t, cy + dy * t];
+    }
+    function highlightArch(name) {
+      archOverlay.replaceChildren();
+      for (const { from, to, path } of archPaths) {
+        const hit = !!name && (name === from || name === to);
+        path.classList.toggle('related', hit);
+        path.classList.toggle('muted', !!name && !hit);
+        path.setAttribute('marker-end', hit ? 'url(#tip-active)' : 'url(#tip)');
+      }
+      if (!name) return;
+      const extras = graph.filter(
+        ([from, to]) => (from === name || to === name) && !archStaticSet.has(`${from}>${to}`),
+      );
+      extras.forEach(([from, to], idx) => {
+        const a = areas.get(from),
+          b = areas.get(to);
+        if (!a || !b) return;
+        const acx = a.x + a.w / 2,
+          acy = a.y + a.h / 2;
+        const bcx = b.x + b.w / 2,
+          bcy = b.y + b.h / 2;
+        const dx = bcx - acx,
+          dy = bcy - acy;
+        const len = Math.hypot(dx, dy) || 1;
+        const bow = (idx % 2 ? 1 : -1) * Math.min(180, Math.max(45, len * 0.12));
+        const mx = (acx + bcx) / 2 - (dy / len) * bow;
+        const my = (acy + bcy) / 2 + (dx / len) * bow;
+        const [sx, sy] = borderPoint(a, mx, my);
+        const [ex, ey] = borderPoint(b, mx, my);
+        const p = document.createElementNS(svgNS, 'path');
+        p.setAttribute('class', 'extra');
+        p.setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+        p.setAttribute('marker-end', 'url(#tip-active)');
+        const title = document.createElementNS(svgNS, 'title');
+        title.textContent = `${from} usa ${to}`;
+        p.append(title);
+        archOverlay.append(p);
+      });
+    }
     function highlight(name) {
       for (const { from, to, path } of paths) {
         path.classList.toggle('related', name === from || name === to);
         path.classList.toggle('muted', !!name && name !== from && name !== to);
       }
+      highlightArch(name);
     }
     for (const g of arch.querySelectorAll('[data-name]')) {
       const { e, f } = g.transform.baseVal.getItem(0).matrix;
@@ -338,6 +422,7 @@
       sidebar.hidden = false;
       const links = view === arch ? graph : classGraph;
       if (view === detail) highlight(name);
+      else highlightArch(name);
       if (visits.at(-1) !== name) visits.push(name);
       {
         const add = (tag, label) => {
@@ -384,7 +469,11 @@
       );
       x = box.x - Math.max(20, (bounds.width - box.w * scale) / 2) / scale;
       y = box.y + box.h / 2 - bounds.height / (2 * scale);
-      $('footer').textContent = name + (view === detail ? ' · ' + uml : '');
+      $('footer').textContent =
+        name +
+        (view === detail
+          ? ' · ' + uml
+          : ' · Línea continua: flujo principal · Discontinua: conexiones adicionales');
       schedule();
     }
     $('#query').onchange = find;

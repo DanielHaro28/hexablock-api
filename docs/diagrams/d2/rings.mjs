@@ -312,6 +312,12 @@ export function renderArchitecture(classes, checker, layers, boundaries) {
     ],
     1,
   );
+  fan(
+    'AdminPaginationQueryDto',
+    ['AdminLevelsQueryDto', 'AdminSpendsQueryDto', 'AdminUsersQueryDto'],
+    -1,
+    true,
+  );
   connect('AdminLeaderboardQueryDto', 'AdminPaginationQueryDto');
   connect('ConflictError', 'DomainError');
   connect('ForbiddenError', 'DomainError');
@@ -335,7 +341,21 @@ export function renderArchitecture(classes, checker, layers, boundaries) {
     1,
     true,
   );
-  connect('RankingPolicyRegistry', 'LevelRankingNotAllowedError', -36, 8);
+  [
+    ['EndlessRanking', -14, -12],
+    ['FitLevelRanking', -24, -6],
+    ['LevelRankingNotAllowedError', -34, 0],
+    ['LevelsGlobalRanking', -44, 6],
+    ['SortLevelRanking', -54, 12],
+  ].forEach(([target, lane, outlet]) => connect('RankingPolicyRegistry', target, lane, outlet, 0));
+  connect('PlausibilityPolicy', 'ProgressVariantRegistry');
+  connect('ProgressConsolidator', 'ProgressVariantRegistry', -28, 0, -11);
+  connect('ProgressConsolidator', 'GameProgress', -91, -10, -11);
+  connect('LevelValidator', 'ILevelSchemaChecker');
+  connect('PublishBundledLevelsUseCase', 'IBundledLevelSource');
+  connect('GetProgressUseCase', 'IProgressRepository', -28, 0, -11);
+  connect('RegisterUserUseCase', 'IPasswordHasher');
+  fan('LoginUseCase', ['IPasswordHasher', 'ITokenIssuer'], 1);
   fan('LevelVariantRegistry', ['FitLevelVariantStrategy', 'SortLevelVariantStrategy'], 1);
   fan(
     'ProgressVariantRegistry',
@@ -370,7 +390,6 @@ export function renderArchitecture(classes, checker, layers, boundaries) {
   connect('AjvProgressSchemaChecker', 'ContractSchemaValidator', 0, -12, 0, [1600]);
   connect('AppModule', 'AspectsModule');
   connect('AppModule', 'PrismaModule', 62, -13);
-  connect('RankingPolicyRegistry', 'EndlessRanking', -17, 16);
   connect('RecordSpendsUseCase', 'IEconomySource', -32, 12, 11);
   connect('PublishBundledLevelsUseCase', 'LevelValidator', 26, 0, 12);
   const linked = new Set([...visible].flatMap(([a, b]) => [a, b]));

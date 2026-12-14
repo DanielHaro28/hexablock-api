@@ -62,7 +62,7 @@ function typeOf(n) {
 
 const items = [];
 for (const file of program.getSourceFiles()) {
-  const path = relative(resolve(root, 'src'), file.fileName);
+  const path = relative(resolve(root, 'src'), file.fileName).replaceAll('\\', '/');
   if (path.startsWith('..') || path.startsWith('prisma/generated/') || file.isDeclarationFile)
     continue;
   const layer = path.includes('/domain/')
