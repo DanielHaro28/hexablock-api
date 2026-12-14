@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { EconomyConfig } from '../../../src/modules/wallet/domain/economy.js';
-import { parseEconomyConfig } from '../../../src/modules/wallet/domain/economy-json.js';
+import { mapEconomyConfig } from '../../../src/modules/wallet/infrastructure/economy-json-mapper.js';
 import type { Earnings, RewardLevel } from '../../../src/modules/wallet/domain/reward-policy.js';
 import type { GameProgress } from '../../../src/modules/progress/domain/progress.js';
 import { ProgressMother } from './progress.mother.js';
@@ -29,7 +29,7 @@ export class EconomyMother {
 
   /** The real configuration, read from `prisma/seed/economy/economy.json`. */
   static config(): EconomyConfig {
-    return parseEconomyConfig(EconomyMother.json());
+    return mapEconomyConfig(EconomyMother.json());
   }
 
   /** The parsed JSON of the real file, with the top-level values `changes` names. */

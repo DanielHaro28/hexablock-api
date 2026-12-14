@@ -1,5 +1,7 @@
 import type { Role } from '../../users/domain/user.js';
 
+export type { Role };
+
 /** Who is calling, as the signed token says. The user id always comes from here, never from the request (SEC-API-01). */
 export interface AuthenticatedUser {
   readonly userId: string;

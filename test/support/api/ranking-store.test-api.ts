@@ -185,6 +185,13 @@ export class RankingStoreTestApi {
     expect(JSON.stringify(this.page)).not.toContain('@example.com');
   }
 
+  /** The own position matches the rank that the last read page gave to `name`. */
+  thenTheOwnPositionMatchesThePageRank(name: string): void {
+    const pageRow = this.rows().find((row) => row.displayName === name);
+    expect(pageRow).toBeDefined();
+    expect(this.own?.rank).toBe(pageRow?.rank);
+  }
+
   private rows(): RankedRow[] {
     return this.page?.rows ?? [];
   }

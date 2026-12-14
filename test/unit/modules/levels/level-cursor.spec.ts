@@ -3,8 +3,11 @@ import {
   LevelCursor,
   type LevelCursorPosition,
 } from '../../../../src/modules/levels/domain/level-cursor.js';
+import { Base64LevelCursorCodec } from '../../../../src/modules/levels/infrastructure/base64-level-cursor-codec.js';
 
 describe('RN-COM-77 · cursor of the level download (D-48)', () => {
+  const codec = new Base64LevelCursorCodec();
+
   it('should_start_from_zero_xid_and_zero_seq_when_there_is_no_cursor', () => {
     // Act + Assert
     expect(LevelCursor.START).toEqual({ xid: 0n, seq: 0n });
@@ -12,7 +15,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
 
   it('should_encode_xid_and_seq_as_base64url_when_both_are_given', () => {
     // Act
-    const cursor = LevelCursor.encode({ xid: 100n, seq: 12n });
+    const cursor = codec.encode({ xid: 100n, seq: 12n });
 
     // Assert
     expect(cursor).toBe(Buffer.from('100:12').toString('base64url'));
@@ -28,7 +31,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
     { xid: null, seq: 12n },
   ])('should_decode_to_the_same_position_when_it_was_encoded (%p)', (position) => {
     // Act
-    const decoded = LevelCursor.decode(LevelCursor.encode(position));
+    const decoded = codec.decode(codec.encode(position));
 
     // Assert
     expect(decoded).toEqual(position);
@@ -39,7 +42,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
     const legacy = Buffer.from('12').toString('base64url');
 
     // Act
-    const decoded = LevelCursor.decode(legacy);
+    const decoded = codec.decode(legacy);
 
     // Assert
     expect(decoded).toEqual({ xid: null, seq: 12n });
@@ -78,7 +81,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
     ['another spelling of the same bytes', 'MTJ'],
   ])('should_not_decode_when_the_cursor_is_%s', (_label, cursor) => {
     // Act
-    const decoded = LevelCursor.decode(cursor);
+    const decoded = codec.decode(cursor);
 
     // Assert
     expect(decoded).toBeUndefined();

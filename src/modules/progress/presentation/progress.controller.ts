@@ -3,8 +3,10 @@ import type { UseCase } from '../../../common/application/use-case.js';
 import type { AuthenticatedUser } from '../../auth/application/token-verifier.js';
 import { CurrentUser } from '../../auth/presentation/current-user.decorator.js';
 import type { AllProgress, GetProgressInput } from '../application/get-progress.use-case.js';
-import type { SyncProgressInput } from '../application/sync-progress.use-case.js';
-import type { GameProgress } from '../domain/progress.js';
+import type {
+  SyncProgressInput,
+  SyncProgressOutput,
+} from '../application/sync-progress.use-case.js';
 import { GET_PROGRESS, SYNC_PROGRESS } from '../progress.tokens.js';
 import { SyncProgressParams } from './sync-progress.params.js';
 
@@ -17,7 +19,8 @@ import { SyncProgressParams } from './sync-progress.params.js';
 export class ProgressController {
   constructor(
     @Inject(GET_PROGRESS) private readonly getProgress: UseCase<GetProgressInput, AllProgress>,
-    @Inject(SYNC_PROGRESS) private readonly syncProgress: UseCase<SyncProgressInput, GameProgress>,
+    @Inject(SYNC_PROGRESS)
+    private readonly syncProgress: UseCase<SyncProgressInput, SyncProgressOutput>,
   ) {}
 
   /** The progress of every variant and topology of the caller (RN-COM-90). */
@@ -35,7 +38,7 @@ export class ProgressController {
     @CurrentUser() user: AuthenticatedUser,
     @Param() params: SyncProgressParams,
     @Body() body: unknown,
-  ): Promise<GameProgress> {
+  ): Promise<SyncProgressOutput> {
     return this.syncProgress.execute({ userId: user.userId, gameId: params.gameId, body });
   }
 }

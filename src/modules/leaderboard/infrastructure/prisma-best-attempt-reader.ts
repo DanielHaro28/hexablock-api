@@ -6,7 +6,12 @@ import type {
   RankedRow,
   RankingScope,
 } from '../application/best-attempt-reader.js';
-import type { IRankingPolicy, RankedField } from '../domain/ranking-policies.js';
+import {
+  type IRankingPolicy,
+  RANKING_TIE_BREAKERS,
+  type RankedField,
+  type TieBreakerField,
+} from '../domain/ranking-policies.js';
 
 /**
  * The column of each value in the results of the query. It is the only text that goes into the SQL without being a
@@ -19,6 +24,11 @@ const COLUMNS: Readonly<Record<RankedField, string>> = {
   moves: 'moves',
   completedLevels: 'completed_levels',
   totalStars: 'total_stars',
+};
+
+const TIE_BREAKER_COLUMNS: Readonly<Record<TieBreakerField, string>> = {
+  achievedAt: 'achieved_at',
+  userId: 'user_id',
 };
 
 interface ResultRow {
@@ -121,8 +131,10 @@ function ranked(results: Prisma.Sql, policy: IRankingPolicy): Prisma.Sql {
       ({ field, direction }) =>
         `COALESCE(${COLUMNS[field]}, 0) ${direction === 'asc' ? 'ASC' : 'DESC'}`,
     ),
-    'achieved_at ASC',
-    'user_id ASC',
+    ...RANKING_TIE_BREAKERS.map(
+      ({ field, direction }) =>
+        `${TIE_BREAKER_COLUMNS[field]} ${direction === 'asc' ? 'ASC' : 'DESC'}`,
+    ),
   ].join(', ');
   return Prisma.sql`
     SELECT results.*, ROW_NUMBER() OVER (ORDER BY ${Prisma.raw(order)})::int AS rank

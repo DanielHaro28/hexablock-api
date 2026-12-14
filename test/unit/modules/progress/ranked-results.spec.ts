@@ -80,7 +80,7 @@ describe('RN-COM-116 · the results without powers of a section (D-278)', () => 
 
     // Assert
     expect(errors).toEqual([
-      { pointer: '/sections/hex/ranked/levels/fit-hex-009', code: 'rn-com-116' },
+      { path: ['sections', 'hex', 'ranked', 'levels', 'fit-hex-009'], code: 'rn-com-116' },
     ]);
   });
 

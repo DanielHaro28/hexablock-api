@@ -5,10 +5,8 @@ import {
   GetLeaderboardUseCase,
   type Leaderboard,
 } from '../../../src/modules/leaderboard/application/get-leaderboard.use-case.js';
-import type {
-  LeaderboardEntry,
-  RankingKind,
-} from '../../../src/modules/leaderboard/domain/ranking-policies.js';
+import type { LeaderboardEntry } from '../../../src/modules/leaderboard/application/leaderboard-entry.js';
+import type { RankingKind } from '../../../src/modules/leaderboard/domain/ranking-policies.js';
 import {
   type IRankingVariantStrategy,
   RankingPolicyRegistry,
@@ -140,5 +138,9 @@ export class LeaderboardTestApi {
 
   thenItIsRejectedWith(type: abstract new (...args: never[]) => Error): void {
     expect(this.error).toBeInstanceOf(type);
+  }
+
+  thenItRejectsTheField(pointer: string, code: string): void {
+    expect(this.error).toMatchObject({ errors: [{ pointer, code }] });
   }
 }

@@ -1,3 +1,5 @@
+import { MalformedFileError } from './malformed-file.error.js';
+
 /**
  * The shop catalog: what can be bought with honey (RN-TND-01 to 03). A port of the app's layer 2
  * (`hexa_application/lib/src/shop.dart`) over an identical copy of the same file (`prisma/seed/shop/catalog.json`).
@@ -116,5 +118,49 @@ export class ShopCatalog {
   inventoryKeyOf(id: string): string {
     const item = this.byIdMap.get(id);
     return item === undefined ? id : inventoryKey(item);
+  }
+}
+
+/** The languages every item names itself in (RN-TND-04). */
+const LANGUAGES = ['es', 'en'] as const;
+
+/** The units of a pack (RN-TND-04). */
+const PACK_UNITS = { min: 2, max: 10 } as const;
+
+/**
+ * Builds and validates a `ShopCatalog` against the domain invariants of RN-TND-04: unique ids, names in `es` and
+ * `en`, packs of 2 to 10 units, and powers sold individually by the catalog.
+ * @throws MalformedFileError if any invariant of RN-TND-04 is broken.
+ */
+export function validateShopCatalog(items: Iterable<ShopItem>): ShopCatalog {
+  const list = [...items];
+  try {
+    const catalog = new ShopCatalog(list);
+    for (const item of list) checkCatalogItemRules(item, catalog);
+    return catalog;
+  } catch (error) {
+    if (error instanceof RangeError) throw new MalformedFileError('catalog', error.message);
+    throw error;
+  }
+}
+
+function checkCatalogItemRules(item: ShopItem, catalog: ShopCatalog): void {
+  for (const language of LANGUAGES) {
+    if ((item.name[language] ?? '').trim() === '') {
+      throw new MalformedFileError('catalog', `${item.id} has no name in ${language}`);
+    }
+  }
+  if (item.kind !== 'pack') return;
+  if (item.units < PACK_UNITS.min || item.units > PACK_UNITS.max) {
+    throw new MalformedFileError(
+      'catalog',
+      `pack ${item.id} must have ${PACK_UNITS.min} to ${PACK_UNITS.max} units`,
+    );
+  }
+  if (catalog.priceOfPower(item.power as string) === null) {
+    throw new MalformedFileError(
+      'catalog',
+      `pack ${item.id} names a power the catalog does not sell`,
+    );
   }
 }
