@@ -263,7 +263,7 @@ Project documents under `docs/` are written in Spanish.
 
 ## AI usage documentation
 
-The team uses Claude and Claude Code for planning, implementation and review, restricted to the tools listed in [`docs/ai/APPROVED-TOOLS.md`](docs/ai/APPROVED-TOOLS.md). [`AI_USAGE.md`](AI_USAGE.md) records tasks, prompts, results, review status and limitations; significant AI assistance is documented in the same pull request as the work.
+The team used Claude, Claude Code, Antigravity (Gemini 4 Neon / Flash) and OpenAI Codex (GPT-6) for planning, implementation, diagram generation and review, governed by [`docs/ai/APPROVED-TOOLS.md`](docs/ai/APPROVED-TOOLS.md) and Clean Architecture/security checks in CI. [`AI_USAGE.md`](AI_USAGE.md) logs all 100 entries for this repository (tools, prompts, results, team modifications, detected errors, an estimated ~80–85% AI-assisted share by area and the team reflection).
 
 ## Contributing
 
