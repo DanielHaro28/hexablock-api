@@ -14,6 +14,13 @@ describe('TEC-05 · Swagger is generated from openapi.yaml', () => {
     expect(Object.keys(document.paths).sort()).toEqual(
       [
         '/health',
+        '/v1/admin/leaderboard',
+        '/v1/admin/levels',
+        '/v1/admin/logs',
+        '/v1/admin/overview',
+        '/v1/admin/spends',
+        '/v1/admin/users',
+        '/v1/admin/users/{userId}/progress',
         '/v1/auth/login',
         '/v1/auth/register',
         '/v1/leaderboard/{gameId}',

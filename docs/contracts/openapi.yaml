@@ -28,6 +28,7 @@ tags:
   - name: leaderboard
   - name: levels
   - name: wallet
+  - name: admin
 security: []
 
 paths:
@@ -381,6 +382,205 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /v1/admin/overview:
+    get:
+      tags: [admin]
+      operationId: getAdminOverview
+      summary: Read-only summary totals for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Overview totals.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOverviewResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/logs:
+    get:
+      tags: [admin]
+      operationId: getAdminLogs
+      summary: Recent in-memory API logs for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: level
+          in: query
+          required: false
+          schema: { type: string, enum: [error, warn, log, debug] }
+        - name: correlationId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '200':
+          description: Recent buffered log entries, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLogsResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/users:
+    get:
+      tags: [admin]
+      operationId: searchAdminUsers
+      summary: Search users by displayName or email (masked) for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Paginated read-only user summaries with masked email.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUsersPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/users/{userId}/progress:
+    get:
+      tags: [admin]
+      operationId: getAdminUserProgress
+      summary: Read-only progress and activity counts for one user (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: User summary and stored progress sections.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserProgressResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/spends:
+    get:
+      tags: [admin]
+      operationId: listAdminSpends
+      summary: Paginated read-only honey spend entries for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: kind
+          in: query
+          required: false
+          schema: { type: string, enum: [purchase, power] }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Paginated spend entries.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSpendsPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/levels:
+    get:
+      tags: [admin]
+      operationId: listAdminLevels
+      summary: Paginated read-only level metadata for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: gameId
+          in: query
+          required: false
+          schema: { $ref: './schemas/common.schema.json#/$defs/gameId' }
+        - name: topology
+          in: query
+          required: false
+          schema: { $ref: './schemas/common.schema.json#/$defs/levelTopology' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Paginated level metadata.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLevelsPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /v1/admin/leaderboard:
+    get:
+      tags: [admin]
+      operationId: listAdminLeaderboard
+      summary: Paginated read-only ranked best attempts for the admin panel (issue #125). Admin only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: gameId
+          in: query
+          required: false
+          schema: { $ref: './schemas/common.schema.json#/$defs/gameId' }
+        - name: topology
+          in: query
+          required: false
+          schema: { $ref: './schemas/common.schema.json#/$defs/topology' }
+        - name: levelId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Paginated ranked best attempts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLeaderboardPage' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -531,4 +731,159 @@ components:
           pattern: '^[A-Za-z0-9_-]+$'
           description: Opaque; send it as `cursor` next time, even when `levels` is empty.
       required: [levels, nextCursor]
+      additionalProperties: false
+    AdminOverviewResponse:
+      type: object
+      properties:
+        totalUsers: { type: integer, minimum: 0 }
+        totalLevels: { type: integer, minimum: 0 }
+        totalSpends: { type: integer, minimum: 0 }
+        totalBestAttempts: { type: integer, minimum: 0 }
+      required: [totalUsers, totalLevels, totalSpends, totalBestAttempts]
+      additionalProperties: false
+    AdminLogEntry:
+      type: object
+      properties:
+        id: { type: integer, minimum: 1 }
+        timestamp: { type: string, format: date-time }
+        level: { type: string, enum: [error, warn, log, debug] }
+        source: { type: string, minLength: 1 }
+        message: { type: string }
+        correlationId: { type: [string, 'null'] }
+      required: [id, timestamp, level, source, message, correlationId]
+      additionalProperties: false
+    AdminLogsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLogEntry' }
+        totalBuffered: { type: integer, minimum: 0 }
+        capacity: { type: integer, minimum: 1 }
+      required: [items, totalBuffered, capacity]
+      additionalProperties: false
+    AdminUserSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        emailMasked: { type: string }
+        role: { type: string, enum: [USER, ADMIN] }
+        createdAt: { type: string, format: date-time }
+      required: [id, displayName, emailMasked, role, createdAt]
+      additionalProperties: false
+    AdminUsersPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUserSummary' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+      required: [items, total, limit, offset]
+      additionalProperties: false
+    AdminUserProgressItem:
+      type: object
+      properties:
+        gameId: { $ref: './schemas/common.schema.json#/$defs/gameId' }
+        updatedAt: { type: string, format: date-time }
+        sections: { type: object }
+      required: [gameId, updatedAt, sections]
+      additionalProperties: false
+    AdminUserProgressResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserSummary' }
+        progress:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUserProgressItem' }
+        bestAttemptsCount: { type: integer, minimum: 0 }
+        spendsCount: { type: integer, minimum: 0 }
+      required: [user, progress, bestAttemptsCount, spendsCount]
+      additionalProperties: false
+    AdminSpendItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        kind: { type: string, enum: [purchase, power] }
+        item: { type: string }
+        jars: { type: integer, minimum: 0 }
+        units: { type: integer, minimum: -1 }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, displayName, kind, item, jars, units, createdAt]
+      additionalProperties: false
+    AdminSpendsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminSpendItem' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+      required: [items, total, limit, offset]
+      additionalProperties: false
+    AdminLevelItem:
+      type: object
+      properties:
+        id: { type: string }
+        gameId: { $ref: './schemas/common.schema.json#/$defs/gameId' }
+        topology: { $ref: './schemas/common.schema.json#/$defs/levelTopology' }
+        order: { type: integer, minimum: 1 }
+        version: { type: integer, minimum: 1 }
+        publishedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, gameId, topology, order, version, publishedAt, updatedAt]
+      additionalProperties: false
+    AdminLevelsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLevelItem' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+      required: [items, total, limit, offset]
+      additionalProperties: false
+    AdminLeaderboardItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        gameId: { $ref: './schemas/common.schema.json#/$defs/gameId' }
+        topology: { $ref: './schemas/common.schema.json#/$defs/topology' }
+        levelId: { type: string }
+        rankedStars: { type: [integer, 'null'] }
+        rankedTimeMs: { type: [integer, 'null'] }
+        rankedMoves: { type: [integer, 'null'] }
+        rankedScore: { type: [integer, 'null'] }
+        rankedAchievedAt: { type: [string, 'null'], format: date-time }
+      required:
+        - id
+        - userId
+        - displayName
+        - gameId
+        - topology
+        - levelId
+        - rankedStars
+        - rankedTimeMs
+        - rankedMoves
+        - rankedScore
+        - rankedAchievedAt
+      additionalProperties: false
+    AdminLeaderboardPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLeaderboardItem' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer, minimum: 1 }
+        offset: { type: integer, minimum: 0 }
+      required: [items, total, limit, offset]
       additionalProperties: false

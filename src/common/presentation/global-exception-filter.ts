@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type ArgumentsHost, Catch, type ExceptionFilter, Logger } from '@nestjs/common';
 import type { Response } from 'express';
+import type { ILogBufferWriter } from '../application/log-buffer.js';
 import type { CorrelatedRequest } from './correlation-id.js';
 import { mapException } from './exception-mapper.js';
 import { buildProblem } from './problem-details.js';
@@ -15,7 +16,10 @@ import { buildProblem } from './problem-details.js';
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
 
-  constructor(private readonly problemBaseUri: string) {}
+  constructor(
+    private readonly problemBaseUri: string,
+    private readonly buffer?: ILogBufferWriter,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
@@ -30,6 +34,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (mapped.unexpected !== undefined) {
       const stack = mapped.unexpected instanceof Error ? mapped.unexpected.stack : undefined;
       this.logger.error(`Unexpected error instance=${correlationId}`, stack);
+      this.buffer?.append({
+        level: 'error',
+        source: 'ExceptionFilter',
+        message: 'Unexpected error',
+        correlationId,
+      });
     }
 
     for (const [name, value] of Object.entries(mapped.headers)) response.setHeader(name, value);
