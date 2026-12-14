@@ -190,7 +190,7 @@ L2.AdminController -> L2.AdminSpendsQueryDto: "usa"
 L2.AdminController -> L2.AdminLevelsQueryDto: "usa"
 L2.AdminController -> L2.AdminLeaderboardQueryDto: "usa"
 L2.AdminLeaderboardQueryDto -> L2.AdminPaginationQueryDto: "usa"
-L2.AdminLevelsQueryDto -> L2.AdminPaginationQueryDto: "usa" { style.opacity: 0.35 }
+L2.AdminLevelsQueryDto -> L2.AdminPaginationQueryDto: "usa"
 L3.AdminModule -> L2.AdminController: "usa"
 L3.AdminModule -> L2.AdminPanelController: "usa"
 L3.AdminModule -> L2.PrismaAdminReader: "usa"
@@ -208,8 +208,8 @@ L3.AdminModule -> L1.IAdminLevelReader: "usa" { style.opacity: 0.35 }
 L3.AdminModule -> L1.ListAdminLevelsUseCase: "usa" { style.opacity: 0.35 }
 L3.AdminModule -> L1.IAdminLeaderboardReader: "usa" { style.opacity: 0.35 }
 L3.AdminModule -> L1.ListAdminLeaderboardUseCase: "usa" { style.opacity: 0.35 }
-L2.AdminSpendsQueryDto -> L2.AdminPaginationQueryDto: "usa" { style.opacity: 0.35 }
-L2.AdminUsersQueryDto -> L2.AdminPaginationQueryDto: "usa" { style.opacity: 0.35 }
+L2.AdminSpendsQueryDto -> L2.AdminPaginationQueryDto: "usa"
+L2.AdminUsersQueryDto -> L2.AdminPaginationQueryDto: "usa"
 L2.AjvLevelSchemaChecker -> L1.ILevelSchemaChecker: "usa"
 L2.AjvLevelSchemaChecker -> L2.ContractSchemaValidator: "usa" { style.opacity: 0.35 }
 L2.AjvProgressSchemaChecker -> L1.IProgressSchemaChecker: "usa"
@@ -284,7 +284,7 @@ L1.GetLeaderboardUseCase -> L0.RankingPolicyRegistry: "usa"
 L1.GetLeaderboardUseCase -> L0.LevelRankingNotAllowedError: "usa" { style.opacity: 0.35 }
 L1.GetLeaderboardUseCase -> L0.ValidationError: "usa" { style.opacity: 0.35 }
 L1.GetLeaderboardUseCase -> L0.NotFoundError: "usa" { style.opacity: 0.35 }
-L1.GetProgressUseCase -> L1.IProgressRepository: "usa" { style.opacity: 0.35 }
+L1.GetProgressUseCase -> L1.IProgressRepository: "usa"
 L1.GetWalletUseCase -> L1.ISpendHistory: "usa" { style.opacity: 0.35 }
 L1.GetWalletUseCase -> L1.WalletCalculator: "usa"
 L2.GlobalExceptionFilter -> L1.ILogBufferWriter: "usa" { style.opacity: 0.35 }
@@ -350,7 +350,7 @@ L3.LevelsSeedModule -> L1.PublishBundledLevelsUseCase: "usa" { style.opacity: 0.
 L3.LevelsSeedModule -> L2.FileBundledLevelSource: "usa"
 L3.LevelsSeedModule -> L1.LevelValidator: "usa" { style.opacity: 0.35 }
 L3.LevelsSeedModule -> L2.SeedConsoleAdapter: "usa"
-L1.LevelValidator -> L1.ILevelSchemaChecker: "usa" { style.opacity: 0.35 }
+L1.LevelValidator -> L1.ILevelSchemaChecker: "usa"
 L1.LevelValidator -> L0.LevelVariantRegistry: "usa"
 L1.LevelValidator -> L0.InvalidLevelError: "usa" { style.opacity: 0.35 }
 L0.LevelVariantRegistry -> L0.FitLevelVariantStrategy: "usa"
@@ -376,15 +376,15 @@ L1.LoggingAspect -> L1.Redactor: "usa"
 L1.LoggingAspect -> L1.ILogger: "usa"
 L1.LoggingAspect -> L1.IClock: "usa" { style.opacity: 0.35 }
 L1.LoginUseCase -> L1.IUserRepository: "usa" { style.opacity: 0.35 }
-L1.LoginUseCase -> L1.IPasswordHasher: "usa" { style.opacity: 0.35 }
-L1.LoginUseCase -> L1.ITokenIssuer: "usa" { style.opacity: 0.35 }
+L1.LoginUseCase -> L1.IPasswordHasher: "usa"
+L1.LoginUseCase -> L1.ITokenIssuer: "usa"
 L1.LoginUseCase -> L0.InvalidCredentialsError: "usa" { style.opacity: 0.35 }
 L1.MetricsAspect -> L1.IMetrics: "usa"
 L1.MetricsAspect -> L1.IClock: "usa" { style.opacity: 0.35 }
 L2.NestLogger -> L1.ILogger: "usa"
 L2.NestLogger -> L1.ILogBufferWriter: "usa" { style.opacity: 0.35 }
 L0.NotFoundError -> L0.DomainError: "usa"
-L0.PlausibilityPolicy -> L0.ProgressVariantRegistry: "usa" { style.opacity: 0.35 }
+L0.PlausibilityPolicy -> L0.ProgressVariantRegistry: "usa"
 L2.PrismaAdminReader -> L1.IAdminOverviewReader: "usa"
 L2.PrismaAdminReader -> L1.IAdminUserReader: "usa"
 L2.PrismaAdminReader -> L1.IAdminSpendReader: "usa"
@@ -419,8 +419,8 @@ L2.PrismaUserRepository -> L1.IUserRepository: "usa"
 L2.PrismaUserRepository -> L3.PrismaService: "usa" { style.opacity: 0.35 }
 L2.PrismaUserRepository -> L0.User: "usa" { style.opacity: 0.35 }
 L2.PrismaUserRepository -> L0.ConflictError: "usa" { style.opacity: 0.35 }
-L0.ProgressConsolidator -> L0.ProgressVariantRegistry: "usa" { style.opacity: 0.35 }
-L0.ProgressConsolidator -> L0.GameProgress: "usa" { style.opacity: 0.35 }
+L0.ProgressConsolidator -> L0.ProgressVariantRegistry: "usa"
+L0.ProgressConsolidator -> L0.GameProgress: "usa"
 L2.ProgressController -> L1.GetProgressUseCase: "usa"
 L2.ProgressController -> L1.SyncProgressUseCase: "usa"
 L2.ProgressController -> L2.SyncProgressParams: "usa"
@@ -443,14 +443,14 @@ L3.ProgressModule -> L0.ProgressConsolidator: "usa" { style.opacity: 0.35 }
 L0.ProgressVariantRegistry -> L0.HighScoreVariantStrategy: "usa"
 L0.ProgressVariantRegistry -> L0.FitVariantStrategy: "usa"
 L0.ProgressVariantRegistry -> L0.SortVariantStrategy: "usa"
-L1.PublishBundledLevelsUseCase -> L1.IBundledLevelSource: "usa" { style.opacity: 0.35 }
+L1.PublishBundledLevelsUseCase -> L1.IBundledLevelSource: "usa"
 L1.PublishBundledLevelsUseCase -> L1.LevelValidator: "usa"
 L1.PublishBundledLevelsUseCase -> L1.ILevelRepository: "usa" { style.opacity: 0.35 }
 L1.PublishBundledLevelsUseCase -> L0.InvalidLevelError: "usa" { style.opacity: 0.35 }
 L0.RankingPolicyRegistry -> L0.EndlessRanking: "usa"
-L0.RankingPolicyRegistry -> L0.LevelsGlobalRanking: "usa" { style.opacity: 0.35 }
-L0.RankingPolicyRegistry -> L0.FitLevelRanking: "usa" { style.opacity: 0.35 }
-L0.RankingPolicyRegistry -> L0.SortLevelRanking: "usa" { style.opacity: 0.35 }
+L0.RankingPolicyRegistry -> L0.LevelsGlobalRanking: "usa"
+L0.RankingPolicyRegistry -> L0.FitLevelRanking: "usa"
+L0.RankingPolicyRegistry -> L0.SortLevelRanking: "usa"
 L0.RankingPolicyRegistry -> L0.LevelRankingNotAllowedError: "usa"
 L1.RecordSpendsUseCase -> L1.ISpendSchemaChecker: "usa" { style.opacity: 0.35 }
 L1.RecordSpendsUseCase -> L1.IEconomySource: "usa"
@@ -460,7 +460,7 @@ L1.RecordSpendsUseCase -> L0.ValidationError: "usa" { style.opacity: 0.35 }
 L1.RecordSpendsUseCase -> L0.SpendEntry: "usa" { style.opacity: 0.35 }
 L1.RecordSpendsUseCase -> L0.ShopCatalog: "usa" { style.opacity: 0.35 }
 L1.RegisterUserUseCase -> L1.IUserRepository: "usa" { style.opacity: 0.35 }
-L1.RegisterUserUseCase -> L1.IPasswordHasher: "usa" { style.opacity: 0.35 }
+L1.RegisterUserUseCase -> L1.IPasswordHasher: "usa"
 L1.RegisterUserUseCase -> L1.ITokenIssuer: "usa" { style.opacity: 0.35 }
 L1.RegisterUserUseCase -> L0.PasswordPolicy: "usa"
 L1.RegisterUserUseCase -> L0.ValidationError: "usa" { style.opacity: 0.35 }
