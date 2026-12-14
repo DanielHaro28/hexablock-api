@@ -1,4 +1,4 @@
-# HexaBlock Suite · NestJS API
+# Honeycomb Buzzle · NestJS API
 
 [![CI](https://github.com/DanielHaro28/hexablock-api/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielHaro28/hexablock-api/actions/workflows/ci.yml)
 [![Deploy](https://github.com/DanielHaro28/hexablock-api/actions/workflows/deploy.yml/badge.svg)](https://github.com/DanielHaro28/hexablock-api/actions/workflows/deploy.yml)
@@ -9,7 +9,7 @@
 [![Tests](https://img.shields.io/badge/tests-unit%20%C2%B7%20integration%20%C2%B7%20e2e-116267)](#running-tests)
 [![License](https://img.shields.io/badge/license-MIT-58419A)](LICENSE)
 
-NestJS REST API for [hexablock-app](https://github.com/DanielHaro28/hexablock-app) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. Deployed with Docker, PostgreSQL and Caddy on AWS EC2 at [`https://hexablock.duckdns.org`](https://hexablock.duckdns.org/docs).
+NestJS REST API for [Honeycomb Buzzle](https://github.com/DanielHaro28/hexablock-app) (formerly HexaBlock Suite) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. The repositories and packages keep the `hexablock` name. Deployed with Docker, PostgreSQL and Caddy on AWS EC2 at [`https://hexablock.duckdns.org`](https://hexablock.duckdns.org/docs).
 
 [API overview](#api-overview) · [Getting started](#getting-started) · [Architecture](#architecture) · [Class search](#class-search) · [Design patterns](#design-patterns) · [SOLID principles](#solid-principles) · [AOP](#aop) · [Tests](#running-tests)
 
@@ -164,7 +164,7 @@ Each box lists declared members (`+` public, `-` private, `#` protected), base t
 
 ### Data model
 
-[![HexaBlock API entity-relationship diagram](docs/diagrams/datos.png)](docs/diagrams/datos.png)
+[![Honeycomb Buzzle API entity-relationship diagram](docs/diagrams/datos.png)](docs/diagrams/datos.png)
 
 [Open the ER diagram](docs/diagrams/datos.png) · [Mermaid source](docs/diagrams/datos.mmd) · [Data architecture details](docs/architecture/ARQ-04-API-DATOS.md)
 
