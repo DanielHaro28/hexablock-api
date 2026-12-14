@@ -39,7 +39,8 @@ export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
   ) {}
 
   async execute(input: ListLevelsInput): Promise<LevelsPage> {
-    const after = input.cursor === undefined ? LevelCursor.START : this.cursors.decode(input.cursor);
+    const after =
+      input.cursor === undefined ? LevelCursor.START : this.cursors.decode(input.cursor);
     if (after === undefined) {
       throw new ValidationError([{ pointer: '/cursor', code: 'invalid-value' }]);
     }
