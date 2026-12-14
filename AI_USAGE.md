@@ -1033,6 +1033,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | El usuario aprobó el plan (incluido el PR pareado en `hexablock-app` para `SECURITY-BASELINE.md`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda verificar el preflight en vivo tras desplegar en EC2. |
 | Lecciones | Las pruebas unitarias detectaron que el mensaje de error de `CORS_ALLOWED_ORIGINS` contenía el ejemplo literal `http://localhost`, haciendo fallar la aserción de no reflejar el valor inválido (CWE-209); se reescribió en términos genéricos. La revisión de arquitectura señaló el alias duplicado `RuntimeEnv` / `NodeEnv`, que se unificó en `app-config.ts`. |
 
+### IA-330 · Coherencia de ranking, límites int32/lote de progreso y gastos de cuentas eliminadas (#120) — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium), con subagentes de pruebas, revisión de arquitectura y revisión de seguridad (Gemini Flash) |
+| Prompt | «Implementar story #120, como el skill, los sub agentes de seguridad y arquitectura de modelo hydrogen medium, tambien el de las pruebas hydrogen, me asignas el issue. recuerda DRY, SOLID.» y «Ok» |
+| Resultado | Issue `hexablock-api#120` asignado, rama `fix/120-progress-ranking-wallet-limits`. Contratos (`docs/contracts/schemas/level.schema.json`, `progress.schema.json`): cotas `int32` (`2147483647`) en `version`, `starThresholds`, `score`, `timeMs` y `moves`, y separación del límite de lote (`batchLevelsLimit`, 1 000 por sección en `progressUpdate`) del histórico (`gameProgress`/`allProgress`). Dominio y aplicación (`src/modules/progress/`): comparador único `src/modules/progress/domain/result-comparison.ts` compartido entre `ProgressConsolidator` y `RankedResults.inconsistentResults`, `MAX_INT32` en `progress-variant-strategy.ts` y validación en `SyncProgressUseCase` antes de la transacción. Cartera (`src/modules/wallet/infrastructure/prisma-spend-transaction-runner.ts`): `lockUser` verifica fila existente y lanza `UnauthorizedError(true)` (401 `invalid_token`). Pruebas TDD en `test/unit/`, `test/integration/wallet/` y `test/e2e/` (`progress-sync`, `progress-read`, `level-admin`, `wallet`). |
+| Modificaciones del equipo | El usuario aprobó el plan (opción A de `batchLevelsLimit` y preparar el cambio de contrato aquí para luego emparejarlo con `hexablock-app`). ⚠️ completar: revisión de las pruebas escritas por la IA por una persona (D-59) y ejecución de integración/E2E contra PostgreSQL en CI (no había Docker/PostgreSQL local). |
+| Lecciones | Ejecutar `RankedResults.inconsistentResults` antes de `PlausibilityPolicy` ocultaba `ImplausibleResultError` cuando un resultado `ranked` superaba simultáneamente el tope de la variante y el récord general; se ordenó después de `isPlausible` y antes del catálogo y la transacción. Las revisiones de seguridad y arquitectura señalaron usar `Object.hasOwn` en `RankedResults` y proteger `Date.parse` contra `NaN` en `result-comparison.ts`, ambos aplicados. |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
