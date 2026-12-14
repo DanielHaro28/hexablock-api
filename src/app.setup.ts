@@ -94,6 +94,6 @@ export async function configureApp(app: NestExpressApplication, config: AppConfi
   app.useGlobalInterceptors(new RequestContextInterceptor());
 
   SwaggerModule.setup('docs', app, await loadOpenApiDocument(), {
-    customSiteTitle: 'HexaBlock API',
+    customSiteTitle: 'Honeycomb Buzzle API',
   });
 }

@@ -1,9 +1,9 @@
-# HexaBlock Suite · hexablock-api
+# Honeycomb Buzzle · hexablock-api
 
 <!-- Instrucciones para Claude Code (D-79). Se cargan en cada sesión: mantener por debajo de 200 líneas.
      Lo que solo aplica a una carpeta va en .claude/rules/. Un cambio a este archivo avisa al equipo (SEC-AGT-05). -->
 
-API REST en **NestJS + TypeScript, Prisma y PostgreSQL** para HexaBlock Suite: cuentas, sincronización del progreso, ranking y definición de niveles de las cuatro variantes del juego. Se despliega con Docker y Caddy en una instancia AWS EC2. Proyecto semestral de Desarrollo de Software (3 integrantes). Entrega: **lunes 14-12-2026**. La app Flutter está en el repo hermano `hexablock-app`.
+API REST en **NestJS + TypeScript, Prisma y PostgreSQL** para Honeycomb Buzzle (antes HexaBlock Suite): cuentas, sincronización del progreso, ranking y definición de niveles de las cuatro variantes del juego. Se despliega con Docker y Caddy en una instancia AWS EC2. Proyecto semestral de Desarrollo de Software (3 integrantes). Entrega: **lunes 14-12-2026**. La app Flutter está en el repo hermano `hexablock-app`.
 
 ## Idioma
 
