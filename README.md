@@ -9,13 +9,13 @@
 [![Tests](https://img.shields.io/badge/tests-unit%20%C2%B7%20integration%20%C2%B7%20e2e-116267)](#running-tests)
 [![License](https://img.shields.io/badge/license-MIT-58419A)](LICENSE)
 
-NestJS REST API for [hexablock-app](https://github.com/DanielHaro28/hexablock-app) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. Deployed with Docker, PostgreSQL and Caddy on AWS EC2.
+NestJS REST API for [hexablock-app](https://github.com/DanielHaro28/hexablock-app) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. Deployed with Docker, PostgreSQL and Caddy on AWS EC2 at [`https://hexablock.duckdns.org`](https://hexablock.duckdns.org/docs).
 
 [API overview](#api-overview) · [Getting started](#getting-started) · [Architecture](#architecture) · [Class search](#class-search) · [Design patterns](#design-patterns) · [SOLID principles](#solid-principles) · [AOP](#aop) · [Tests](#running-tests)
 
 ## Description
 
-The server never executes game rules. Instead, it enforces plausibility bounds, runs deterministic progress consolidation that matches the Flutter app (shared examples E-COM-2 and E-COM-3), and validates level definitions structurally before publishing them. Every endpoint and error payload is governed by the single-source OpenAPI 3.1 contract ([`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml)) and Problem Details (RFC 9457).
+The server never executes game rules. Instead, it enforces plausibility bounds, runs deterministic progress consolidation that matches the Flutter app (verified against shared consolidation test cases), and validates level definitions structurally before publishing them. Every endpoint and error payload is governed by the single-source OpenAPI 3.1 contract ([`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml)) and Problem Details (RFC 9457).
 
 ## API overview
 
@@ -39,26 +39,28 @@ Interactive Swagger UI is served at `/docs` directly from [`docs/contracts/opena
 
 ## Tech stack
 
+See [Versions](#versions) below for the exact pinned releases.
+
 | Responsibility | Technology |
 |---|---|
-| Runtime and framework | Node.js 26 LTS, TypeScript 6, NestJS 12 |
-| Persistence | PostgreSQL 18.7, Prisma ORM 7 (`@prisma/adapter-pg`) |
+| Runtime and framework | Node.js, TypeScript, NestJS |
+| Persistence | PostgreSQL, Prisma ORM (`@prisma/adapter-pg`) |
 | Security and validation | `argon2`, `@nestjs/jwt`, `helmet`, `@nestjs/throttler`, `class-validator`, Ajv |
 | API contract | OpenAPI 3.1 + JSON Schema (`docs/contracts/`) served via `@nestjs/swagger` |
-| Deployment | Multi-stage Docker image, Caddy 2.11.9 reverse proxy (HTTPS) on AWS EC2 |
+| Deployment | Multi-stage Docker image, Caddy reverse proxy (HTTPS) on AWS EC2 |
 
 ## Getting started
 
 ### Versions
 
-Exact versions used by the team, CI and production (R-01). Upgrading any of them requires a pull request updating this table and the pinned files.
+Exact versions used by the team, CI and production. Upgrading any of them requires a pull request updating this table and the pinned files.
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 26 LTS (`26.13.1`) | Active LTS until 27-10-2027 (ADR-001 §2.2); pinned in [`.nvmrc`](.nvmrc), `engines` in [`package.json`](package.json), [`Dockerfile`](Dockerfile) and CI |
+| Node.js | 26 LTS (`26.13.1`) | Active LTS until 27-10-2027; pinned in [`.nvmrc`](.nvmrc), `engines` in [`package.json`](package.json), [`Dockerfile`](Dockerfile) and CI |
 | TypeScript | `6.0.3` | Pinned in [`package.json`](package.json) |
 | NestJS | `12.6.3` | `@nestjs/*` core packages pinned in `package-lock.json` |
-| Prisma ORM | `7.10.1` | `prisma`, `@prisma/client` and `@prisma/adapter-pg` (Prisma 7, D-89) |
+| Prisma ORM | `7.10.1` | `prisma`, `@prisma/client` and `@prisma/adapter-pg` (Prisma 7) |
 | PostgreSQL | `18.7` | `postgres:18.7-alpine` in [`docker-compose.dev.yml`](docker-compose.dev.yml), CI and [`ops/docker-compose.yml`](ops/docker-compose.yml) |
 | Caddy | `2.11.9` | `caddy:2.11.9-alpine` in [`ops/docker-compose.yml`](ops/docker-compose.yml) |
 
@@ -98,24 +100,25 @@ Environment variables are documented in [`.env.example`](.env.example). The API 
 
 | Variable | Purpose |
 |---|---|
+| `NODE_ENV`, `PORT` | Runtime environment (`development` / `production`) and HTTP listen port (default `3000`) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Credentials and database name required by [`docker-compose.dev.yml`](docker-compose.dev.yml) |
 | `DATABASE_URL` | PostgreSQL connection string (`localhost:5433` in local dev compose) |
 | `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | HS256 signing secret and access-token lifetime (default `86400` s) |
 | `PROBLEM_BASE_URI` | Public base URI for RFC 9457 `type` fields (`<PROBLEM_BASE_URI><code>`) |
+| `THROTTLE_LIMIT`, `THROTTLE_AUTH_LIMIT` | Per-minute IP rate limits for general routes (default `100`) and `/v1/auth/*` (default `5`) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins (e.g. `http://localhost:8080` for Flutter Web; empty disables CORS) |
 | `TRUST_PROXY_HOPS` | Set to `1` behind Caddy in production so rate limiting uses the client IP; `0` locally |
 | `METRICS_BUDGET_MS` | Threshold in milliseconds for `MetricsAspect` slow-execution warnings (default `500`) |
 
 ## Architecture
 
-Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Every architecture arrow is solid and means “uses” (`usa`). Light green boxes identify application ports.
+Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Every architecture arrow is solid and means “uses” (`usa` in the Spanish diagram labels). Light green boxes identify application ports.
 
-[Open the architecture SVG](docs/diagrams/d2/architecture.svg?raw=true) · [Open the class SVG](docs/diagrams/d2/classes.svg?raw=true) · [Download the offline viewer](docs/diagrams/d2/index.html?raw=true)
-
-Click a preview for the full-size diagram. The overview shows a selection of connections for readability. The viewer lists additional dependencies across modules. For example, search for `AdminController` and follow `GetAdminLogsUseCase` to the `ILogBufferReader` port.
+Click a preview for the full-size diagram. The overview shows a selection of connections for readability; the [offline viewer](docs/diagrams/d2/index.html?raw=true) lists additional dependencies across modules (for example, search for `AdminController` and follow `GetAdminLogsUseCase` to the `ILogBufferReader` port).
 
 [![API architecture and external dependencies](docs/diagrams/d2/architecture.svg)](docs/diagrams/d2/architecture.svg?raw=true)
 
-[Architecture SVG](docs/diagrams/d2/architecture.svg?raw=true) · [D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
+[D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
 
 Each business module under `src/modules/<module>/` is organized into four Clean Architecture layers:
 
@@ -130,37 +133,34 @@ A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (productio
 
 ### Class search
 
-**[Download the searchable viewer](docs/diagrams/d2/index.html?raw=true)** and open the saved HTML file in a current browser. Both SVGs are compressed inside the file and work offline.
+**[Download the searchable viewer](docs/diagrams/d2/index.html?raw=true)** and open the saved HTML file in a current browser (its UI labels are in Spanish). Both SVGs are compressed inside the file and work offline.
 
 1. In **Arquitectura** or **Clases**, click a box or search by name. Select **Entrantes** to see callers or **Salientes** to see dependencies.
 2. In **Arquitectura**, select **Ver atributos y métodos** to open the class declaration. In **Clases**, the selected type’s connections are highlighted.
-3. Try `PasswordPolicy`. Click its gray `RegisterUserUseCase` reference to see the caller, then use **Volver** to return. Drag to pan, scroll to zoom and select **Ajustar** to see the whole diagram.
+3. Try `PasswordPolicy`: click its gray `RegisterUserUseCase` reference to see the caller, then use **Volver** to return. Drag to pan, scroll to zoom and select **Ajustar** to fit the whole diagram.
 
 [![Domain, application, adapters and infrastructure with declared members](docs/diagrams/d2/classes.svg)](docs/diagrams/d2/classes.svg?raw=true)
 
-[Class SVG](docs/diagrams/d2/classes.svg?raw=true) · [D2 source](docs/diagrams/d2/classes.d2)
+[D2 source](docs/diagrams/d2/classes.d2) · [Earlier layer diagram (Mermaid)](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain and use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
 
-Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. The diagram connects related types directly inside each block. Teal arrows identify use cases resolved through NestJS injection tokens.
+Each box lists declared members (`+` public, `-` private, `#` protected), base types and implemented interfaces. Teal arrows identify use cases resolved through NestJS injection tokens, and **gray boxes** link to declarations in other layers or modules.
 
 | UML relationship | Symbol and example |
 |---|---|
-| Association | A solid line with an open arrow points to a type used by another, such as `SyncProgressUseCase` → `ProgressConsolidator`. |
-| Aggregation | A hollow diamond marks the whole. `ShopCatalog` groups independently created `ShopItem` instances. |
-| Composition | A filled diamond marks the owner. `CacheAspect` creates and evicts its private `Entry` records. |
-| Inheritance | A solid line ends in a hollow triangle at the base class, such as `DomainError`. |
-| Interface implementation | A dashed line ends in a hollow triangle at the interface, such as `IUserRepository`. |
+| Association | Solid line with an open arrow (`SyncProgressUseCase` → `ProgressConsolidator`). |
+| Aggregation | Hollow diamond at the whole (`ShopCatalog` groups `ShopItem` instances). |
+| Composition | Filled diamond at the owner (`CacheAspect` owns its private `Entry` records). |
+| Inheritance | Solid line with a hollow triangle at the base class (`DomainError`). |
+| Interface implementation | Dashed line with a hollow triangle at the interface (`IUserRepository`). |
 
-The extractor checks the ownership annotations in `dependencies.mjs` against actual references. Review those annotations when object lifetimes change.
+<details>
+<summary>Diagram generation and extractor details</summary>
 
-A **gray box** points to a definition in another layer or module. It shows the target name, layer and module. In the viewer, select a class to highlight all of its connections. Click a gray box to inspect the full declaration and use **Volver** to return. For example, start at `ProgressController`, follow `SyncProgressUseCase` and then open `ProgressConsolidator`.
+- **Cross-module references:** When a declaration has only incoming references from other blocks, its block also shows callers in gray. Both views preserve relationship direction and the sidebar counts each source/target pair once.
+- **Extractor behavior:** The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports, NestJS factory tokens, local type aliases, helper functions and constants (indirect references are labeled `vía` in the sidebar). `configureApp` has its own box for global middleware, filters and interceptors; generated Prisma types are excluded. Ownership annotations in `dependencies.mjs` are checked against actual references—review them when object lifetimes change.
+- **Regenerating diagrams:** Install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root to rebuild both D2 files, SVGs and the offline viewer. Update external connections in `rings.mjs` when deployment changes. See the [companion guide for the Flutter app](docs/diagrams/d2/Contexto-diagramas-APP.md) for the corresponding APP diagram conventions.
 
-When a declaration has only incoming references from other blocks, its block also shows the callers in gray. Both views preserve the direction of the same relationship. The sidebar counts each source and target pair once.
-
-The extractor follows local type aliases, helper functions and constants to the next modeled declaration. The class sidebar labels indirect references with `vía`. The `configureApp` function has its own box because it registers global middleware, filters and interceptors outside the NestJS modules. Generated Prisma types are excluded. Regeneration checks for declarations without a visible connection in either diagram.
-
-After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. See the [companion guide for the Flutter app](docs/diagrams/d2/Contexto-diagramas-APP.md) for the corresponding APP diagram conventions. Update external connections in `rings.mjs` when deployment changes.
-
-[Earlier layer diagram (Mermaid)](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain and use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
+</details>
 
 ### Data model
 
@@ -168,7 +168,7 @@ After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.m
 
 [Open the ER diagram](docs/diagrams/datos.png) · [Mermaid source](docs/diagrams/datos.mmd) · [Data architecture details](docs/architecture/ARQ-04-API-DATOS.md)
 
-PostgreSQL stores five tables managed through Prisma migrations (`prisma/schema.prisma`): `users` (case-insensitive `email` and `display_name`, `argon2id` hash, `role`), `progress` (JSONB sections per `user_id` and `game_id`), `best_attempts` (indexed per-level and global ranking rows, including power-free `ranked_*` columns), `levels` (validated JSONB level documents with monotonic `change_seq` for cursor sync) and `spend_entries` (client-generated UUID primary key for idempotent wallet spends).
+PostgreSQL stores six tables managed through Prisma migrations (`prisma/schema.prisma`): `users` (case-insensitive `email` and `display_name`, `argon2id` hash, `role`), `progress` (JSONB sections per `user_id` and `game_id`), `best_attempts` (indexed per-level and global ranking rows, including power-free `ranked_*` columns), `levels` (validated JSONB level documents with monotonic `change_seq` for cursor sync), `spend_entries` (client-generated UUID primary key for idempotent wallet spends) and `user_level_entitlements` (preserved monotonic reward floors per user and level when a published level's economic fields or order change).
 
 ## Design patterns
 
@@ -221,7 +221,7 @@ From the outside in, aspects execute in this order:
 
 ## Running tests
 
-Run the full verification suite from the repository root (integration, database-backed e2e and coverage runs require `DATABASE_URL` pointing to a migrated PostgreSQL test database):
+Run the full verification suite from the repository root (integration, database-backed e2e and coverage runs require `DATABASE_URL` pointing to a migrated PostgreSQL test database; contract verification requires Python 3 — use `python` instead of `python3` on Windows):
 
 ```bash
 npx prisma validate
@@ -250,10 +250,12 @@ npm run build
 
 ## Documentation
 
+Project documents under `docs/` are written in Spanish.
+
 - [General API architecture](docs/architecture/ARQ-01-API-GENERAL.md) and [detailed backend design](docs/architecture/ARQ-03-API-DETALLE.md)
 - [Data model and Prisma queries](docs/architecture/ARQ-04-API-DATOS.md)
 - [OpenAPI 3.1 contract](docs/contracts/openapi.yaml) and [contracts guide](docs/contracts/README.md)
-- [Engineering decisions](docs/DECISIONES.md) and [security baseline](docs/security/SECURITY-BASELINE.md)
+- [Engineering decisions](docs/DECISIONES.md), [security policy](SECURITY.md) and [security baseline](docs/security/SECURITY-BASELINE.md)
 - [EC2 deployment checklist](docs/ops/DEPLOY.md) and [testing strategy](docs/testing/ESTRATEGIA-PRUEBAS.md)
 - [Documentation index](docs/README.md) and [Flutter app repository](https://github.com/DanielHaro28/hexablock-app)
 
