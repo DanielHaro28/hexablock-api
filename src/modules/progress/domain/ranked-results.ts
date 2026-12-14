@@ -1,4 +1,4 @@
-import type { FieldError } from '../../../common/domain/domain-error.js';
+import type { DomainIssue } from '../../../common/domain/domain-error.js';
 import type {
   HighScoreSection,
   LevelsSection,
@@ -51,19 +51,19 @@ export const RankedResults = {
    * The levels with a best attempt without powers that are not completed in their section: a result without powers
    * is a result, so its level is completed (RN-COM-116). One error per level, pointing at it in the body.
    */
-  levelsNotCompleted(sections: Readonly<Record<string, Section>>): FieldError[] {
-    const errors: FieldError[] = [];
+  levelsNotCompleted(sections: Readonly<Record<string, Section>>): DomainIssue[] {
+    const issues: DomainIssue[] = [];
     for (const [topology, section] of Object.entries(sections)) {
       if (section.kind !== 'levels' || section.ranked === undefined) continue;
       for (const levelId of Object.keys(section.ranked.levels)) {
         if (section.levels[levelId] === undefined) {
-          errors.push({
-            pointer: `/sections/${topology}/ranked/levels/${levelId}`,
+          issues.push({
+            path: ['sections', topology, 'ranked', 'levels', levelId],
             code: 'rn-com-116',
           });
         }
       }
     }
-    return errors;
+    return issues;
   },
 } as const;

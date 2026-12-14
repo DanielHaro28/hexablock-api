@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@jest/globals';
+import { toLeaderboardEntry } from '../../../../src/modules/leaderboard/application/leaderboard-entry.js';
 import {
   EndlessRanking,
   FitLevelRanking,
@@ -23,7 +24,7 @@ function example(file: string): { entries: Record<string, unknown>[] } {
 function rank(policy: IRankingPolicy, results: readonly StoredResult[]) {
   return [...results]
     .sort((a, b) => policy.compare(a, b))
-    .map((row, index) => policy.toEntry(index + 1, row.displayName, row));
+    .map((row, index) => toLeaderboardEntry(policy.fields, index + 1, row.displayName, row));
 }
 
 describe('E-COM-3 · the order of a ranking by level (RN-COM-102, 103)', () => {

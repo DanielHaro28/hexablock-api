@@ -1,5 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
-import { escapeJsonPointerToken, jsonPointer } from '../../../src/common/domain/json-pointer.js';
+import {
+  escapeJsonPointerToken,
+  jsonPointer,
+} from '../../../src/common/application/json-pointer.js';
 
 // D-231: these are pure functions, so they are tested directly, without a Testing API.
 describe('RFC 6901 · JSON Pointer', () => {

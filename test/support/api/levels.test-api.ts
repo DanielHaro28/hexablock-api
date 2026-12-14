@@ -19,6 +19,7 @@ import {
   levelVariantStrategies,
 } from '../../../src/modules/levels/domain/level-variant-registry.js';
 import type { ILevelVariantStrategy } from '../../../src/modules/levels/domain/level-variant-strategy.js';
+import { Base64LevelCursorCodec } from '../../../src/modules/levels/infrastructure/base64-level-cursor-codec.js';
 import { InMemoryLevelRepository, type StoredLevelChange } from '../fake-level-repository.js';
 import { FIFTH_LEVEL_GAME_ID, FifthLevelVariantStrategy } from '../fifth-variant-level.js';
 import type { LevelJson } from '../mothers/level.mother.js';
@@ -41,6 +42,7 @@ interface Download {
  */
 export class LevelsTestApi {
   private readonly repository = new InMemoryLevelRepository();
+  private readonly cursors = new Base64LevelCursorCodec();
   private readonly extraVariants: Partial<Record<LevelGameId, ILevelVariantStrategy>> = {};
   private readonly pages: LevelsPage[] = [];
   private sentCursor: string | undefined;
@@ -75,7 +77,7 @@ export class LevelsTestApi {
 
   /** A later download: the cursor answered for the level at that position. */
   async whenTheAppDownloadsAfter(changeSeq: bigint): Promise<void> {
-    await this.download({}, LevelCursor.encode(changeSeq));
+    await this.download({}, this.cursors.encode(changeSeq));
   }
 
   async whenTheAppDownloadsWithTheCursor(cursor: string): Promise<void> {
@@ -120,7 +122,7 @@ export class LevelsTestApi {
 
   /** The cursor answered points to the level at that position. */
   thenTheNextCursorIsAt(changeSeq: bigint): void {
-    expect(this.lastPage().nextCursor).toBe(LevelCursor.encode(changeSeq));
+    expect(this.lastPage().nextCursor).toBe(this.cursors.encode(changeSeq));
   }
 
   thenTheNextCursorIsTheOneItSent(): void {
@@ -201,7 +203,9 @@ export class LevelsTestApi {
       ...this.extraVariants,
     });
     try {
-      this.pages.push(await new ListLevelsUseCase(this.repository, variants).execute(input));
+      this.pages.push(
+        await new ListLevelsUseCase(this.repository, variants, this.cursors).execute(input),
+      );
     } catch (error) {
       this.error = error;
     }

@@ -1,7 +1,12 @@
 import type { UseCase } from '../../../common/application/use-case.js';
-import type { LeaderboardEntry, RankingKind } from '../domain/ranking-policies.js';
+import type { RankingKind } from '../domain/ranking-policies.js';
 import type { RankingPolicyRegistry } from '../domain/ranking-policy-registry.js';
 import type { IBestAttemptReader, RankingScope } from './best-attempt-reader.js';
+import {
+  type LeaderboardEntry,
+  resolveRankingPolicy,
+  toLeaderboardEntry,
+} from './leaderboard-entry.js';
 
 /** A page of a ranking: the scope, and the page size and start of the contract (D-46). */
 export interface LeaderboardQuery extends RankingScope {
@@ -33,7 +38,7 @@ export class GetLeaderboardPageUseCase implements UseCase<LeaderboardQuery, Lead
   ) {}
 
   async execute(query: LeaderboardQuery): Promise<LeaderboardPage> {
-    const policy = this.rankings.policyFor(query.gameId, query.levelId);
+    const policy = resolveRankingPolicy(this.rankings, query.gameId, query.levelId);
     const scope: RankingScope = {
       gameId: query.gameId,
       topology: query.topology,
@@ -47,7 +52,9 @@ export class GetLeaderboardPageUseCase implements UseCase<LeaderboardQuery, Lead
       total,
       limit: query.limit,
       offset: query.offset,
-      entries: rows.map((row) => policy.toEntry(row.rank, row.displayName, row.result)),
+      entries: rows.map((row) =>
+        toLeaderboardEntry(policy.fields, row.rank, row.displayName, row.result),
+      ),
     };
   }
 }

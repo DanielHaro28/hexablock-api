@@ -1,7 +1,7 @@
 import type { GameId, SortAttempt } from '../../src/modules/progress/domain/progress.js';
 import type {
-  BestAttemptColumns,
   IProgressVariantStrategy,
+  ResultMetrics,
   VariantResult,
 } from '../../src/modules/progress/domain/progress-variant-strategy.js';
 
@@ -33,7 +33,7 @@ export class FifthVariantStrategy implements IProgressVariantStrategy {
     return Number.isInteger(score) && score >= 0 && score <= FIFTH_SCORE_CAP;
   }
 
-  toBestAttemptColumns(result: VariantResult): BestAttemptColumns {
+  metricsOf(result: VariantResult): ResultMetrics {
     return { score: (result as SortAttempt).score };
   }
 }

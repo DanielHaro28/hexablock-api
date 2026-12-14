@@ -26,10 +26,23 @@ export interface RankedResult {
   readonly totalStars?: number | null;
 }
 
-/** One row of a ranking as the contract shows it (`entry`): position, public name and the shown values. */
-export type LeaderboardEntry = { readonly rank: number; readonly displayName: string } & Partial<
-  Readonly<Record<RankedField, number>>
->;
+/** Tie-breaker fields applied in order after a policy's criteria (RN-COM-105, ARQ-04-API §4). */
+export type TieBreakerField = 'achievedAt' | 'userId';
+
+/** One tie-breaker step: a field and its direction. */
+export interface RankingTieBreaker {
+  readonly field: TieBreakerField;
+  readonly direction: 'asc' | 'desc';
+}
+
+/**
+ * Single source of truth for tie-breaking order across domain (`CriteriaRanking.compare`) and SQL
+ * (`PrismaBestAttemptReader`), so both never diverge: earlier achievement first, then user id.
+ */
+export const RANKING_TIE_BREAKERS: readonly RankingTieBreaker[] = [
+  { field: 'achievedAt', direction: 'asc' },
+  { field: 'userId', direction: 'asc' },
+] as const;
 
 /**
  * Strategy of the order of one kind of ranking (ARQ-03-API §2, RNF-12). The order is a list of criteria and not
@@ -37,18 +50,18 @@ export type LeaderboardEntry = { readonly rank: number; readonly displayName: st
  */
 export interface IRankingPolicy {
   readonly kind: RankingKind;
-  /** In order. After them, ties go to who achieved it first and then to the user id (RN-COM-105). */
+  /** In order. After them, ties follow `RANKING_TIE_BREAKERS` (RN-COM-105). */
   readonly criteria: readonly RankingCriterion[];
   /** The values an entry shows, besides the position and the name. */
   readonly fields: readonly RankedField[];
   /** Negative when `a` goes before `b`. Never 0 for two different users, so positions are unique. */
   compare(a: RankedResult, b: RankedResult): number;
-  /** The entry of the contract for a result in position `rank`. */
-  toEntry(rank: number, displayName: string, result: RankedResult): LeaderboardEntry;
 }
 
+export type RankingPolicy = IRankingPolicy;
+
 /**
- * The order of every policy: its criteria, then the date (RN-COM-105), then the user id (ARQ-04-API §4). A policy
+ * The order of every policy: its criteria, then `RANKING_TIE_BREAKERS` (RN-COM-105, ARQ-04-API §4). A policy
  * only names its kind and its criteria, so the one of a new variant is a subclass with its own list (api #93).
  */
 export abstract class CriteriaRanking implements IRankingPolicy {
@@ -64,15 +77,18 @@ export abstract class CriteriaRanking implements IRankingPolicy {
       const difference = (a[field] ?? 0) - (b[field] ?? 0);
       if (difference !== 0) return direction === 'asc' ? difference : -difference;
     }
-    const byDate = Date.parse(a.achievedAt) - Date.parse(b.achievedAt);
-    if (byDate !== 0) return byDate;
-    return a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
-  }
-
-  toEntry(rank: number, displayName: string, result: RankedResult): LeaderboardEntry {
-    const entry: Record<string, number | string> = { rank, displayName };
-    for (const field of this.fields) entry[field] = result[field] ?? 0;
-    return entry as LeaderboardEntry;
+    for (const { field, direction } of RANKING_TIE_BREAKERS) {
+      const cmp =
+        field === 'achievedAt'
+          ? Date.parse(a.achievedAt) - Date.parse(b.achievedAt)
+          : a.userId < b.userId
+            ? -1
+            : a.userId > b.userId
+              ? 1
+              : 0;
+      if (cmp !== 0) return direction === 'asc' ? cmp : -cmp;
+    }
+    return 0;
   }
 }
 

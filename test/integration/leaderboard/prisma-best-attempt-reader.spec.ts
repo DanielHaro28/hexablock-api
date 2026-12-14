@@ -93,6 +93,25 @@ describe('API-04 · PrismaBestAttemptReader (PostgreSQL)', () => {
         ranking.thenTheNamesFollowTheOrderOf(policy);
       },
     );
+
+    it('should_match_page_and_position_order_when_score_and_achieved_at_are_tied', async () => {
+      // Arrange: two players with the exact same score and achievedAt timestamp
+      const ranking = (await RankingStoreTestApi.start()).givenTheBestAttempts(
+        BestAttemptMother.record({ name: 'Ana', scope: LINES_HEX, score: 500, achievedAt: TIME }),
+        BestAttemptMother.record({ name: 'Beto', scope: LINES_HEX, score: 500, achievedAt: TIME }),
+      );
+      const policy = new EndlessRanking();
+
+      // Act
+      await ranking.whenAPageIsRead(LINES_HEX, policy, 20, 0);
+
+      // Assert: page order matches domain compare, and positionOf matches page ranks
+      ranking.thenTheNamesFollowTheOrderOf(policy);
+      await ranking.whenThePositionIsAskedOf('Ana', LINES_HEX, policy);
+      ranking.thenTheOwnPositionMatchesThePageRank('Ana');
+      await ranking.whenThePositionIsAskedOf('Beto', LINES_HEX, policy);
+      ranking.thenTheOwnPositionMatchesThePageRank('Beto');
+    });
   });
 
   describe('RN-COM-104 · the global ranking of a variant with levels', () => {

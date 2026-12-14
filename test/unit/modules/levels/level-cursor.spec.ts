@@ -1,10 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import { LevelCursor } from '../../../../src/modules/levels/domain/level-cursor.js';
+import { Base64LevelCursorCodec } from '../../../../src/modules/levels/infrastructure/base64-level-cursor-codec.js';
 
 describe('RN-COM-77 · cursor of the level download (D-48)', () => {
+  const codec = new Base64LevelCursorCodec();
+
   it('should_encode_the_sequence_as_base64url_when_it_is_a_number', () => {
     // Act
-    const cursor = LevelCursor.encode(12n);
+    const cursor = codec.encode(12n);
 
     // Assert
     expect(cursor).toBe(Buffer.from('12').toString('base64url'));
@@ -15,7 +18,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
     'should_decode_to_the_same_sequence_when_it_was_encoded (%s)',
     (sequence) => {
       // Act
-      const decoded = LevelCursor.decode(LevelCursor.encode(sequence));
+      const decoded = codec.decode(codec.encode(sequence));
 
       // Assert
       expect(decoded).toBe(sequence);
@@ -36,7 +39,7 @@ describe('RN-COM-77 · cursor of the level download (D-48)', () => {
     ['another spelling of the same bytes', 'MTJ'],
   ])('should_not_decode_when_the_cursor_is_%s', (_label, cursor) => {
     // Act
-    const decoded = LevelCursor.decode(cursor);
+    const decoded = codec.decode(cursor);
 
     // Assert
     expect(decoded).toBeUndefined();

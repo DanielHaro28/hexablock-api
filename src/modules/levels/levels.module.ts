@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { USE_CASE_ASPECTS } from '../../common/config/aspects.module.js';
 import type { UseCaseAspects } from '../../common/config/use-case-aspects.js';
+import type { ILevelCursorCodec } from './application/level-cursor-codec.js';
 import type { ILevelRepository } from './application/level-repository.js';
 import type { ILevelSchemaChecker } from './application/level-schema-checker.js';
 import { LevelValidator } from './application/level-validator.js';
@@ -8,10 +9,12 @@ import { ListLevelsUseCase } from './application/list-levels.use-case.js';
 import { UpsertLevelUseCase } from './application/upsert-level.use-case.js';
 import { LevelVariantRegistry } from './domain/level-variant-registry.js';
 import { AjvLevelSchemaChecker } from './infrastructure/ajv-level-schema-checker.js';
+import { Base64LevelCursorCodec } from './infrastructure/base64-level-cursor-codec.js';
 import { PrismaLevelCatalog } from './infrastructure/prisma-level-catalog.js';
 import { PrismaLevelRepository } from './infrastructure/prisma-level-repository.js';
 import {
   LEVEL_CATALOG,
+  LEVEL_CURSOR_CODEC,
   LEVEL_REPOSITORY,
   LEVEL_SCHEMA_CHECKER,
   LEVEL_VARIANTS,
@@ -34,14 +37,16 @@ import { LevelsController } from './presentation/levels.controller.js';
     PrismaLevelCatalog,
     { provide: LEVEL_CATALOG, useExisting: PrismaLevelCatalog },
     { provide: LEVEL_VARIANTS, useFactory: () => LevelVariantRegistry.ofTheSuite() },
+    { provide: LEVEL_CURSOR_CODEC, useClass: Base64LevelCursorCodec },
     {
       provide: LIST_LEVELS,
-      inject: [LEVEL_REPOSITORY, LEVEL_VARIANTS, USE_CASE_ASPECTS],
+      inject: [LEVEL_REPOSITORY, LEVEL_VARIANTS, LEVEL_CURSOR_CODEC, USE_CASE_ASPECTS],
       useFactory: (
         levels: ILevelRepository,
         variants: LevelVariantRegistry,
+        cursors: ILevelCursorCodec,
         aspects: UseCaseAspects,
-      ) => aspects.logged('ListLevels', new ListLevelsUseCase(levels, variants)),
+      ) => aspects.logged('ListLevels', new ListLevelsUseCase(levels, variants, cursors)),
     },
     // The schema is read and compiled once, when the application starts
     { provide: LEVEL_SCHEMA_CHECKER, useFactory: () => AjvLevelSchemaChecker.create() },

@@ -1,4 +1,4 @@
-import type { FieldError } from '../../../common/domain/domain-error.js';
+import type { DomainIssue } from '../../../common/domain/domain-error.js';
 import { type FitVariant, checkFitStructure } from './fit-level-rules.js';
 import type { LevelTopology, Topology } from './level-topologies.js';
 import { type SortVariant, checkSortStructure } from './sort-level-rules.js';
@@ -18,16 +18,16 @@ export interface ILevelVariantStrategy {
 
   /**
    * The structural rules of a level of the variant that the backend checks (RN-COM-76, D-19), once the schema
-   * accepted it. Every problem is a `FieldError` with the JSON Pointer of what is wrong and the id of its rule.
+   * accepted it. Every problem is a `DomainIssue` with its logical path and the id of its rule.
    */
-  checkStructure(topology: LevelTopology, variant: unknown): FieldError[];
+  checkStructure(topology: LevelTopology, variant: unknown): DomainIssue[];
 }
 
 /** Hexa Fit: a figure and its pieces (RN-HF-12). It has no topology `any` (RN-COM-75). */
 export class FitLevelVariantStrategy implements ILevelVariantStrategy {
   readonly acceptsAnyTopology = false;
 
-  checkStructure(topology: LevelTopology, variant: unknown): FieldError[] {
+  checkStructure(topology: LevelTopology, variant: unknown): DomainIssue[] {
     // The schema only accepts a real topology in a Hexa Fit level
     return checkFitStructure(topology as Topology, variant as FitVariant);
   }
@@ -40,7 +40,7 @@ export class FitLevelVariantStrategy implements ILevelVariantStrategy {
 export class SortLevelVariantStrategy implements ILevelVariantStrategy {
   readonly acceptsAnyTopology = true;
 
-  checkStructure(topology: LevelTopology, variant: unknown): FieldError[] {
+  checkStructure(topology: LevelTopology, variant: unknown): DomainIssue[] {
     return checkSortStructure(topology, variant as SortVariant);
   }
 }

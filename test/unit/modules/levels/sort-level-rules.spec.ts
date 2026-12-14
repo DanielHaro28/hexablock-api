@@ -1,11 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
+import { toFieldErrors } from '../../../../src/common/application/json-pointer.js';
 import type { FieldError } from '../../../../src/common/domain/domain-error.js';
+import type { LevelTopology } from '../../../../src/modules/levels/domain/level-topologies.js';
 import {
   type SortVariant,
-  checkSortStructure,
+  checkSortStructure as checkSortDomainStructure,
 } from '../../../../src/modules/levels/domain/sort-level-rules.js';
 import { defaultSortBoard } from '../../../../src/modules/levels/domain/topology-geometry.js';
 import { LevelMother } from '../../../support/mothers/level.mother.js';
+
+function checkSortStructure(topology: LevelTopology, variant: SortVariant): FieldError[] {
+  return toFieldErrors(checkSortDomainStructure(topology, variant));
+}
 
 function codes(errors: readonly FieldError[]): string[] {
   return errors.map((error) => error.code);

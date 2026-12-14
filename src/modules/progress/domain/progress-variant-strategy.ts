@@ -3,8 +3,8 @@ import type { FitAttempt, HighScoreBest, LevelAttempt, SortAttempt } from './pro
 /** One result of a variant: the record of a variant without levels, or the best attempt of a level. */
 export type VariantResult = HighScoreBest | LevelAttempt;
 
-/** The columns of `best_attempts` that a result fills (ARQ-04-API §2); the ones it does not name stay empty. */
-export interface BestAttemptColumns {
+/** Performance metrics extracted from a variant result (domain-pure, persistence-agnostic). */
+export interface ResultMetrics {
   readonly stars?: number;
   readonly timeMs?: number;
   readonly moves?: number;
@@ -32,8 +32,8 @@ export interface IProgressVariantStrategy {
   /** Whether the values of a result can happen in the variant (RN-COM-108). The date is checked by the policy. */
   isPlausible(result: VariantResult): boolean;
 
-  /** The columns of `best_attempts` of a result of the variant (ARQ-04-API §2). */
-  toBestAttemptColumns(result: VariantResult): BestAttemptColumns;
+  /** Performance metrics of a result of the variant. */
+  metricsOf(result: VariantResult): ResultMetrics;
 }
 
 /** A score is a whole number from 0 to the cap of its variant (RN-COM-108). */
@@ -58,7 +58,7 @@ export class HighScoreVariantStrategy implements IProgressVariantStrategy {
     return scoreIsPlausible((result as Partial<HighScoreBest>).score, this.scoreCap);
   }
 
-  toBestAttemptColumns(result: VariantResult): BestAttemptColumns {
+  metricsOf(result: VariantResult): ResultMetrics {
     return { score: (result as HighScoreBest).score };
   }
 }
@@ -80,7 +80,7 @@ export class FitVariantStrategy implements IProgressVariantStrategy {
     return Number.isInteger(stars) && (stars as number) >= 1 && (stars as number) <= 3;
   }
 
-  toBestAttemptColumns(result: VariantResult): BestAttemptColumns {
+  metricsOf(result: VariantResult): ResultMetrics {
     const fit = result as FitAttempt;
     return { stars: fit.stars, timeMs: fit.timeMs, moves: fit.moves };
   }
@@ -105,7 +105,7 @@ export class SortVariantStrategy implements IProgressVariantStrategy {
     return scoreIsPlausible((result as Partial<SortAttempt>).score, this.scoreCap);
   }
 
-  toBestAttemptColumns(result: VariantResult): BestAttemptColumns {
+  metricsOf(result: VariantResult): ResultMetrics {
     const sort = result as SortAttempt;
     return { moves: sort.moves, score: sort.score };
   }
