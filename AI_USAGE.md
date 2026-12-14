@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-12-13 (IA-325)
+> **Última actualización:** 2026-12-14 (IA-333)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1087,6 +1087,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | Issue `hexablock-api#125` asignado, rama `feat/125-admin-panel`. En `docs/contracts/openapi.yaml`: 7 endpoints de solo lectura bajo `/v1/admin/*` y sus esquemas. En `src/common/`: `InMemoryLogBuffer` (`ILogBufferWriter` / `ILogBufferReader`) conectado a `NestLogger`, `accessLogMiddleware` y `GlobalExceptionFilter`, más CSP estricta (`adminHelmet`, sin `'unsafe-inline'`) para `/admin` en `src/app.setup.ts`. En `src/modules/admin/`: arquitectura de 4 capas (`admin-policies.ts`, 7 casos de uso de solo lectura con puertos segregados, `PrismaAdminReader` con `select` explícito sin `passwordHash`, `AdminController` con `@Roles('ADMIN')`, `AdminPanelController` sirviendo la SPA en HTML/CSS/JS vanilla usando `sessionStorage` y `textContent`), registrado en `eslint.config.js` y `AppModule`. Pruebas TDD: `in-memory-log-buffer.spec.ts`, `admin-policies.spec.ts`, `admin-use-cases.spec.ts` (vía `AdminTestApi`) y `test/e2e/admin.spec.ts` (vía `AdminHttpTestApi`). |
 | Modificaciones del equipo | @DanielHaro28 eligió las opciones A, A, A (documentar `/v1/admin/*` en `openapi.yaml`, enmascarar correos en búsquedas y servir SPA vanilla + buffer en memoria), aprobó el plan y revisó las pruebas escritas por la IA (D-59). En revisión del PR `#127`, se corrigieron el auxiliar E2E (`admin-http.test-api.ts`), el aislamiento de sesión en `admin-panel.js.ts` (con prueba en `admin-panel-js.spec.ts`), el conteo de jugadores (`role: 'USER'`), el ordenamiento y agregación global del leaderboard en `PrismaAdminReader`, el filtro `kind` (`purchase`/`power`) y los mínimos de `jars`/`units` en `openapi.yaml`. Queda sincronizar el contrato en `hexablock-app#423`, correr E2E con PostgreSQL en CI y verificar tras el despliegue en EC2. |
 | Lecciones | El subagente de arquitectura detectó que `admin-query.dto.ts` y `admin-panel.html.ts` usaban `hexa-match` y `triangle` en lugar de `hexa-merge`, `tri`, `cube` y `any` del contrato; se alinearon contra `common.schema.json`. El subagente de pruebas detectó nombres sin `_when_` y acceso directo al doble `logBuffer` desde la prueba, corregido con `givenLogs(...)` en `AdminTestApi`. |
+
+### IA-333 · Dependencias del diagrama de arquitectura y ampliación de los SVG — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Codex (GPT-6) |
+| Prompt | Mostrar las conexiones reales de infraestructura a adaptadores, casos de uso, puertos y dominio. Ampliar los diagramas al hacer clic desde GitHub. Mostrar todas las relaciones de clase, usar referencias grises entre bloques y solo flechas continuas de uso en arquitectura. Aplicar notación UML para asociación, agregación, composición y herencia en clases. Revisar los recuadros sin relaciones en ambos diagramas. |
+| Resultado | Extracción de referencias de TypeScript y enlaces de inyección de NestJS, puertos diferenciados, visor con navegación entre dependencias y enlaces a los SVG a tamaño completo. |
+| Modificaciones del equipo | Pendiente de revisión. |
+| Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. Las referencias grises permiten saltar entre bloques. Se revisan también los consumidores a través de funciones y constantes. El generador detecta recuadros sin conexión visible en las dos vistas. Se incorporó el módulo admin, se comprimieron los SVG del visor y se actualizó el README con la navegación y el enlace a la guía para APP. |
 
 ## 4. Evaluación crítica
 

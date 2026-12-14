@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+import { dependencies } from './dependencies.mjs';
 import { renderArchitecture } from './rings.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -84,9 +86,12 @@ for (const file of program.getSourceFiles()) {
       name +
       generic(n) +
       (bases.length ? '\n' + bases.join(', ') : '');
-    items.push({ layer, group, name, kind, label, fields, bases });
+    items.push({ declaration: n, layer, group, name, kind, label, fields, bases });
   }
   for (const n of file.statements) {
+    // The application pipeline is registered by a function, outside AppModule.
+    if (path === 'app.setup.ts' && ts.isFunctionDeclaration(n) && n.name.text === 'configureApp')
+      add(n, 'function', [n]);
     if (ts.isClassDeclaration(n)) add(n, flags(n) & F.Abstract ? 'abstract' : '', n.members);
     if (ts.isInterfaceDeclaration(n)) add(n, 'interface', n.members);
     if (ts.isVariableStatement(n))
@@ -98,7 +103,20 @@ for (const file of program.getSourceFiles()) {
   }
 }
 items.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+const classGraph = dependencies(items, checker, { complete: true });
+const byName = new Map(items.map((item) => [item.name, item]));
+if (byName.size !== items.length) throw Error('Duplicate type names need qualified diagram IDs');
 const header = '# Generado con render.mjs\nvars: { d2-config: { layout-engine: elk; pad: 24 } }\n';
+// A remote-only consumer would otherwise leave its target's definition
+// looking disconnected. Show the incoming reference at both ends.
+const connected = new Set();
+for (const [from, to] of classGraph) {
+  connected.add(from);
+  const a = byName.get(from),
+    b = byName.get(to);
+  if (a.layer === b.layer && a.group === b.group) connected.add(to);
+}
+const incoming = new Set();
 function layerBox(i, selected) {
   const groups = [...new Set(selected.map((x) => x.group))].sort();
   const [title, color, fill] = layers[i];
@@ -123,25 +141,7 @@ function layerBox(i, selected) {
         color +
         '"; stroke-dash: 4; font-size: 22; bold: true }',
     );
-    // A single parent per node keeps paths separate. Prefer declared base types.
     const edges = [];
-    const parents = new Map();
-    for (const x of nodes) {
-      const base = nodes.find((y) => x.bases.some((b) => b.split('<')[0] === y.name));
-      if (base) parents.set(x, base);
-    }
-    for (const x of nodes) {
-      if (parents.has(x)) continue;
-      for (const y of nodes) {
-        if (x === y || !x.fields.some((s) => new RegExp('\\b' + y.name + '\\b').test(s))) continue;
-        let root = y;
-        while (parents.has(root)) root = parents.get(root);
-        if (root !== x) {
-          parents.set(x, y);
-          break;
-        }
-      }
-    }
     for (const x of nodes) {
       lines.push(
         '    ' + x.name + ': ' + q(x.label) + ' {',
@@ -149,17 +149,41 @@ function layerBox(i, selected) {
         ...x.fields.map((s) => '      ' + s),
         '    }',
       );
-      const y = parents.get(x);
-      if (y) {
-        const link = '    ' + x.name + ' -> ' + y.name;
-        if (x.bases.some((b) => b.split('<')[0] === y.name))
-          edges.push(
-            link +
-              ' { target-arrowhead: { shape: triangle; style.filled: false }' +
-              (y.kind === 'interface' ? '; style.stroke-dash: 4' : '') +
-              ' }',
+      for (const [from, to, kind] of classGraph) {
+        const mirror = x.name === to && !connected.has(to);
+        if (!mirror && from !== x.name) continue;
+        if (mirror) incoming.add(to);
+        const dest = byName.get(mirror ? from : to);
+        const local = dest.layer === i && dest.group === group;
+        // A local copy of each remote endpoint avoids routes across module borders.
+        const proxy = 'ref_' + from + '_' + to;
+        const start = mirror ? proxy : from;
+        const endpoint = local || mirror ? to : proxy;
+        if (!local) {
+          const label = dest.name + '\n' + layers[dest.layer][0] + ' · ' + dest.group;
+          lines.push(
+            '    ' +
+              proxy +
+              ': ' +
+              q(label) +
+              ' { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }',
           );
-        else edges.push(link + ' { style.stroke: "#73859A" }');
+        }
+        if (kind === 'agregación' || kind === 'composición') {
+          const filled = kind === 'composición';
+          edges.push(
+            `    ${start} <-> ${endpoint} { source-arrowhead: { shape: diamond; style.filled: ${filled} }; target-arrowhead.shape: none }`,
+          );
+          continue;
+        }
+        const style =
+          kind === 'extiende' || kind === 'implementa'
+            ? 'target-arrowhead: { shape: triangle; style.filled: false }' +
+              (kind === 'implementa' ? '; style.stroke-dash: 4' : '')
+            : 'target-arrowhead.shape: arrow; style.stroke: "' +
+              (kind.startsWith('inyecta') ? '#02796E' : local ? '#365776' : '#758396') +
+              '"';
+        edges.push('    ' + start + ' -> ' + endpoint + ' { ' + style + ' }');
       }
     }
     lines.push(...edges, '  }');
@@ -173,10 +197,28 @@ for (const i of layers.keys())
     i,
     items.filter((x) => x.layer === i),
   );
+for (const { name } of items) {
+  if (!connected.has(name) && !incoming.has(name))
+    throw Error('Review unconnected declaration: ' + name);
+}
 writeFileSync('classes.d2', source);
 execFileSync('d2', ['classes.d2', 'classes.svg'], { stdio: 'inherit' });
-renderArchitecture(
-  items.filter((x) => !x.kind || x.kind === 'abstract'),
+const graph = renderArchitecture(
+  items.filter(
+    (x) =>
+      !x.kind ||
+      x.kind === 'abstract' ||
+      (x.layer === 1 && /^I[A-Z]/.test(x.name)) ||
+      [
+        'Pagination',
+        'configureApp',
+        'PasswordPolicy',
+        'User',
+        'GameProgress',
+        'SpendEntry',
+      ].includes(x.name),
+  ),
+  checker,
   layers,
 );
 console.log(
@@ -186,13 +228,18 @@ console.log(
   'members',
 );
 
+// Browsers otherwise use the fallback 300 × 150 size for embedded SVGs.
+const detail = readFileSync('classes.svg', 'utf8');
+const [, w, h] = detail.match(/viewBox="0 0 (\d+) (\d+)"/);
+writeFileSync('classes.svg', detail.replace('<svg ', `<svg width="${w}" height="${h}" `));
 const diagrams = ['architecture', 'classes'].map((name) => {
   const svg = readFileSync(name + '.svg', 'utf8');
   return svg.slice(svg.indexOf('<svg'));
 });
 writeFileSync(
   'index.html',
-  readFileSync('viewer.template.html', 'utf8').replace('<!-- diagrams -->', () =>
-    diagrams.join('\n'),
-  ),
+  readFileSync('viewer.template.html', 'utf8')
+    .replace('/* classGraph */ []', () => JSON.stringify(classGraph))
+    .replace('/* graph */ []', () => JSON.stringify(graph))
+    .replace('PACKED_DIAGRAMS', () => gzipSync(diagrams.join('\n')).toString('base64')),
 );

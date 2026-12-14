@@ -71,6 +71,64 @@
       padding: 8px 14px;
       font-size: 13px;
     }
+    section {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    main {
+      min-width: 0;
+    }
+    aside {
+      width: min(320px, 35vw);
+      padding: 12px;
+      overflow: auto;
+      background: #f5f8fb;
+      border-left: 1px solid #ccd7e5;
+      overflow-wrap: anywhere;
+    }
+    aside button {
+      width: 100%;
+      margin: 4px 0;
+      text-align: left;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    aside small {
+      display: block;
+      color: #506684;
+      margin-bottom: 3px;
+    }
+    aside h3 {
+      font-size: 15px;
+      margin: 16px 0 4px;
+    }
+    svg .chosen rect:first-child {
+      stroke: #dc6e13;
+      stroke-width: 5px !important;
+    }
+    path.related {
+      stroke-width: 3px !important;
+      stroke: #bd5200 !important;
+    }
+    path.muted {
+      opacity: 0.2;
+    }
+    [data-ref] {
+      cursor: pointer;
+    }
+    [data-ref]:hover rect {
+      fill: #ffebcc;
+    }
+    @media (max-width: 700px) {
+      section {
+        flex-direction: column;
+      }
+      aside {
+        width: 100%;
+        max-height: 30vh;
+      }
+    }
   </style>
   <header>
     <strong>HexaBlock API</strong>
@@ -87,15 +145,34 @@
     ><button id="plus" aria-label="Acercar">+</button>
     <button id="fit">Ajustar</button>
   </header>
-  <main><!-- diagrams --></main>
+  <section>
+    <main>Abriendo diagramas…</main>
+    <aside hidden></aside>
+  </section>
   <footer>
-    Clic para ampliar · Arrastra para desplazarte · Usa la rueda para acercar o alejar
+    Clic en una clase para explorarla · Arrastra para desplazarte · Usa la rueda para acercar o
+    alejar
   </footer>
-  <script>
+  <script type="module">
+    // Both SVGs are embedded to keep this single file usable offline.
+    const data = Uint8Array.from(atob('PACKED_DIAGRAMS'), (c) => c.charCodeAt(0));
+    if (!window.DecompressionStream)
+      throw new Error(
+        (document.querySelector('main').textContent =
+          'Abre este archivo con un navegador actualizado que admita DecompressionStream.'),
+      );
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+    document.querySelector('main').innerHTML = await new Response(stream).text();
     const $ = (selector) => document.querySelector(selector);
+    const graph = /* graph */ [];
+    const classGraph = /* classGraph */ [];
+    const visits = [];
+    const sidebar = $('aside');
     const pane = $('main');
     const [arch, detail] = pane.children;
     const instructions = $('footer').textContent;
+    const uml =
+      '→ Asociación · ◇ Agregación · ◆ Composición · △ Herencia · △ discontinua para implementación';
     const targets = new Map();
     const areas = new Map();
     let view, scale, drag, frame, x, y, bounds;
@@ -111,12 +188,37 @@
         .replace(/^«.*?» /, '')
         .split('<')[0];
       const { x, y, width, height } = rect.previousElementSibling;
+      rect.parentNode.dataset.name = name;
       targets.set(name, {
         x: x.baseVal.value - origin.x,
         y: y.baseVal.value - origin.y,
         w: width.baseVal.value,
         h: height.baseVal.value,
       });
+    }
+    // Keep references separate from declarations so search always finds the full box.
+    for (const rect of detail.querySelectorAll('rect[fill="#E7EBF0"]')) {
+      const g = rect.parentElement.parentElement;
+      const name = g.querySelector('tspan').textContent;
+      if (!targets.has(name)) throw Error('Unknown reference ' + name);
+      g.dataset.ref = name;
+    }
+    const paths = [];
+    for (const path of detail.querySelectorAll('path.connection')) {
+      // D2 encodes the qualified edge ID on its containing SVG group.
+      const id = atob(path.parentElement.getAttribute('class'));
+      const pair = id.match(/\((\w+) (?:&lt;)?-&gt; (\w+)\)/);
+      if (!pair) continue;
+      const [, idFrom, idTo] = pair;
+      const from = idFrom.startsWith('ref_') ? idFrom.slice(4, -idTo.length - 1) : idFrom;
+      const to = idTo.replace('ref_' + from + '_', '');
+      paths.push({ from, to, path });
+    }
+    function highlight(name) {
+      for (const { from, to, path } of paths) {
+        path.classList.toggle('related', name === from || name === to);
+        path.classList.toggle('muted', !!name && name !== from && name !== to);
+      }
     }
     for (const g of arch.querySelectorAll('[data-name]')) {
       const { e, f } = g.transform.baseVal.getItem(0).matrix;
@@ -146,6 +248,10 @@
       schedule();
     }
     function show(svg) {
+      visits.length = 0;
+      highlight(null);
+      sidebar.hidden = true;
+      document.querySelector('.chosen')?.classList.remove('chosen');
       view = svg;
       bounds = pane.getBoundingClientRect();
       for (const [button, node] of [
@@ -159,7 +265,7 @@
       scale = Math.min(bounds.width / size.width, bounds.height / size.height);
       x = size.x + (size.width - bounds.width / scale) / 2;
       y = size.y + (size.height - bounds.height / scale) / 2;
-      $('footer').textContent = instructions;
+      $('footer').textContent = view === detail ? uml : instructions;
       schedule();
     }
     $('#arch').onclick = () => show(arch);
@@ -177,7 +283,15 @@
     };
     pane.onpointerdown = (e) => {
       pane.setPointerCapture(e.pointerId);
-      drag = { px: e.clientX, py: e.clientY, x, y };
+      drag = {
+        name:
+          e.target.closest('[data-ref]')?.dataset.ref ??
+          e.target.closest('[data-name]')?.dataset.name,
+        px: e.clientX,
+        py: e.clientY,
+        x,
+        y,
+      };
     };
     pane.onpointermove = (e) => {
       if (!drag) return;
@@ -187,9 +301,15 @@
     };
     pane.onpointerup = (e) => {
       if (drag && Math.hypot(drag.px - e.clientX, drag.py - e.clientY) < 4) {
+        if (drag.name) {
+          const name = drag.name;
+          drag = null;
+          focusNode(name);
+          return;
+        }
         const u = x + (e.clientX - bounds.left) / scale,
           v = y + (e.clientY - bounds.top) / scale;
-        scale = Math.min(5, scale * 2);
+        scale = Math.min(5, scale * 3);
         x = u - bounds.width / (2 * scale);
         y = v - bounds.height / (2 * scale);
         schedule();
@@ -207,17 +327,64 @@
         $('footer').textContent = 'No se encontró ese nombre.';
         return;
       }
+      focusNode(name);
+    }
+    function focusNode(name) {
       if (!areas.has(name)) show(detail);
+      $('#query').value = name;
+      document.querySelector('.chosen')?.classList.remove('chosen');
+      view.querySelector('[data-name="' + CSS.escape(name) + '"]')?.classList.add('chosen');
+      sidebar.replaceChildren();
+      sidebar.hidden = false;
+      const links = view === arch ? graph : classGraph;
+      if (view === detail) highlight(name);
+      if (visits.at(-1) !== name) visits.push(name);
+      {
+        const add = (tag, label) => {
+          const element = document.createElement(tag);
+          element.textContent = label;
+          sidebar.append(element);
+          return element;
+        };
+        if (visits.length > 1)
+          add('button', '← Volver a ' + visits.at(-2)).onclick = () => {
+            visits.pop();
+            focusNode(visits.at(-1));
+          };
+        add('strong', name);
+        if (view === arch)
+          add('button', 'Ver atributos y métodos').onclick = () => {
+            show(detail);
+            focusNode(name);
+          };
+        for (const i of [0, 1]) {
+          const rows = links.filter((edge) => edge[i] === name);
+          if (!rows.length) continue;
+          add('h3', i ? 'Entrantes' : 'Salientes');
+          for (const edge of rows) {
+            const target = edge[1 - i];
+            const button = add('button', target);
+            const label = document.createElement('small');
+            label.textContent = (i ? '← ' : '→ ') + edge[2];
+            button.prepend(label);
+            button.onclick = () => focusNode(target);
+          }
+        }
+        if (!links.some(([a, b]) => a === name || b === name))
+          add('p', 'Sin conexiones en esta vista.');
+        add('button', 'Volver al diagrama').onclick = () => show(view);
+        sidebar.scrollTop = 0;
+      }
+      bounds = pane.getBoundingClientRect();
       const box = (view === arch ? areas : targets).get(name);
       scale = Math.min(
-        view === arch ? 2 : 1.25,
-        (bounds.width - 40) / box.w,
+        view === arch ? 1.4 : 1.25,
+        Math.max(view === arch ? 0.65 : 0.75, (bounds.width - 40) / box.w),
         (bounds.height - 40) / box.h,
       );
-      x = box.x + box.w / 2 - bounds.width / (2 * scale);
+      x = box.x - Math.max(20, (bounds.width - box.w * scale) / 2) / scale;
       y = box.y + box.h / 2 - bounds.height / (2 * scale);
-      $('footer').textContent =
-        name + (view === detail ? ' · + público · − privado · # protegido' : '');
+      $('footer').textContent = name + (view === detail ? ' · ' + uml : '');
       schedule();
     }
     $('#query').onchange = find;
