@@ -1033,6 +1033,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Modificaciones del equipo | El usuario aprobó el plan (incluido el PR pareado en `hexablock-app` para `SECURITY-BASELINE.md`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda verificar el preflight en vivo tras desplegar en EC2. |
 | Lecciones | Las pruebas unitarias detectaron que el mensaje de error de `CORS_ALLOWED_ORIGINS` contenía el ejemplo literal `http://localhost`, haciendo fallar la aserción de no reflejar el valor inválido (CWE-209); se reescribió en términos genéricos. La revisión de arquitectura señaló el alias duplicado `RuntimeEnv` / `NodeEnv`, que se unificó en `app-config.ts`. |
 
+### IA-332 · Panel web de solo lectura para logs y datos del juego (#125) — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium), con subagentes de pruebas, revisión de arquitectura y revisión de seguridad |
+| Prompt | «Implementar story #125, como el skill, los sub agentes de seguridad y arquitectura de modelo hydrogen medium, tambien el de las pruebas hydrogen, me asignas el issue. recuerda DRY, SOLID.» y «A,A,A, Ok» |
+| Resultado | Issue `hexablock-api#125` asignado, rama `feat/125-admin-panel`. En `docs/contracts/openapi.yaml`: 7 endpoints de solo lectura bajo `/v1/admin/*` y sus esquemas. En `src/common/`: `InMemoryLogBuffer` (`ILogBufferWriter` / `ILogBufferReader`) conectado a `NestLogger`, `accessLogMiddleware` y `GlobalExceptionFilter`, más CSP estricta (`adminHelmet`, sin `'unsafe-inline'`) para `/admin` en `src/app.setup.ts`. En `src/modules/admin/`: arquitectura de 4 capas (`admin-policies.ts`, 7 casos de uso de solo lectura con puertos segregados, `PrismaAdminReader` con `select` explícito sin `passwordHash`, `AdminController` con `@Roles('ADMIN')`, `AdminPanelController` sirviendo la SPA en HTML/CSS/JS vanilla usando `sessionStorage` y `textContent`), registrado en `eslint.config.js` y `AppModule`. Pruebas TDD: `in-memory-log-buffer.spec.ts`, `admin-policies.spec.ts`, `admin-use-cases.spec.ts` (vía `AdminTestApi`) y `test/e2e/admin.spec.ts` (vía `AdminHttpTestApi`). |
+| Modificaciones del equipo | @DanielHaro28 eligió las opciones A, A, A (documentar `/v1/admin/*` en `openapi.yaml`, enmascarar correos en búsquedas y servir SPA vanilla + buffer en memoria) y aprobó el plan. ⚠️ completar: revisión de las pruebas escritas por la IA (D-59), sincronización pareada del contrato en `hexablock-app` (`/paired-change`) y verificación tras el despliegue en EC2. |
+| Lecciones | El subagente de arquitectura detectó que `admin-query.dto.ts` y `admin-panel.html.ts` usaban `hexa-match` y `triangle` en lugar de `hexa-merge`, `tri`, `cube` y `any` del contrato; se alinearon contra `common.schema.json`. El subagente de pruebas detectó nombres sin `_when_` y acceso directo al doble `logBuffer` desde la prueba, corregido con `givenLogs(...)` en `AdminTestApi`. |
+
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
@@ -1073,6 +1084,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | `check-traceability.js` buscaba `describe(` en todo el texto de los `.spec.ts` y los *fixtures* de su propia prueba usaban IDs reales (`E-COM-2`, `SEC-API-01`, etc.), creando un falso positivo permanente (IA-157) | Revisión de arquitectura y seguridad antes del PR | Se ancló `DESCRIBE_CALL_RE` al inicio de línea, se cambiaron los *fixtures* a IDs sintéticos (`E-TST-*`, `SEC-*-9*`) y se añadió prueba contra falsos positivos en comentarios y cadenas |
 | La IA escribió el código de ECO-01 antes que sus pruebas, al revés de `/implement-story` §3 | La IA lo advirtió al correr las pruebas (IA-260) | Tres mutaciones del código para confirmar que las pruebas fallan por la razón esperada; las siguientes historias empiezan por las pruebas |
 | E-ECO-2 usaba, con el perfil de E-ECO-1, una Bomba pagando su precio, aunque ese perfil tiene la Bomba del logro de Lines y RN-POD-11 gasta primero el inventario | La prueba de E-ECO-1 con el `economy.json` real (IA-262) | E-ECO-2 usa dos Bombas, la del regalo y una pagada: los números no cambian |
+| `admin-query.dto.ts` y `admin-panel.html.ts` listaban `hexa-match` y `triangle` en lugar de `hexa-merge`, `tri`, `cube` y `any` del contrato (IA-332) | Revisión de arquitectura contra `docs/contracts/schemas/common.schema.json` | Se alinearon `GAME_IDS`, `TOPOLOGIES`, `LEVEL_TOPOLOGIES` y los `<select>` del panel con el contrato |
 
 ### 4.3 Reflexión del equipo
 
