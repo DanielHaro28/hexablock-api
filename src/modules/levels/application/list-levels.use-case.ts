@@ -7,6 +7,7 @@ import {
   topologiesToDeliver,
 } from '../domain/level-topologies.js';
 import type { LevelVariantRegistry } from '../domain/level-variant-registry.js';
+import type { ILevelCursorCodec } from './level-cursor-codec.js';
 import type { ILevelRepository, LevelDocument } from './level-repository.js';
 
 export interface ListLevelsInput {
@@ -34,10 +35,12 @@ export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
   constructor(
     private readonly levels: ILevelRepository,
     private readonly variants: LevelVariantRegistry,
+    private readonly cursors: ILevelCursorCodec,
   ) {}
 
   async execute(input: ListLevelsInput): Promise<LevelsPage> {
-    const after = input.cursor === undefined ? LevelCursor.START : LevelCursor.decode(input.cursor);
+    const after =
+      input.cursor === undefined ? LevelCursor.START : this.cursors.decode(input.cursor);
     if (after === undefined) {
       throw new ValidationError([{ pointer: '/cursor', code: 'invalid-value' }]);
     }
@@ -53,7 +56,7 @@ export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
     const nextPosition = last === undefined ? after : { xid: last.changeXid, seq: last.changeSeq };
     return {
       levels: changes.map((change) => change.level),
-      nextCursor: LevelCursor.encode(nextPosition),
+      nextCursor: this.cursors.encode(nextPosition),
     };
   }
 }

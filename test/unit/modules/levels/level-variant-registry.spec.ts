@@ -87,7 +87,7 @@ describe('RN-COM-76 · the structural rules of each variant are the ones of its 
     const errors = fit.checkStructure('hex', variant);
 
     // Assert
-    expect(errors).toContainEqual({ pointer: '/variant/pieces', code: 'rn-hf-12-a' });
+    expect(errors).toContainEqual({ path: ['variant', 'pieces'], code: 'rn-hf-12-a' });
   });
 
   it('should_check_the_rules_of_hexa_sort_when_the_strategy_is_the_one_of_hexa_sort', () => {
@@ -100,7 +100,7 @@ describe('RN-COM-76 · the structural rules of each variant are the ones of its 
     const errors = sort.checkStructure('any', variant);
 
     // Assert
-    expect(errors).toEqual([{ pointer: '/variant/generation', code: 'rn-hs-12-generation' }]);
+    expect(errors).toEqual([{ path: ['variant', 'generation'], code: 'rn-hs-12-generation' }]);
   });
 
   it('should_find_no_problem_when_each_strategy_checks_the_example_of_its_variant', () => {

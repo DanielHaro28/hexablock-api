@@ -1,4 +1,4 @@
-import type { FieldError } from '../../src/common/domain/domain-error.js';
+import type { DomainIssue, FieldError } from '../../src/common/domain/domain-error.js';
 import type { ILevelSchemaChecker } from '../../src/modules/levels/application/level-schema-checker.js';
 import type {
   LevelGameId,
@@ -30,11 +30,11 @@ export interface FifthVariant {
 export class FifthLevelVariantStrategy implements ILevelVariantStrategy {
   readonly acceptsAnyTopology = true;
 
-  checkStructure(_topology: LevelTopology, variant: unknown): FieldError[] {
+  checkStructure(_topology: LevelTopology, variant: unknown): DomainIssue[] {
     const goal = (variant as FifthVariant).goal;
     return Number.isInteger(goal) && goal >= 1 && goal <= FIFTH_MAX_GOAL
       ? []
-      : [{ pointer: '/variant/goal', code: 'fifth-goal' }];
+      : [{ path: ['variant', 'goal'], code: 'fifth-goal' }];
   }
 }
 

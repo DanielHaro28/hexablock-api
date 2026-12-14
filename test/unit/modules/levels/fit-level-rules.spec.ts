@@ -1,10 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
+import { toFieldErrors } from '../../../../src/common/application/json-pointer.js';
 import type { FieldError } from '../../../../src/common/domain/domain-error.js';
 import {
   type FitVariant,
-  checkFitStructure,
+  checkFitStructure as checkFitDomainStructure,
 } from '../../../../src/modules/levels/domain/fit-level-rules.js';
+import type { Topology } from '../../../../src/modules/levels/domain/level-topologies.js';
 import { LevelMother } from '../../../support/mothers/level.mother.js';
+
+function checkFitStructure(topology: Topology, variant: FitVariant): FieldError[] {
+  return toFieldErrors(checkFitDomainStructure(topology, variant));
+}
 
 function codes(errors: readonly FieldError[]): string[] {
   return errors.map((error) => error.code);

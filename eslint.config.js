@@ -7,6 +7,63 @@ import tseslint from 'typescript-eslint';
 // Business modules (ARQ-01-API §3). `health` has no layers of its own beyond its module.
 const MODULES = ['auth', 'users', 'progress', 'leaderboard', 'levels', 'health', 'wallet'];
 
+const NODE_BUILTINS = [
+  'node:*',
+  'assert',
+  'assert/strict',
+  'async_hooks',
+  'buffer',
+  'child_process',
+  'cluster',
+  'console',
+  'constants',
+  'crypto',
+  'dgram',
+  'diagnostics_channel',
+  'dns',
+  'dns/promises',
+  'events',
+  'fs',
+  'fs/promises',
+  'http',
+  'http2',
+  'https',
+  'inspector',
+  'inspector/promises',
+  'module',
+  'net',
+  'os',
+  'path',
+  'path/posix',
+  'path/win32',
+  'perf_hooks',
+  'process',
+  'punycode',
+  'querystring',
+  'readline',
+  'readline/promises',
+  'repl',
+  'stream',
+  'stream/consumers',
+  'stream/promises',
+  'stream/web',
+  'string_decoder',
+  'sys',
+  'timers',
+  'timers/promises',
+  'tls',
+  'trace_events',
+  'tty',
+  'url',
+  'util',
+  'util/types',
+  'v8',
+  'vm',
+  'wasi',
+  'worker_threads',
+  'zlib',
+];
+
 const NEST_PRISMA_AND_LIBRARIES = [
   '@nestjs/*',
   '@prisma/*',
@@ -28,25 +85,69 @@ const restrict = (patterns) => ({
   'no-restricted-imports': ['error', { patterns }],
 });
 
-const domainRule = restrict([
-  {
-    group: NEST_PRISMA_AND_LIBRARIES,
-    message: 'domain/ is plain TypeScript: no NestJS, Prisma or infrastructure libraries (RNF-12).',
-  },
-  {
-    group: ['**/application/**', '**/presentation/**', '**/infrastructure/**'],
-    message: 'domain/ is layer 1: it cannot import the layers around it.',
-  },
-]);
+const domainRule = {
+  ...restrict([
+    {
+      group: [...NEST_PRISMA_AND_LIBRARIES, ...NODE_BUILTINS],
+      message:
+        'domain/ is plain TypeScript: no NestJS, Prisma, Node built-ins or infrastructure libraries (RNF-12).',
+    },
+    {
+      group: ['**/application/**', '**/presentation/**', '**/infrastructure/**'],
+      message: 'domain/ is layer 1: it cannot import the layers around it.',
+    },
+  ]),
+  'no-restricted-globals': [
+    'error',
+    {
+      name: 'Buffer',
+      message: 'domain/ is plain TypeScript: Buffer belongs in infrastructure/ (RNF-12).',
+    },
+  ],
+};
 
 const applicationRule = restrict([
   {
-    group: ['@prisma/*', 'prisma', 'pg', 'argon2', 'jsonwebtoken'],
-    message: 'application/ talks to ports (interfaces), not to Prisma or other libraries (RNF-12).',
+    group: [...NEST_PRISMA_AND_LIBRARIES, ...NODE_BUILTINS],
+    message:
+      'application/ talks to ports (interfaces), not to NestJS, Prisma, Node built-ins or other libraries (RNF-12).',
   },
   {
     group: ['**/presentation/**', '**/infrastructure/**'],
     message: 'application/ cannot import infrastructure/ or presentation/: use a port (RNF-12).',
+  },
+]);
+
+const presentationRule = restrict([
+  {
+    group: ['@prisma/*', 'prisma', '**/prisma/**', '**/infrastructure/**'],
+    message:
+      'presentation/ talks to use cases and application contracts, never directly to PrismaService or infrastructure/ (ARQ-01-API §2).',
+  },
+  {
+    group: ['**/domain/**', '!**/common/domain/domain-error.js'],
+    message:
+      'presentation/ cannot import module domain/ directly: go through application contracts (ARQ-01-API §2; shared domain errors from common/domain/domain-error.js are allowed per D-22).',
+  },
+  {
+    group: [
+      '**/*-repository*',
+      '**/level-catalog*',
+      '**/best-attempt-reader*',
+      '**/spend-history*',
+      '**/*transaction-runner*',
+      '**/health-probe*',
+      '**/economy-source*',
+    ],
+    message:
+      'presentation/ cannot import repository or persistence ports: go through a use case (ARQ-01-API §2).',
+  },
+  {
+    group: ['**/*.tokens.js', '**/*.tokens'],
+    importNamePattern:
+      '(REPOSITORY|LEVEL_CATALOG|BEST_ATTEMPT_READER|SPEND_HISTORY|TRANSACTION_RUNNER|HEALTH_PROBE|ECONOMY_SOURCE)$',
+    message:
+      'presentation/ cannot inject repository or persistence tokens: go through a use case (ARQ-01-API §2).',
   },
 ]);
 
@@ -91,6 +192,7 @@ export default tseslint.config(
   ...otherModulesInfrastructure,
   { files: ['src/**/domain/**/*.ts'], rules: domainRule },
   { files: ['src/**/application/**/*.ts'], rules: applicationRule },
+  { files: ['src/modules/*/presentation/**/*.ts'], rules: presentationRule },
   {
     // Tests may use Jest and Nest testing helpers freely.
     files: ['test/**/*.ts', '**/*.spec.ts'],

@@ -1,7 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 import { MalformedFileError } from '../../../../src/modules/wallet/domain/malformed-file.error.js';
-import { parseShopCatalog } from '../../../../src/modules/wallet/domain/shop-json.js';
-import { ShopCatalog, shopItem } from '../../../../src/modules/wallet/domain/shop.js';
+import {
+  ShopCatalog,
+  shopItem,
+  validateShopCatalog,
+} from '../../../../src/modules/wallet/domain/shop.js';
+import { mapShopItems } from '../../../../src/modules/wallet/infrastructure/shop-json-mapper.js';
 import { ShopMother } from '../../../support/mothers/shop.mother.js';
 
 // The catalog and its reader are pure, so they are tested directly with the real file of `prisma/seed/shop/`
@@ -144,7 +148,7 @@ describe('RN-TND-04 · the checks of the catalog when the API loads it', () => {
     ],
   ])('should_fail_with_a_malformed_file_when_%s', (_case, json) => {
     // Act
-    const parse = () => parseShopCatalog(json);
+    const parse = () => validateShopCatalog(mapShopItems(json));
 
     // Assert
     expect(parse).toThrow(MalformedFileError);
@@ -163,7 +167,7 @@ describe('RN-TND-04 · the checks of the catalog when the API loads it', () => {
     );
 
     // Act
-    const catalog = parseShopCatalog(json);
+    const catalog = validateShopCatalog(mapShopItems(json));
 
     // Assert
     expect(catalog.byId('pack-bomb-10')?.units).toBe(10);

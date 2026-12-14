@@ -10,14 +10,19 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { LEVEL_GAME_IDS, type LevelGameId, type Topology } from '../domain/level-topologies.js';
+import {
+  LEVEL_GAME_IDS,
+  TOPOLOGIES,
+  type LevelGameId,
+  type Topology,
+} from '../application/level-options.js';
 
 /** The query of `GET /v1/levels` (`gameId`, `topology`, `cursor` and `limit` of the contract). */
 export class ListLevelsQuery {
   @IsIn(LEVEL_GAME_IDS)
   gameId!: LevelGameId;
 
-  @IsIn(['hex', 'square', 'tri', 'cube'])
+  @IsIn(TOPOLOGIES)
   topology!: Topology;
 
   /** Opaque: it is only the text of a previous `nextCursor`. The use case decides whether it is one. */

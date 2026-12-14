@@ -70,6 +70,10 @@ export class FakePasswordHasher implements IPasswordHasher {
     this.verified.push({ hash, password });
     return Promise.resolve(hash === FakePasswordHasher.hashOf(password));
   }
+
+  async verifyDummy(password: string): Promise<void> {
+    await this.verify('hash-of-nobody', password);
+  }
 }
 
 export class FakeTokenIssuer implements ITokenIssuer {

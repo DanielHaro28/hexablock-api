@@ -1,37 +1,29 @@
 import { readFile } from 'node:fs/promises';
-import type { IEconomySource } from '../application/economy-source.js';
-import type { EconomyConfig } from '../domain/economy.js';
-import { parseEconomyConfig } from '../domain/economy-json.js';
-import { parseShopCatalog } from '../domain/shop-json.js';
-import type { ShopCatalog } from '../domain/shop.js';
+import type { IEconomyFileReader, MappedEconomyData } from '../application/economy-file-reader.js';
+import { mapEconomyConfig } from './economy-json-mapper.js';
+import { mapShopItems } from './shop-json-mapper.js';
 
 /**
- * Adapter of `IEconomySource`: `economy.json` and `catalog.json`, the copies of the app's files in `prisma/seed/`
- * (copied next to the code in the image). Both are read and checked once, when the application starts: a broken
- * file stops the start (`MalformedFileError`), it is never a player's problem.
+ * Infrastructure adapter of `IEconomyFileReader` (layer 3): reads `economy.json` and `catalog.json` from disk
+ * and maps their JSON payloads into domain structures. Catalog-wide validation runs in layer 2 (`LoadEconomyUseCase`).
  */
-export class FileEconomySource implements IEconomySource {
-  private constructor(
-    private readonly economy: EconomyConfig,
-    private readonly shop: ShopCatalog,
+export class FileEconomySource implements IEconomyFileReader {
+  constructor(
+    private readonly files: {
+      readonly economy: string;
+      readonly catalog: string;
+    },
   ) {}
 
-  static async load(files: {
-    readonly economy: string;
-    readonly catalog: string;
-  }): Promise<FileEconomySource> {
-    return new FileEconomySource(
-      parseEconomyConfig(await readJson(files.economy)),
-      parseShopCatalog(await readJson(files.catalog)),
-    );
-  }
-
-  config(): EconomyConfig {
-    return this.economy;
-  }
-
-  catalog(): ShopCatalog {
-    return this.shop;
+  async read(): Promise<MappedEconomyData> {
+    const [economyRaw, catalogRaw] = await Promise.all([
+      readJson(this.files.economy),
+      readJson(this.files.catalog),
+    ]);
+    return {
+      economy: mapEconomyConfig(economyRaw),
+      items: mapShopItems(catalogRaw),
+    };
   }
 }
 

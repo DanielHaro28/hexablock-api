@@ -1,4 +1,4 @@
-import type { FieldError } from '../../../common/domain/domain-error.js';
+import type { DomainIssue, DomainPathSegment } from '../../../common/domain/domain-error.js';
 import type { LevelTopology } from './level-topologies.js';
 import { CELL_LENGTH, type Cell, cellKey, defaultSortBoard } from './topology-geometry.js';
 
@@ -35,8 +35,6 @@ export interface SortVariant {
 /** A block of this many tiles or more on top of a stack is already complete (RN-HS-12). */
 const MAX_TOP_BLOCK = 9;
 
-const VARIANT = '/variant';
-
 /** The tiles of the block on top: the last colour, as many times as it repeats at the end. */
 function topBlockSize(stack: readonly string[]): number {
   const top = stack.at(-1);
@@ -45,11 +43,11 @@ function topBlockSize(stack: readonly string[]): number {
   return size;
 }
 
-/** One cell named by a modifier of the level, with the JSON Pointer of its address. */
+/** One cell named by a modifier of the level, with its logical path. */
 interface ModifierCell {
   kind: 'wasp' | 'honey' | 'covered';
   cell: Cell;
-  at: string;
+  path: readonly DomainPathSegment[];
 }
 
 /** The cells of the modifiers of RN-HS-13, in the order of the level. */
@@ -58,17 +56,17 @@ function modifierCells(variant: SortVariant): ModifierCell[] {
     ...(variant.wasps ?? []).map(({ cell }, index): ModifierCell => ({
       kind: 'wasp',
       cell,
-      at: `${VARIANT}/wasps/${index}/cell`,
+      path: ['variant', 'wasps', index, 'cell'],
     })),
     ...(variant.honeyCells ?? []).map((cell, index): ModifierCell => ({
       kind: 'honey',
       cell,
-      at: `${VARIANT}/honeyCells/${index}`,
+      path: ['variant', 'honeyCells', index],
     })),
     ...(variant.covered ?? []).map(({ cell }, index): ModifierCell => ({
       kind: 'covered',
       cell,
-      at: `${VARIANT}/covered/${index}/cell`,
+      path: ['variant', 'covered', index, 'cell'],
     })),
   ];
 }
@@ -78,80 +76,82 @@ function modifierCells(variant: SortVariant): ModifierCell[] {
  * in the schema): the generation parameters are coherent; the initial stacks are inside the board, have colours
  * of the palette, none has a top block of 10 tiles or more, and at least one cell stays empty; and the modifiers
  * are on cells of the board, each cell once, a wasp on an initial stack, a honey cell and a covered comb on a cell
- * without one, and the covered combs leave an empty cell. Each problem has the JSON Pointer of what is wrong and a
- * `code`: `rn-hs-12-<part>`, `rn-hs-13-<part>`, or `cell-dimension` and `duplicate-cell` for the cells themselves.
+ * without one, and the covered combs leave an empty cell. Each problem has its logical path and a `code`:
+ * `rn-hs-12-<part>`, `rn-hs-13-<part>`, or `cell-dimension` and `duplicate-cell` for the cells themselves.
  *
  * A level with topology `any` has no board, no stacks and no modifiers (the schema says so), so only the
  * generation counts. When a cell has the wrong number of coordinates only that is reported, because the other
  * rules cannot read it.
  */
-export function checkSortStructure(topology: LevelTopology, variant: SortVariant): FieldError[] {
-  const errors: FieldError[] = [];
+export function checkSortStructure(topology: LevelTopology, variant: SortVariant): DomainIssue[] {
+  const issues: DomainIssue[] = [];
 
   if (variant.generation.minHeight > variant.generation.maxHeight) {
-    errors.push({ pointer: `${VARIANT}/generation`, code: 'rn-hs-12-generation' });
+    issues.push({ path: ['variant', 'generation'], code: 'rn-hs-12-generation' });
   }
-  if (topology === 'any') return errors;
+  if (topology === 'any') return issues;
 
   const stacks = variant.initialStacks ?? [];
   const modifiers = modifierCells(variant);
   const cellLength = CELL_LENGTH[topology];
 
-  const dimensionErrors: FieldError[] = [];
+  const dimensionIssues: DomainIssue[] = [];
   const customBoard = variant.board;
   customBoard?.forEach((cell, index) => {
     if (cell.length !== cellLength) {
-      dimensionErrors.push({ pointer: `${VARIANT}/board/${index}`, code: 'cell-dimension' });
+      dimensionIssues.push({ path: ['variant', 'board', index], code: 'cell-dimension' });
     }
   });
   stacks.forEach((stack, index) => {
     if (stack.cell.length !== cellLength) {
-      dimensionErrors.push({
-        pointer: `${VARIANT}/initialStacks/${index}/cell`,
+      dimensionIssues.push({
+        path: ['variant', 'initialStacks', index, 'cell'],
         code: 'cell-dimension',
       });
     }
   });
-  for (const { cell, at } of modifiers) {
-    if (cell.length !== cellLength) dimensionErrors.push({ pointer: at, code: 'cell-dimension' });
+  for (const { cell, path } of modifiers) {
+    if (cell.length !== cellLength) dimensionIssues.push({ path, code: 'cell-dimension' });
   }
-  if (dimensionErrors.length > 0) return dimensionErrors;
+  if (dimensionIssues.length > 0) return dimensionIssues;
 
   const board = new Set<string>();
   const boardCells = customBoard ?? defaultSortBoard(topology);
   boardCells.forEach((cell, index) => {
     const key = cellKey(cell);
-    if (board.has(key))
-      errors.push({ pointer: `${VARIANT}/board/${index}`, code: 'duplicate-cell' });
+    if (board.has(key)) {
+      issues.push({ path: ['variant', 'board', index], code: 'duplicate-cell' });
+    }
     board.add(key);
   });
 
   const palette = new Set(variant.palette);
   const occupied = new Set<string>();
   stacks.forEach((stack, index) => {
-    const at = `${VARIANT}/initialStacks/${index}`;
+    const basePath: DomainPathSegment[] = ['variant', 'initialStacks', index];
     const key = cellKey(stack.cell);
-    if (!board.has(key)) errors.push({ pointer: `${at}/cell`, code: 'rn-hs-12-board' });
-    if (occupied.has(key)) errors.push({ pointer: `${at}/cell`, code: 'duplicate-cell' });
+    if (!board.has(key)) issues.push({ path: [...basePath, 'cell'], code: 'rn-hs-12-board' });
+    if (occupied.has(key)) issues.push({ path: [...basePath, 'cell'], code: 'duplicate-cell' });
     occupied.add(key);
 
     stack.stack.forEach((color, tile) => {
-      if (!palette.has(color))
-        errors.push({ pointer: `${at}/stack/${tile}`, code: 'rn-hs-12-color' });
+      if (!palette.has(color)) {
+        issues.push({ path: [...basePath, 'stack', tile], code: 'rn-hs-12-color' });
+      }
     });
     if (topBlockSize(stack.stack) > MAX_TOP_BLOCK) {
-      errors.push({ pointer: `${at}/stack`, code: 'rn-hs-12-top' });
+      issues.push({ path: [...basePath, 'stack'], code: 'rn-hs-12-top' });
     }
   });
 
   const emptyCells = [...board].filter((key) => !occupied.has(key));
   if (emptyCells.length === 0) {
-    errors.push({ pointer: `${VARIANT}/initialStacks`, code: 'rn-hs-12-empty' });
+    issues.push({ path: ['variant', 'initialStacks'], code: 'rn-hs-12-empty' });
   }
 
-  checkModifiers(modifiers, board, occupied, emptyCells, errors);
+  checkModifiers(modifiers, board, occupied, emptyCells, issues);
 
-  return errors;
+  return issues;
 }
 
 /**
@@ -165,22 +165,22 @@ function checkModifiers(
   board: ReadonlySet<string>,
   stacks: ReadonlySet<string>,
   emptyCells: readonly string[],
-  errors: FieldError[],
+  issues: DomainIssue[],
 ): void {
   const marked = new Set<string>();
   const covered = new Set<string>();
-  for (const { kind, cell, at } of modifiers) {
+  for (const { kind, cell, path } of modifiers) {
     const key = cellKey(cell);
-    if (!board.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-board' });
-    if (marked.has(key)) errors.push({ pointer: at, code: 'duplicate-cell' });
+    if (!board.has(key)) issues.push({ path, code: 'rn-hs-13-board' });
+    if (marked.has(key)) issues.push({ path, code: 'duplicate-cell' });
     marked.add(key);
 
-    if (kind === 'wasp' && !stacks.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-wasp' });
-    if (kind !== 'wasp' && stacks.has(key)) errors.push({ pointer: at, code: 'rn-hs-13-stack' });
+    if (kind === 'wasp' && !stacks.has(key)) issues.push({ path, code: 'rn-hs-13-wasp' });
+    if (kind !== 'wasp' && stacks.has(key)) issues.push({ path, code: 'rn-hs-13-stack' });
     if (kind === 'covered') covered.add(key);
   }
 
   if (emptyCells.length > 0 && emptyCells.every((key) => covered.has(key))) {
-    errors.push({ pointer: `${VARIANT}/covered`, code: 'rn-hs-13-empty' });
+    issues.push({ path: ['variant', 'covered'], code: 'rn-hs-13-empty' });
   }
 }

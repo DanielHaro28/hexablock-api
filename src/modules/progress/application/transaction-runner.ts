@@ -1,11 +1,11 @@
 import type { GameId, GameProgress } from '../domain/progress.js';
-import type { BestAttemptColumns } from '../domain/progress-variant-strategy.js';
+import type { ResultMetrics } from '../domain/progress-variant-strategy.js';
 
 /**
- * The values of one result as `best_attempts` keeps them: the columns its variant fills (the strategy of the
+ * The values of one result as `best_attempts` keeps them: the metrics its variant fills (the strategy of the
  * variant, api #93) and the instant.
  */
-export interface ResultColumns extends BestAttemptColumns {
+export interface ResultColumns extends ResultMetrics {
   readonly achievedAt: string;
 }
 

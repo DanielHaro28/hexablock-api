@@ -14,9 +14,8 @@ import type { Response } from 'express';
 import type { UseCase } from '../../../common/application/use-case.js';
 import { Public } from '../../../common/presentation/public.js';
 import { Roles } from '../../auth/presentation/roles.decorator.js';
-import type { LevelDocument } from '../application/level-repository.js';
 import type { LevelsPage, ListLevelsInput } from '../application/list-levels.use-case.js';
-import type { UpsertLevelInput } from '../application/upsert-level.use-case.js';
+import type { LevelDocument, UpsertLevelInput } from '../application/upsert-level.use-case.js';
 import { LIST_LEVELS, UPSERT_LEVEL } from '../levels.tokens.js';
 import { ListLevelsQuery } from './list-levels.query.js';
 

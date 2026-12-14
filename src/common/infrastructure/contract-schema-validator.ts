@@ -4,7 +4,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ErrorObject, ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import type { FieldError } from '../domain/domain-error.js';
-import { jsonPointer } from '../domain/json-pointer.js';
+import { jsonPointer } from '../application/json-pointer.js';
 import { CONTRACT_DIR } from '../openapi/openapi-document.js';
 
 // ajv-formats is CommonJS: under Node ESM the plugin is the default export or its `default` property.

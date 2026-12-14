@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@jest/globals';
-import { ValidationError } from '../../../../src/common/domain/domain-error.js';
 import {
   EndlessRanking,
   FitLevelRanking,
@@ -7,6 +6,7 @@ import {
   SortLevelRanking,
 } from '../../../../src/modules/leaderboard/domain/ranking-policies.js';
 import {
+  LevelRankingNotAllowedError,
   RankingPolicyRegistry,
   rankingVariantStrategies,
   type RankingVariantStrategies,
@@ -126,20 +126,7 @@ describe('RN-COM-100 · RankingPolicyRegistry chooses the ranking of a request',
       const error = errorOfALevelIn(gameId);
 
       // Assert: a variant without levels has no ranking by level
-      expect(error).toBeInstanceOf(ValidationError);
-    },
-  );
-
-  it.each(['hexa-lines', 'hexa-merge'] as const)(
-    'should_point_to_the_level_id_when_%s_is_asked_for_a_level',
-    (gameId) => {
-      // Act
-      const error = errorOfALevelIn(gameId);
-
-      // Assert
-      expect((error as ValidationError).errors).toEqual([
-        { pointer: '/levelId', code: 'not-allowed' },
-      ]);
+      expect(error).toBeInstanceOf(LevelRankingNotAllowedError);
     },
   );
 });

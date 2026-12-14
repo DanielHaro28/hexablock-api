@@ -1,4 +1,5 @@
 import type { IClock } from '../../../common/application/clock.js';
+import { toFieldErrors } from '../../../common/application/json-pointer.js';
 import type { UseCase } from '../../../common/application/use-case.js';
 import { ImplausibleResultError, ValidationError } from '../../../common/domain/domain-error.js';
 import type { ILevelCatalog } from '../../levels/application/level-catalog.js';
@@ -21,6 +22,9 @@ export interface SyncProgressInput {
   /** The body as it arrived: it is validated here, not trusted. */
   readonly body: unknown;
 }
+
+/** The consolidated progress returned by `SyncProgressUseCase` (application contract). */
+export type SyncProgressOutput = GameProgress;
 
 /** The sections of a progress, to see what a request sent. */
 type Sections = Readonly<Record<string, Section>>;
@@ -95,8 +99,8 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     const shapeErrors = this.schema.checkGameProgress(sent);
     if (shapeErrors.length > 0) throw new ValidationError(shapeErrors);
 
-    const rankedErrors = RankedResults.levelsNotCompleted(sent.sections);
-    if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
+    const rankedIssues = RankedResults.levelsNotCompleted(sent.sections);
+    if (rankedIssues.length > 0) throw new ValidationError(toFieldErrors(rankedIssues));
     return sent;
   }
 
@@ -199,7 +203,7 @@ function bestAttemptsOf(
   return records;
 }
 
-/** The columns of `best_attempts` of a result: the ones its variant fills, and the instant (ARQ-04-API §2). */
+/** The columns of `best_attempts` of a result: the variant metrics, and the instant (ARQ-04-API §2). */
 function columnsOf(variant: IProgressVariantStrategy, result: VariantResult): ResultColumns {
-  return { ...variant.toBestAttemptColumns(result), achievedAt: result.achievedAt };
+  return { ...variant.metricsOf(result), achievedAt: result.achievedAt };
 }

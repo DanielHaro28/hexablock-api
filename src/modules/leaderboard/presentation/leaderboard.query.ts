@@ -1,7 +1,11 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
-import { TOPOLOGIES, type Topology } from '../../levels/domain/level-topologies.js';
-import { GAME_IDS, type GameId } from '../../progress/domain/progress.js';
+import {
+  GAME_IDS,
+  TOPOLOGIES,
+  type GameId,
+  type Topology,
+} from '../application/leaderboard-options.js';
 
 /** The path of `GET /v1/leaderboard/{gameId}` (`GameIdPath`): a closed list, so an unknown variant is a 400. */
 export class LeaderboardParams {

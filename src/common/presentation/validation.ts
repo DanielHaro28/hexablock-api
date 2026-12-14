@@ -1,7 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { ValidationError as ClassValidatorError } from 'class-validator';
 import { type FieldError, ValidationError } from '../domain/domain-error.js';
-import { escapeJsonPointerToken } from '../domain/json-pointer.js';
+import { escapeJsonPointerToken } from '../application/json-pointer.js';
 import { MAX_FIELD_ERRORS } from './problem-details.js';
 
 /**

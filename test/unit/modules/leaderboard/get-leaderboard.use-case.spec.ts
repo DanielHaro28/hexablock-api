@@ -139,6 +139,7 @@ describe('API-04 · GetLeaderboardUseCase', () => {
 
       // Assert
       leaderboard.thenItIsRejectedWith(ValidationError);
+      leaderboard.thenItRejectsTheField('/levelId', 'not-allowed');
     });
 
     it.each([
