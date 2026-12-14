@@ -452,6 +452,29 @@ describe('API-03 · SyncProgressUseCase', () => {
         }),
       );
     });
+
+    it.each([
+      ['Z vs .000Z', '2026-11-12T18:30:00Z', '2026-11-12T18:30:00.000Z'],
+      ['.000Z vs Z', '2026-11-12T18:30:00.000Z', '2026-11-12T18:30:00Z'],
+    ])(
+      'should_accept_when_best_and_ranked_tie_with_different_iso_timestamp_formats (%s)',
+      async (_label, bestAt, rankedAt) => {
+        // Arrange
+        const progress = new ProgressTestApi();
+        const tied = ProgressMother.recordWithPowers({
+          gameId: 'hexa-lines',
+          score: 100,
+          achievedAt: bestAt,
+          ranked: { score: 100, achievedAt: rankedAt },
+        });
+
+        // Act
+        await progress.whenTheUserSyncs('user-1', tied);
+
+        // Assert
+        progress.thenTheAnswerIs(tied);
+      },
+    );
   });
 
   describe('SEC-API-01 · the user is the one it was given', () => {
