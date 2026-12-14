@@ -54,6 +54,16 @@ function isForeignKeyViolation(error: unknown): boolean {
 
 function unitOfWork(tx: Prisma.TransactionClient): ProgressUnitOfWork {
   return {
+    async lockLevels(levelIds: readonly string[]): Promise<void> {
+      const sorted = [...new Set(levelIds)].sort();
+      if (sorted.length === 0) return;
+      await tx.$queryRaw`
+        SELECT id FROM levels
+        WHERE id = ANY(${sorted}::text[])
+        ORDER BY id ASC
+        FOR SHARE`;
+    },
+
     async lockProgress(userId: string, gameId: GameId): Promise<GameProgress | undefined> {
       // `FOR UPDATE` cannot lock a row that does not exist, so two first syncs of a user would both see nothing and
       // the second would fail on the primary key. The row is created empty first (a no-op when it exists); it

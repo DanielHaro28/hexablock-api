@@ -1,10 +1,9 @@
-import type { ILevelCatalog } from '../../levels/application/level-catalog.js';
 import type { IProgressRepository } from '../../progress/application/progress-repository.js';
 import type { GameProgress } from '../../progress/domain/progress.js';
 import { rewardOf } from '../domain/reward-policy.js';
 import { Wallet, type SpendEntry } from '../domain/wallet.js';
 import type { IEconomySource } from './economy-source.js';
-import type { ILevelEntitlementReader } from './level-entitlement-reader.js';
+import type { IRewardSnapshotReader } from './reward-snapshot-reader.js';
 
 /** `wallet` of the contract (`wallet.schema.json#/$defs/wallet`). */
 export interface WalletView {
@@ -28,18 +27,17 @@ export interface WalletView {
 export class WalletCalculator {
   constructor(
     private readonly progress: IProgressRepository,
-    private readonly levels: ILevelCatalog,
     private readonly economy: IEconomySource,
-    private readonly entitlements: ILevelEntitlementReader,
+    private readonly rewards: IRewardSnapshotReader,
   ) {}
 
   /** The wallet of `userId` with `history`, the entries it keeps, oldest first. */
   async walletOf(userId: string, history: readonly SpendEntry[]): Promise<WalletView> {
     const progress = await this.progress.findAllOf(userId);
-    const [levels, entitlements] = await Promise.all([
-      this.levels.findDetailsByIds(playedLevelIds(progress)),
-      this.entitlements.findAllOf(userId),
-    ]);
+    const { levels, entitlements } = await this.rewards.readForUser(
+      userId,
+      playedLevelIds(progress),
+    );
     const wallet = Wallet.of({
       earnings: rewardOf(progress, levels, this.economy.config(), entitlements),
       entries: history,

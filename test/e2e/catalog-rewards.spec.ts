@@ -50,7 +50,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
 
   it('should_preserve_earned_honey_for_existing_player_and_apply_new_goals_to_new_player_when_admin_updates_goals', async () => {
     // Arrange
-    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }));
 
     // Act
     await api.whenAdminUpdatesLevel(SORT_ANY_005_V2_GOALS_2);
@@ -60,7 +60,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: { [EconomyMother.sortHammer]: 1 } });
 
-    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.whenTheWalletIsReadBy(LUIS);
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 62, inventory: { [EconomyMother.sortHammer]: 1 } });
@@ -68,7 +68,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
 
   it('should_keep_spent_gift_at_zero_for_existing_player_and_omit_gift_for_new_player_when_admin_updates_order', async () => {
     // Arrange
-    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.givenTheUserSpent(ANA, SpendEntryMother.powerFromInventory(EconomyMother.sortHammer));
 
     // Act
@@ -79,7 +79,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: { [EconomyMother.sortHammer]: 0 } });
 
-    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.whenTheWalletIsReadBy(LUIS);
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: {} });
@@ -87,7 +87,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
 
   it('should_preserve_earned_honey_for_existing_player_and_apply_new_goals_to_new_player_when_bundled_seed_updates_goals', async () => {
     // Arrange
-    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }));
 
     // Act
     await api.whenBundledLevelsUpdate([SORT_ANY_005_V2_GOALS_2]);
@@ -97,7 +97,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: { [EconomyMother.sortHammer]: 1 } });
 
-    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.whenTheWalletIsReadBy(LUIS);
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 62, inventory: { [EconomyMother.sortHammer]: 1 } });
@@ -105,7 +105,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
 
   it('should_keep_spent_gift_at_zero_for_existing_player_and_omit_gift_for_new_player_when_bundled_seed_updates_order', async () => {
     // Arrange
-    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(ANA, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.givenTheUserSpent(ANA, SpendEntryMother.powerFromInventory(EconomyMother.sortHammer));
 
     // Act
@@ -116,7 +116,7 @@ describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · catalog updates preserve earned rew
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: { [EconomyMother.sortHammer]: 0 } });
 
-    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }, 'any'));
+    await api.givenTheUserSyncedProgress(LUIS, ProgressMother.sort({ 'sort-any-005': {} }));
     await api.whenTheWalletIsReadBy(LUIS);
     api.thenTheAnswerIs(200);
     api.thenTheWalletHas({ earned: 65, inventory: {} });

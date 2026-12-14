@@ -200,8 +200,11 @@ export class WalletTestApi {
 
   private calculator(): WalletCalculator {
     this.progress = new InMemoryProgressRepository(this.stored);
-    return new WalletCalculator(this.progress, this.levels, this.economy, {
-      findAllOf: () => Promise.resolve([]),
+    return new WalletCalculator(this.progress, this.economy, {
+      readForUser: async (_userId, levelIds) => ({
+        levels: await this.levels.findDetailsByIds(levelIds),
+        entitlements: [],
+      }),
     });
   }
 
