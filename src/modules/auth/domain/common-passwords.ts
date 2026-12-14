@@ -4,9 +4,10 @@
  * (SEC-API-10).
  *
  * Source: the 100,000 most used passwords of the UK National Cyber Security Centre (NCSC), as published in
- * SecLists (MIT licence), `Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`. Filter applied:
- * 15 or more characters, without the entries that are hex dumps of other text, NFKC normalised, lower case,
- * duplicates removed (327 entries).
+ * SecLists (MIT licence), `Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt`
+ * (https://github.com/danielmiessler/SecLists/blob/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt).
+ * Filter applied: 15 or more characters, without the entries that are hex dumps of other text, NFKC normalised,
+ * lower case, duplicates removed (327 entries).
  * To refresh it, run the same filter on the newer file and keep the list sorted.
  */
 export const COMMON_PASSWORDS: ReadonlySet<string> = new Set([

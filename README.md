@@ -296,4 +296,15 @@ See [`docs/ops/DEPLOY.md`](docs/ops/DEPLOY.md) for the full hardening and verifi
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). Third-party data and referenced algorithms retain their respective licenses and attributions.
+
+### Third-party attributions
+
+All external data lists, algorithms and specifications referenced directly in this repository are credited below and in their respective source files:
+
+| Component | Used in | Source | License / Standard |
+|---|---|---|---|
+| Common-passwords blocklist (327 entries of ≥15 chars, filtered) | [`common-passwords.ts`](src/modules/auth/domain/common-passwords.ts) | UK NCSC 100k most-used passwords via [SecLists](https://github.com/danielmiessler/SecLists/blob/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt) | MIT (SecLists) |
+| Hexagonal axial coordinates, neighbors & cube-distance range | [`topology-geometry.ts`](src/modules/levels/domain/topology-geometry.ts) | A. Patel, *"Hexagonal Grids"*, Red Blob Games, <https://www.redblobgames.com/grids/hexagons/> | Reference algorithm |
+| Argon2id hashing parameters (`19 MiB`, `2` iterations, `1` lane) | [`argon2-password-hasher.ts`](src/modules/auth/infrastructure/argon2-password-hasher.ts) | [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | CC BY-SA 4.0 (OWASP) |
+| Problem Details & JSON Pointer escaping | [`problem-details.ts`](src/common/presentation/problem-details.ts), [`json-pointer.ts`](src/common/application/json-pointer.ts) | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) & [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) | IETF Standards |

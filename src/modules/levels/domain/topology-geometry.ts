@@ -1,6 +1,12 @@
 import type { Topology } from './level-topologies.js';
 
-/** The address of a cell (D-47): `[q, r]` in hexagons, `[x, y]` in squares and triangles, `[x, y, z]` in cubes. */
+/**
+ * The address of a cell (D-47): `[q, r]` in hexagons, `[x, y]` in squares and triangles, `[x, y, z]` in cubes.
+ *
+ * Source of the hexagonal axial coordinates, neighbors and cube-distance range: A. Patel, "Hexagonal Grids",
+ * Red Blob Games (sections "Axial coordinates", "Neighbors" and "Movement Range"),
+ * https://www.redblobgames.com/grids/hexagons/.
+ */
 export type Cell = readonly number[];
 
 /** How many numbers a cell has in each topology (the schema says the validator checks it). */
