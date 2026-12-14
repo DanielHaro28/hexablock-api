@@ -65,9 +65,11 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     }
     const rankedErrors = RankedResults.inconsistentResults(variant, sent.sections);
     if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
-    await this.checkLevelsExist(input.gameId, variant, sent.sections);
+    const levelIds = levelIdsOf(sent.sections);
+    await this.checkLevelsExist(input.gameId, variant, sent.sections, levelIds);
 
     return this.transactions.run(async (unit) => {
+      await unit.lockLevels(levelIds);
       const stored = (await unit.lockProgress(input.userId, input.gameId)) ?? {
         gameId: input.gameId,
         sections: {},
@@ -103,14 +105,11 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     gameId: GameId,
     variant: IProgressVariantStrategy,
     sections: Sections,
+    ids: readonly string[],
   ): Promise<void> {
-    const ids = new Set<string>();
-    for (const section of Object.values(sections)) {
-      if (section.kind === 'levels') Object.keys(section.levels).forEach((id) => ids.add(id));
-    }
-    if (ids.size === 0) return;
+    if (ids.length === 0) return;
 
-    const published = await this.catalog.findByIds([...ids]);
+    const published = await this.catalog.findByIds(ids);
     for (const [topology, section] of Object.entries(sections)) {
       if (section.kind !== 'levels') continue;
       for (const id of Object.keys(section.levels)) {
@@ -123,6 +122,15 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
       }
     }
   }
+}
+
+/** Unique level ids across all `levels` sections of a progress payload. */
+function levelIdsOf(sections: Sections): string[] {
+  const ids = new Set<string>();
+  for (const section of Object.values(sections)) {
+    if (section.kind === 'levels') Object.keys(section.levels).forEach((id) => ids.add(id));
+  }
+  return [...ids];
 }
 
 /**

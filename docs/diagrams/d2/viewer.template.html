@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HexaBlock API · Diagramas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 15px system-ui;
+      color: #182d49;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 12px;
+      border-bottom: 1px solid #ccd7e5;
+    }
+    strong {
+      margin-right: 12px;
+    }
+    button,
+    input {
+      font: inherit;
+      padding: 7px 12px;
+      color: inherit;
+      border: 1px solid #bdcbdc;
+      border-radius: 6px;
+      background: white;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #eaf2fc;
+    }
+    button[aria-pressed='true'] {
+      background: #1e3a5f;
+      color: white;
+    }
+    main {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      touch-action: none;
+      background: #edf2f7;
+      cursor: zoom-in;
+      overscroll-behavior: contain;
+    }
+    main > svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+    main > svg[hidden] {
+      display: none;
+    }
+    output {
+      min-width: 4em;
+      text-align: center;
+    }
+    footer {
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+  </style>
+  <header>
+    <strong>HexaBlock API</strong>
+    <button id="arch">Arquitectura</button><button id="detail">Clases</button>
+    <input
+      id="query"
+      type="search"
+      list="names"
+      placeholder="Buscar clase o interfaz"
+      aria-label="Buscar clase o interfaz"
+    />
+    <datalist id="names"></datalist>
+    <button id="minus" aria-label="Alejar">−</button><output></output
+    ><button id="plus" aria-label="Acercar">+</button>
+    <button id="fit">Ajustar</button>
+  </header>
+  <main><!-- diagrams --></main>
+  <footer>
+    Clic para ampliar · Arrastra para desplazarte · Usa la rueda para acercar o alejar
+  </footer>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const pane = $('main');
+    const [arch, detail] = pane.children;
+    const instructions = $('footer').textContent;
+    const targets = new Map();
+    const areas = new Map();
+    let view, scale, drag, frame, x, y, bounds;
+    const sizes = new Map();
+    for (const svg of [arch, detail]) {
+      const { x, y, width, height } = svg.viewBox.baseVal;
+      sizes.set(svg, { x, y, width, height });
+    }
+    const origin = detail.querySelector('svg').viewBox.baseVal;
+    for (const rect of detail.querySelectorAll('.class_header')) {
+      const title = rect.nextElementSibling;
+      const name = (title.firstElementChild || title).textContent
+        .replace(/^«.*?» /, '')
+        .split('<')[0];
+      const { x, y, width, height } = rect.previousElementSibling;
+      targets.set(name, {
+        x: x.baseVal.value - origin.x,
+        y: y.baseVal.value - origin.y,
+        w: width.baseVal.value,
+        h: height.baseVal.value,
+      });
+    }
+    for (const g of arch.querySelectorAll('[data-name]')) {
+      const { e, f } = g.transform.baseVal.getItem(0).matrix;
+      const rect = g.querySelector('rect');
+      areas.set(g.dataset.name, {
+        x: e + rect.x.baseVal.value,
+        y: f + rect.y.baseVal.value,
+        w: rect.width.baseVal.value,
+        h: rect.height.baseVal.value,
+      });
+    }
+    for (const name of [...targets.keys()].sort()) $('#names').append(new Option(name, name));
+    // Update the camera once per frame. SVG stays the size of the viewport.
+    function schedule() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        view.setAttribute('viewBox', [x, y, bounds.width / scale, bounds.height / scale].join(' '));
+        $('output').value = Math.round(scale * 1000) / 10 + '%';
+      });
+    }
+    function zoom(value, px = bounds.width / 2, py = bounds.height / 2) {
+      const next = Math.max(0.005, Math.min(5, value));
+      x += px * (1 / scale - 1 / next);
+      y += py * (1 / scale - 1 / next);
+      scale = next;
+      schedule();
+    }
+    function show(svg) {
+      view = svg;
+      bounds = pane.getBoundingClientRect();
+      for (const [button, node] of [
+        [$('#arch'), arch],
+        [$('#detail'), detail],
+      ]) {
+        node.toggleAttribute('hidden', node !== view);
+        button.setAttribute('aria-pressed', node === view);
+      }
+      const size = sizes.get(view);
+      scale = Math.min(bounds.width / size.width, bounds.height / size.height);
+      x = size.x + (size.width - bounds.width / scale) / 2;
+      y = size.y + (size.height - bounds.height / scale) / 2;
+      $('footer').textContent = instructions;
+      schedule();
+    }
+    $('#arch').onclick = () => show(arch);
+    $('#detail').onclick = () => show(detail);
+    $('#fit').onclick = () => show(view);
+    $('#plus').onclick = () => zoom(scale * 1.6);
+    $('#minus').onclick = () => zoom(scale / 1.6);
+    pane.onwheel = (e) => {
+      e.preventDefault();
+      zoom(
+        scale * Math.exp(-Math.max(-350, Math.min(350, e.deltaY)) / 470),
+        e.clientX - bounds.left,
+        e.clientY - bounds.top,
+      );
+    };
+    pane.onpointerdown = (e) => {
+      pane.setPointerCapture(e.pointerId);
+      drag = { px: e.clientX, py: e.clientY, x, y };
+    };
+    pane.onpointermove = (e) => {
+      if (!drag) return;
+      x = drag.x + (drag.px - e.clientX) / scale;
+      y = drag.y + (drag.py - e.clientY) / scale;
+      schedule();
+    };
+    pane.onpointerup = (e) => {
+      if (drag && Math.hypot(drag.px - e.clientX, drag.py - e.clientY) < 4) {
+        const u = x + (e.clientX - bounds.left) / scale,
+          v = y + (e.clientY - bounds.top) / scale;
+        scale = Math.min(5, scale * 2);
+        x = u - bounds.width / (2 * scale);
+        y = v - bounds.height / (2 * scale);
+        schedule();
+      }
+      drag = null;
+    };
+    pane.onpointercancel = () => (drag = null);
+    function find() {
+      const key = $('#query').value.trim().toLowerCase();
+      if (!key) return;
+      const name =
+        [...targets.keys()].find((n) => n.toLowerCase() === key) ||
+        [...targets.keys()].find((n) => n.toLowerCase().includes(key));
+      if (!name) {
+        $('footer').textContent = 'No se encontró ese nombre.';
+        return;
+      }
+      if (!areas.has(name)) show(detail);
+      const box = (view === arch ? areas : targets).get(name);
+      scale = Math.min(
+        view === arch ? 2 : 1.25,
+        (bounds.width - 40) / box.w,
+        (bounds.height - 40) / box.h,
+      );
+      x = box.x + box.w / 2 - bounds.width / (2 * scale);
+      y = box.y + box.h / 2 - bounds.height / (2 * scale);
+      $('footer').textContent =
+        name + (view === detail ? ' · + público · − privado · # protegido' : '');
+      schedule();
+    }
+    $('#query').onchange = find;
+    $('#query').onkeydown = (e) => {
+      if (e.key === 'Enter') find();
+    };
+    show(arch);
+    new ResizeObserver(() => {
+      bounds = pane.getBoundingClientRect();
+      schedule();
+    }).observe(pane);
+  </script>
+</html>

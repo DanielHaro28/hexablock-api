@@ -25,6 +25,13 @@ export interface BestAttemptRecord extends ResultColumns {
 /** What a sync does inside its transaction. Every call uses the same transaction. */
 export interface ProgressUnitOfWork {
   /**
+   * Acquires shared row locks (`FOR SHARE`) on the referenced `levels` rows ordered by `id`, so concurrent progress
+   * syncs do not block each other while `PUT /v1/levels/{id}` (`FOR UPDATE`) serializes against in-flight syncs
+   * before snapshotting `user_level_entitlements` (RN-COM-74, RN-ECO-12).
+   */
+  lockLevels(levelIds: readonly string[]): Promise<void>;
+
+  /**
    * Locks the row of this user and variant until the transaction ends (`FOR UPDATE`) and returns what is stored,
    * or `undefined` when the user has no progress in the variant yet. Two syncs of the same user wait for each
    * other, so they cannot step on each other (ARQ-04-API §3).

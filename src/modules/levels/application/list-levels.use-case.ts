@@ -24,7 +24,7 @@ export interface LevelsPage {
 }
 
 /**
- * LVL-01: the levels of a variant and topology that were created or updated after a cursor, oldest change
+ * LVL-01: the levels of a variant and topology that were created or updated after a cursor, oldest visible change
  * first (RN-COM-77, D-48). Every answer has a `nextCursor`: the position of the last level of the page, or the
  * same cursor when nothing changed, so the app can always store what it received. Whether the levels of topology
  * `any` come too is a trait of the strategy of the variant (RN-COM-75, D-260), so this use case does not change
@@ -37,23 +37,23 @@ export class ListLevelsUseCase implements UseCase<ListLevelsInput, LevelsPage> {
   ) {}
 
   async execute(input: ListLevelsInput): Promise<LevelsPage> {
-    const afterSeq =
-      input.cursor === undefined ? LevelCursor.START : LevelCursor.decode(input.cursor);
-    if (afterSeq === undefined) {
+    const after = input.cursor === undefined ? LevelCursor.START : LevelCursor.decode(input.cursor);
+    if (after === undefined) {
       throw new ValidationError([{ pointer: '/cursor', code: 'invalid-value' }]);
     }
 
     const changes = await this.levels.listChangedAfter({
       gameId: input.gameId,
       topologies: topologiesToDeliver(this.variants.for(input.gameId), input.topology),
-      afterSeq,
+      after,
       limit: input.limit,
     });
 
     const last = changes.at(-1);
+    const nextPosition = last === undefined ? after : { xid: last.changeXid, seq: last.changeSeq };
     return {
       levels: changes.map((change) => change.level),
-      nextCursor: LevelCursor.encode(last?.changeSeq ?? afterSeq),
+      nextCursor: LevelCursor.encode(nextPosition),
     };
   }
 }

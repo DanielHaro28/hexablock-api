@@ -4,9 +4,15 @@ import {
   levelReward,
   recordReward,
 } from '../../../../src/modules/wallet/domain/economy.js';
-import { rewardOf } from '../../../../src/modules/wallet/domain/reward-policy.js';
+import {
+  rewardOf,
+  type LevelEntitlement,
+} from '../../../../src/modules/wallet/domain/reward-policy.js';
+import { Wallet } from '../../../../src/modules/wallet/domain/wallet.js';
 import { EconomyMother } from '../../../support/mothers/economy.mother.js';
 import { ProgressMother } from '../../../support/mothers/progress.mother.js';
+import { ShopMother } from '../../../support/mothers/shop.mother.js';
+import { SpendEntryMother } from '../../../support/mothers/spend-entry.mother.js';
 
 // The honey is a pure function of the progress, the level definitions and the configuration (RN-ECO-10, D-274), so
 // it is called directly with the real configuration of `prisma/seed/economy/` (ESTRATEGIA-PRUEBAS §5.1). These are
@@ -246,5 +252,62 @@ describe('RN-ECO-14 · achievements of a record', () => {
 
     // Assert
     expect(earnings.gifts.size).toBe(0);
+  });
+});
+
+describe('RN-COM-74, RN-ECO-12, RN-ECO-14 · preserved entitlements on catalog updates', () => {
+  const progress = [ProgressMother.sort({ 'sort-any-005': {} }, 'any')];
+  const entitlement: LevelEntitlement = {
+    gameId: 'hexa-sort',
+    topology: 'any',
+    levelId: 'sort-any-005',
+    orders: [5],
+    variant: { goals: 5, palette: ['red', 'green', 'blue'] },
+  };
+
+  it('should_preserve_65_earned_honey_when_goals_drop_from_5_to_2_with_entitlement', () => {
+    // Arrange
+    const levels = [EconomyMother.sortLevel('sort-any-005', { goals: 2, order: 5 })];
+
+    // Act
+    const earnings = rewardOf(progress, levels, EconomyMother.config(), [entitlement]);
+
+    // Assert
+    expect(earnings.earned).toBe(65);
+  });
+
+  it('should_increase_earned_honey_to_68_when_goals_rise_from_5_to_8_with_entitlement', () => {
+    // Arrange
+    const levels = [EconomyMother.sortLevel('sort-any-005', { goals: 8, order: 5 })];
+
+    // Act
+    const earnings = rewardOf(progress, levels, EconomyMother.config(), [entitlement]);
+
+    // Assert
+    expect(earnings.earned).toBe(68);
+  });
+
+  it('should_preserve_sort_hammer_gift_when_level_order_changes_from_5_to_6_with_entitlement', () => {
+    // Arrange
+    const levels = [EconomyMother.sortLevel('sort-any-005', { goals: 5, order: 6 })];
+
+    // Act
+    const earnings = rewardOf(progress, levels, EconomyMother.config(), [entitlement]);
+
+    // Assert
+    expect(earnings.gifts).toEqual(new Map([[EconomyMother.sortHammer, 1]]));
+  });
+
+  it('should_keep_sort_hammer_inventory_at_0_instead_of_minus_1_when_spent_before_order_change', () => {
+    // Arrange
+    const levels = [EconomyMother.sortLevel('sort-any-005', { goals: 5, order: 6 })];
+    const entries = [SpendEntryMother.powerFromInventory(EconomyMother.sortHammer)];
+
+    // Act
+    const earnings = rewardOf(progress, levels, EconomyMother.config(), [entitlement]);
+    const wallet = Wallet.of({ earnings, entries, catalog: ShopMother.catalog() });
+
+    // Assert
+    expect(wallet.units(EconomyMother.sortHammer)).toBe(0);
   });
 });
