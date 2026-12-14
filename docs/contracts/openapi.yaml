@@ -502,7 +502,7 @@ paths:
         - name: kind
           in: query
           required: false
-          schema: { type: string, enum: [power, avatar] }
+          schema: { type: string, enum: [purchase, power] }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
@@ -808,10 +808,10 @@ components:
         id: { type: string, format: uuid }
         userId: { type: string, format: uuid }
         displayName: { type: string }
-        kind: { type: string }
+        kind: { type: string, enum: [purchase, power] }
         item: { type: string }
-        jars: { type: integer, minimum: 1 }
-        units: { type: integer, minimum: 1 }
+        jars: { type: integer, minimum: 0 }
+        units: { type: integer, minimum: -1 }
         createdAt: { type: string, format: date-time }
       required: [id, userId, displayName, kind, item, jars, units, createdAt]
       additionalProperties: false

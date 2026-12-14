@@ -129,7 +129,7 @@ export const ADMIN_PANEL_HTML = `<!doctype html>
             <select id="spends-kind" aria-label="Spend kind">
               <option value="">All kinds</option>
               <option value="power">Power</option>
-              <option value="avatar">Avatar</option>
+              <option value="purchase">Purchase</option>
             </select>
             <input id="spends-user-id" type="search" placeholder="Filter by User UUID..." />
             <button id="spends-refresh" type="button" class="btn btn-primary">Filter</button>

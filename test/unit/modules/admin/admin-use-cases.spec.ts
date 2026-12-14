@@ -152,7 +152,7 @@ describe('Admin use cases', () => {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         userId: '11111111-1111-4111-8111-111111111111',
         displayName: 'AliceHex',
-        kind: 'avatar',
+        kind: 'purchase',
         item: 'bee-gold',
         jars: 50,
         units: 1,

@@ -80,13 +80,15 @@ describe('Admin panel & read-only API (issue #125)', () => {
       api.thenTheAnswerIs(200);
       api.thenTheAnswerMeetsTheContract();
       expect(api.thenTheBody<{ totalUsers: number; totalLevels: number }>()).toMatchObject({
-        totalUsers: 2,
+        totalUsers: 1,
         totalLevels: 1,
       });
     });
 
     it.each([
       ['/v1/admin/spends?limit=10&offset=0', '/v1/admin/spends'],
+      ['/v1/admin/spends?kind=purchase&limit=10&offset=0', '/v1/admin/spends'],
+      ['/v1/admin/spends?kind=power&limit=10&offset=0', '/v1/admin/spends'],
       ['/v1/admin/levels?limit=10&offset=0', '/v1/admin/levels'],
       ['/v1/admin/leaderboard?limit=10&offset=0', '/v1/admin/leaderboard'],
     ] as const)(
@@ -103,6 +105,130 @@ describe('Admin panel & read-only API (issue #125)', () => {
         api.thenTheAnswerMeetsTheContract();
       },
     );
+
+    it('should_order_hexa_lines_by_score_desc_rather_than_chronology_when_two_players_exist', async () => {
+      // Arrange
+      api
+        .givenAnAdminUser()
+        .givenAPlayerUser()
+        .givenASecondPlayerUser()
+        .givenTwoPlayersInLeaderboard();
+
+      // Act
+      await api.whenCallingAdminApi(
+        '/v1/admin/leaderboard?gameId=hexa-lines&topology=hex&limit=10&offset=0',
+        '/v1/admin/leaderboard',
+        'admin',
+      );
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerMeetsTheContract();
+      const body = api.thenTheBody<{
+        items: Array<{ displayName: string; rankedScore: number | null }>;
+      }>();
+      expect(body.items.map((item) => [item.displayName, item.rankedScore])).toEqual([
+        ['PlayerPanel', 500],
+        ['PlayerTwo', 100],
+      ]);
+    });
+
+    it('should_filter_purchase_and_power_spends_with_inventory_and_direct_pay_when_caller_is_admin', async () => {
+      // Arrange
+      api.givenAnAdminUser().givenAPlayerUser().givenSampleGameData();
+
+      // Act & Assert: purchase
+      await api.whenCallingAdminApi(
+        '/v1/admin/spends?kind=purchase&limit=10&offset=0',
+        '/v1/admin/spends',
+        'admin',
+      );
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerMeetsTheContract();
+      const purchases = api.thenTheBody<{
+        items: Array<{ kind: string; item: string; jars: number; units: number }>;
+      }>();
+      expect(purchases.items).toHaveLength(1);
+      expect(purchases.items[0]).toMatchObject({
+        kind: 'purchase',
+        item: 'avatar_fox',
+        jars: 50,
+        units: 1,
+      });
+
+      // Act & Assert: power (both inventory units: -1, jars: 0 and direct pay jars: 20, units: 0)
+      await api.whenCallingAdminApi(
+        '/v1/admin/spends?kind=power&limit=10&offset=0',
+        '/v1/admin/spends',
+        'admin',
+      );
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerMeetsTheContract();
+      const powers = api.thenTheBody<{
+        items: Array<{ kind: string; item: string; jars: number; units: number }>;
+      }>();
+      expect(powers.items).toHaveLength(2);
+      expect(powers.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: 'power', item: 'bomb', jars: 0, units: -1 }),
+          expect.objectContaining({ kind: 'power', item: 'hint', jars: 20, units: 0 }),
+        ]),
+      );
+    });
+
+    it('should_break_hexa_lines_score_ties_by_earlier_achieved_at_when_scores_match', async () => {
+      // Arrange
+      api
+        .givenAnAdminUser()
+        .givenAPlayerUser()
+        .givenASecondPlayerUser()
+        .givenTiedPlayersInHexaLines();
+
+      // Act
+      await api.whenCallingAdminApi(
+        '/v1/admin/leaderboard?gameId=hexa-lines&topology=hex&limit=10&offset=0',
+        '/v1/admin/leaderboard',
+        'admin',
+      );
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerMeetsTheContract();
+      const body = api.thenTheBody<{
+        items: Array<{ displayName: string; rankedScore: number | null }>;
+      }>();
+      expect(body.items.map((item) => [item.displayName, item.rankedScore])).toEqual([
+        ['PlayerTwo', 500],
+        ['PlayerPanel', 500],
+      ]);
+    });
+
+    it('should_aggregate_and_order_hexa_fit_global_leaderboard_when_level_id_is_omitted', async () => {
+      // Arrange
+      api
+        .givenAnAdminUser()
+        .givenAPlayerUser()
+        .givenASecondPlayerUser()
+        .givenTwoPlayersInLeaderboard();
+
+      // Act
+      await api.whenCallingAdminApi(
+        '/v1/admin/leaderboard?gameId=hexa-fit&topology=hex&limit=10&offset=0',
+        '/v1/admin/leaderboard',
+        'admin',
+      );
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerMeetsTheContract();
+      const body = api.thenTheBody<{
+        items: Array<{ displayName: string; rankedStars: number | null }>;
+      }>();
+      expect(body.items.map((item) => [item.displayName, item.rankedStars])).toEqual([
+        ['PlayerTwo', 3],
+        ['PlayerPanel', 2],
+      ]);
+    });
   });
 
   describe('SEC-API-03 · Admin read-only data redaction', () => {

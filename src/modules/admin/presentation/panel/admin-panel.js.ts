@@ -9,6 +9,8 @@ export const ADMIN_PANEL_JS = `(() => {
     activeTab: 'logs',
     autoRefresh: true,
     timerId: null,
+    sessionSeq: 0,
+    abortController: null,
     offsets: { users: 0, spends: 0, levels: 0, leaderboard: 0 },
   };
 
@@ -34,10 +36,14 @@ export const ADMIN_PANEL_JS = `(() => {
     return td;
   }
 
-  async function apiFetch(path) {
+  async function apiFetch(path, seq = state.sessionSeq) {
     const res = await fetch(path, {
       headers: { Authorization: 'Bearer ' + state.token },
+      signal: state.abortController ? state.abortController.signal : undefined,
     });
+    if (seq !== state.sessionSeq) {
+      throw new Error('StaleSession');
+    }
     if (res.status === 401 || res.status === 403) {
       signOut('Session expired or insufficient ADMIN permissions.');
       throw new Error('Unauthorized');
@@ -45,7 +51,11 @@ export const ADMIN_PANEL_JS = `(() => {
     if (!res.ok) {
       throw new Error('Request failed with status ' + res.status);
     }
-    return res.json();
+    const data = await res.json();
+    if (seq !== state.sessionSeq) {
+      throw new Error('StaleSession');
+    }
+    return data;
   }
 
   function buildQuery(params) {
@@ -83,8 +93,8 @@ export const ADMIN_PANEL_JS = `(() => {
     container.append(prev, next, info);
   }
 
-  async function loadOverview() {
-    const data = await apiFetch('/v1/admin/overview');
+  async function loadOverview(seq = state.sessionSeq) {
+    const data = await apiFetch('/v1/admin/overview', seq);
     el('stat-users').textContent = String(data.totalUsers);
     el('stat-levels').textContent = String(data.totalLevels);
     el('stat-spends').textContent = String(data.totalSpends);
@@ -236,17 +246,19 @@ export const ADMIN_PANEL_JS = `(() => {
     renderPager('lb-pager', data.total, data.offset, (nextOffset) => loadLeaderboard(nextOffset));
   }
 
-  async function refreshActiveTab() {
+  async function refreshActiveTab(includeOverview = true) {
     setError(el('panel-error'), '');
     try {
-      await loadOverview();
+      if (includeOverview) await loadOverview();
       if (state.activeTab === 'logs') await loadLogs();
       else if (state.activeTab === 'users') await loadUsers();
       else if (state.activeTab === 'spends') await loadSpends();
       else if (state.activeTab === 'levels') await loadLevels();
       else if (state.activeTab === 'leaderboard') await loadLeaderboard();
     } catch (err) {
-      if (err.message !== 'Unauthorized') setError(el('panel-error'), err.message);
+      if (err.name !== 'AbortError' && err.message !== 'Unauthorized' && err.message !== 'StaleSession') {
+        setError(el('panel-error'), err.message);
+      }
     }
   }
 
@@ -267,10 +279,40 @@ export const ADMIN_PANEL_JS = `(() => {
     }
   }
 
+  function clearDashboardData() {
+    ['stat-users', 'stat-levels', 'stat-spends', 'stat-attempts'].forEach((id) => {
+      el(id).textContent = '-';
+    });
+    ['logs-meta', 'user-progress-meta', 'user-progress-json', 'session-label'].forEach((id) => {
+      el(id).textContent = '';
+    });
+    el('user-progress-title').textContent = 'Player Progress';
+    show(el('user-progress-card'), false);
+    setError(el('panel-error'), '');
+    [
+      'logs-body',
+      'users-body',
+      'users-pager',
+      'spends-body',
+      'spends-pager',
+      'levels-body',
+      'levels-pager',
+      'lb-body',
+      'lb-pager',
+    ].forEach((id) => clearChildren(el(id)));
+    state.offsets = { users: 0, spends: 0, levels: 0, leaderboard: 0 };
+  }
+
   function signOut(message) {
+    state.sessionSeq += 1;
+    if (state.abortController) {
+      state.abortController.abort();
+      state.abortController = null;
+    }
     state.token = '';
     sessionStorage.removeItem(TOKEN_KEY);
     stopAutoRefresh();
+    clearDashboardData();
     show(el('dashboard-view'), false);
     show(el('session-controls'), false);
     show(el('login-view'), true);
@@ -278,13 +320,35 @@ export const ADMIN_PANEL_JS = `(() => {
   }
 
   async function enterDashboard() {
+    state.sessionSeq += 1;
+    if (state.abortController) state.abortController.abort();
+    state.abortController = typeof AbortController === 'function' ? new AbortController() : null;
+    const seq = state.sessionSeq;
+
     setError(el('login-error'), '');
+    show(el('dashboard-view'), false);
+    show(el('session-controls'), false);
+    show(el('login-view'), true);
+
+    try {
+      await loadOverview(seq);
+    } catch (err) {
+      if (seq !== state.sessionSeq || err.name === 'AbortError' || err.message === 'StaleSession') {
+        return;
+      }
+      if (err.message !== 'Unauthorized') {
+        signOut(err.message);
+      }
+      return;
+    }
+
+    if (seq !== state.sessionSeq) return;
     show(el('login-view'), false);
     show(el('dashboard-view'), true);
     show(el('session-controls'), true);
     el('session-label').textContent = 'ADMIN session';
-    await refreshActiveTab();
-    startAutoRefresh();
+    await refreshActiveTab(false);
+    if (seq === state.sessionSeq) startAutoRefresh();
   }
 
   el('login-form').addEventListener('submit', async (event) => {

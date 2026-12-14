@@ -76,8 +76,8 @@ export class AdminSpendsQueryDto extends AdminPaginationQueryDto {
   userId?: string;
 
   @IsOptional()
-  @IsIn(['power', 'avatar'])
-  kind?: 'power' | 'avatar';
+  @IsIn(['purchase', 'power'])
+  kind?: 'purchase' | 'power';
 }
 
 export class AdminLevelsQueryDto extends AdminPaginationQueryDto {

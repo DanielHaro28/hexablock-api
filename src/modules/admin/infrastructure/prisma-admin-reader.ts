@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../prisma/generated/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import {
+  RANKING_TIE_BREAKERS,
+  type IRankingPolicy,
+  type RankedField,
+  type TieBreakerField,
+} from '../../leaderboard/domain/ranking-policies.js';
+import { RankingPolicyRegistry } from '../../leaderboard/domain/ranking-policy-registry.js';
+import type { GameId } from '../../progress/domain/progress.js';
 import type {
   AdminLeaderboardRecord,
   AdminLevelRecord,
@@ -47,7 +56,7 @@ export class PrismaAdminReader
 
   async readOverview(): Promise<AdminOverview> {
     const [totalUsers, totalLevels, totalSpends, totalBestAttempts] = await Promise.all([
-      this.prisma.user.count(),
+      this.prisma.user.count({ where: { role: 'USER' } }),
       this.prisma.level.count(),
       this.prisma.spendEntry.count(),
       this.prisma.bestAttempt.count(),
@@ -225,6 +234,36 @@ export class PrismaAdminReader
   async listLeaderboard(
     filter: NormalizedLeaderboardFilter,
   ): Promise<AdminPage<AdminLeaderboardRecord>> {
+    if (filter.gameId !== undefined) {
+      const registry = RankingPolicyRegistry.ofTheSuite();
+      const gameId = filter.gameId as GameId;
+      if (filter.levelId !== undefined && registry.for(gameId).level === undefined) {
+        return buildPage([], 0, filter.limit, filter.offset);
+      }
+      const policy = registry.policyFor(gameId, filter.levelId ?? null);
+      if (policy.kind === 'levelsGlobal') {
+        return this.listGlobalLeaderboard(filter, policy);
+      }
+      return this.listAttemptLeaderboard(filter, policyOrderBy(policy));
+    }
+
+    return this.listAttemptLeaderboard(filter, [
+      { gameId: 'asc' },
+      { topology: 'asc' },
+      { levelId: 'asc' },
+      { rankedStars: { sort: 'desc', nulls: 'last' } },
+      { rankedScore: { sort: 'desc', nulls: 'last' } },
+      { rankedTimeMs: 'asc' },
+      { rankedMoves: 'asc' },
+      { rankedAchievedAt: 'asc' },
+      { userId: 'asc' },
+    ]);
+  }
+
+  private async listAttemptLeaderboard(
+    filter: NormalizedLeaderboardFilter,
+    orderBy: Prisma.BestAttemptOrderByWithRelationInput[],
+  ): Promise<AdminPage<AdminLeaderboardRecord>> {
     const where = {
       rankedAchievedAt: { not: null },
       ...(filter.gameId !== undefined ? { gameId: filter.gameId } : {}),
@@ -249,7 +288,7 @@ export class PrismaAdminReader
           rankedAchievedAt: true,
           user: { select: { displayName: true } },
         },
-        orderBy: [{ rankedAchievedAt: 'desc' }, { id: 'asc' }],
+        orderBy,
         take: filter.limit,
         skip: filter.offset,
       }),
@@ -274,4 +313,122 @@ export class PrismaAdminReader
       filter.offset,
     );
   }
+
+  private async listGlobalLeaderboard(
+    filter: NormalizedLeaderboardFilter,
+    policy: IRankingPolicy,
+  ): Promise<AdminPage<AdminLeaderboardRecord>> {
+    const topologyFilter =
+      filter.topology !== undefined
+        ? Prisma.sql`AND b.topology = ${filter.topology}`
+        : Prisma.empty;
+    const includeStars = policy.fields.includes('totalStars');
+    const order = [
+      ...policy.criteria.map(({ field, direction }) => {
+        const col = field === 'completedLevels' ? 'completed_levels' : 'total_stars';
+        return `${col} ${direction === 'asc' ? 'ASC' : 'DESC'}`;
+      }),
+      ...RANKING_TIE_BREAKERS.map(({ field, direction }) => {
+        const col = field === 'achievedAt' ? 'ranked_achieved_at' : 'user_id';
+        return `${col} ${direction === 'asc' ? 'ASC' : 'DESC'}`;
+      }),
+    ].join(', ');
+
+    interface GlobalRow {
+      id: string;
+      user_id: string;
+      display_name: string;
+      game_id: string;
+      topology: string;
+      completed_levels: number;
+      total_stars: number;
+      ranked_achieved_at: Date;
+      total: number;
+    }
+
+    const base = Prisma.sql`
+      SELECT MIN(b.id::text) AS id,
+             b.user_id::text AS user_id,
+             u.display_name,
+             b.game_id,
+             b.topology,
+             COUNT(*)::int AS completed_levels,
+             COALESCE(SUM(b.ranked_stars), 0)::int AS total_stars,
+             MAX(b.ranked_achieved_at) AS ranked_achieved_at
+      FROM best_attempts b
+      JOIN users u ON u.id = b.user_id
+      WHERE b.game_id = ${filter.gameId}
+        AND b.level_id <> ''
+        AND b.ranked_achieved_at IS NOT NULL
+        ${topologyFilter}
+      GROUP BY b.user_id, u.display_name, b.game_id, b.topology`;
+
+    const rows = await this.prisma.$queryRaw<GlobalRow[]>`
+      WITH grouped AS (${base})
+      SELECT grouped.*, COUNT(*) OVER ()::int AS total
+      FROM grouped
+      ORDER BY ${Prisma.raw(order)}
+      LIMIT ${filter.limit} OFFSET ${filter.offset}`;
+
+    let total = rows[0]?.total ?? 0;
+    if (rows.length === 0 && filter.offset > 0) {
+      const [counted] = await this.prisma.$queryRaw<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total FROM (${base}) AS grouped`;
+      total = counted?.total ?? 0;
+    }
+
+    return buildPage(
+      rows.map((row) => ({
+        id: row.id,
+        userId: row.user_id,
+        displayName: row.display_name,
+        gameId: row.game_id,
+        topology: row.topology,
+        levelId: '',
+        rankedStars: includeStars ? row.total_stars : null,
+        rankedTimeMs: null,
+        rankedMoves: null,
+        rankedScore: row.completed_levels,
+        rankedAchievedAt: row.ranked_achieved_at.toISOString(),
+      })),
+      total,
+      filter.limit,
+      filter.offset,
+    );
+  }
+}
+
+const ATTEMPT_SORT_COLUMNS: Partial<
+  Record<RankedField, keyof Prisma.BestAttemptOrderByWithRelationInput>
+> = {
+  score: 'rankedScore',
+  stars: 'rankedStars',
+  timeMs: 'rankedTimeMs',
+  moves: 'rankedMoves',
+};
+
+const TIE_BREAKER_SORT_COLUMNS: Record<
+  TieBreakerField,
+  keyof Prisma.BestAttemptOrderByWithRelationInput
+> = {
+  achievedAt: 'rankedAchievedAt',
+  userId: 'userId',
+};
+
+function policyOrderBy(policy: IRankingPolicy): Prisma.BestAttemptOrderByWithRelationInput[] {
+  const order: Prisma.BestAttemptOrderByWithRelationInput[] = [];
+  for (const { field, direction } of policy.criteria) {
+    const column = ATTEMPT_SORT_COLUMNS[field];
+    if (column !== undefined) {
+      order.push(
+        direction === 'desc'
+          ? { [column]: { sort: 'desc', nulls: 'last' } }
+          : { [column]: direction },
+      );
+    }
+  }
+  for (const { field, direction } of RANKING_TIE_BREAKERS) {
+    order.push({ [TIE_BREAKER_SORT_COLUMNS[field]]: direction });
+  }
+  return order;
 }
