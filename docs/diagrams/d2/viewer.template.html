@@ -162,6 +162,8 @@
     const pane = $('main');
     const [arch, detail] = pane.children;
     const instructions = $('footer').textContent;
+    const uml =
+      '→ Asociación · ◇ Agregación · ◆ Composición · △ Herencia · △ discontinua para implementación';
     const targets = new Map();
     const areas = new Map();
     let view, scale, drag, frame, x, y, bounds;
@@ -196,7 +198,7 @@
     for (const path of detail.querySelectorAll('path.connection')) {
       // D2 encodes the qualified edge ID on its containing SVG group.
       const id = atob(path.parentElement.getAttribute('class'));
-      const pair = id.match(/\((\w+) -&gt; (\w+)\)/);
+      const pair = id.match(/\((\w+) (?:&lt;)?-&gt; (\w+)\)/);
       if (!pair) continue;
       const [, from, idTo] = pair;
       const to = idTo.replace('ref_' + from + '_', '');
@@ -253,7 +255,7 @@
       scale = Math.min(bounds.width / size.width, bounds.height / size.height);
       x = size.x + (size.width - bounds.width / scale) / 2;
       y = size.y + (size.height - bounds.height / scale) / 2;
-      $('footer').textContent = instructions;
+      $('footer').textContent = view === detail ? uml : instructions;
       schedule();
     }
     $('#arch').onclick = () => show(arch);
@@ -372,8 +374,7 @@
       );
       x = box.x - Math.max(20, (bounds.width - box.w * scale) / 2) / scale;
       y = box.y + box.h / 2 - bounds.height / (2 * scale);
-      $('footer').textContent =
-        name + (view === detail ? ' · + público · − privado · # protegido' : '');
+      $('footer').textContent = name + (view === detail ? ' · ' + uml : '');
       schedule();
     }
     $('#query').onchange = find;

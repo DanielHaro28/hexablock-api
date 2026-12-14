@@ -2,6 +2,23 @@
 // UseCase<I,O> constructor type alone cannot identify the bound use case.
 import ts from 'typescript';
 
+// TypeScript has no ownership modifier. Restrict diamonds to reviewed
+// whole-part relationships. These annotations never add an edge.
+const ownership = new Map([
+  // Existing items and strategies can be shared across catalogs or registries.
+  ['ShopCatalog>ShopItem', 'agregación'],
+  ['RankingPolicyRegistry>IRankingVariantStrategy', 'agregación'],
+  ['LevelVariantRegistry>ILevelVariantStrategy', 'agregación'],
+  ['ProgressVariantRegistry>IProgressVariantStrategy', 'agregación'],
+  ['IRankingVariantStrategy>IRankingPolicy', 'agregación'],
+  // The cache manages its entries. Each checker creates and privately holds
+  // its own compiled validators through its factory and private constructor.
+  ['CacheAspect>Entry', 'composición'],
+  ['AjvLevelSchemaChecker>ContractSchemaValidator', 'composición'],
+  ['AjvProgressSchemaChecker>ContractSchemaValidator', 'composición'],
+  ['AjvSpendSchemaChecker>ContractSchemaValidator', 'composición'],
+]);
+
 export function dependencies(items, checker, { complete = false } = {}) {
   const byDeclaration = new Map(items.map((item) => [item.declaration, item]));
   function resolve(id) {
@@ -72,7 +89,10 @@ export function dependencies(items, checker, { complete = false } = {}) {
     return 'usa';
   }
   function add(a, b, rel) {
-    if (a !== b) result.set(a.name + '>' + b.name, [a.name, b.name, rel]);
+    if (a === b) return;
+    const key = a.name + '>' + b.name;
+    const kind = complete ? (ownership.get(key) ?? (rel === 'usa' ? 'asociación' : rel)) : rel;
+    result.set(key, [a.name, b.name, kind]);
   }
   for (const item of items) {
     const refs = new Map();
@@ -104,5 +124,9 @@ export function dependencies(items, checker, { complete = false } = {}) {
     const target = providers.get(resolve(input));
     if (target) add(source, target, 'inyecta ' + input.getText());
   }
+  if (complete)
+    for (const pair of ownership.keys()) {
+      if (!result.has(pair)) throw Error('Review obsolete UML ownership: ' + pair);
+    }
   return [...result.values()];
 }

@@ -151,11 +151,18 @@ function layerBox(i, selected) {
               ' { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }',
           );
         }
+        if (kind === 'agregación' || kind === 'composición') {
+          const filled = kind === 'composición';
+          edges.push(
+            `    ${from} <-> ${endpoint} { source-arrowhead: { shape: diamond; style.filled: ${filled} }; target-arrowhead.shape: none }`,
+          );
+          continue;
+        }
         const style =
           kind === 'extiende' || kind === 'implementa'
             ? 'target-arrowhead: { shape: triangle; style.filled: false }' +
               (kind === 'implementa' ? '; style.stroke-dash: 4' : '')
-            : 'style.stroke: "' +
+            : 'target-arrowhead.shape: arrow; style.stroke: "' +
               (kind.startsWith('inyecta') ? '#02796E' : local ? '#365776' : '#758396') +
               '"';
         edges.push('    ' + from + ' -> ' + endpoint + ' { ' + style + ' }');

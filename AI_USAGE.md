@@ -1083,7 +1083,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 |---|---|
 | Fecha | 13-12-2026 |
 | Herramienta | Codex (GPT-6) |
-| Prompt | Mostrar las conexiones reales de infraestructura a adaptadores, casos de uso, puertos y dominio. Ampliar los diagramas al hacer clic desde GitHub. Mostrar todas las relaciones de clase, usar referencias grises entre bloques y solo flechas continuas de uso en arquitectura. |
+| Prompt | Mostrar las conexiones reales de infraestructura a adaptadores, casos de uso, puertos y dominio. Ampliar los diagramas al hacer clic desde GitHub. Mostrar todas las relaciones de clase, usar referencias grises entre bloques y solo flechas continuas de uso en arquitectura. Aplicar notación UML para asociación, agregación, composición y herencia en clases. |
 | Resultado | Extracción de referencias de TypeScript y enlaces de inyección de NestJS, puertos diferenciados, visor con navegación entre dependencias y enlaces a los SVG a tamaño completo. |
 | Modificaciones del equipo | Pendiente de revisión. |
 | Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. Las referencias grises permiten saltar entre bloques. El visor resalta las conexiones del tipo seleccionado y permite volver al origen. |

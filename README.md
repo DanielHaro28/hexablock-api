@@ -132,7 +132,17 @@ A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (productio
 
 [Class SVG](docs/diagrams/d2/classes.svg?raw=true) · [D2 source](docs/diagrams/d2/classes.d2)
 
-Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. Each pair of related types in the same block has a direct arrow. A hollow triangle marks inheritance or, with a dashed line, interface implementation. Other arrows show use, including references in signatures and method bodies. Teal arrows identify use cases resolved through NestJS injection tokens.
+Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. The diagram connects related types directly inside each block. Teal arrows identify use cases resolved through NestJS injection tokens.
+
+| UML relationship | Symbol and example |
+|---|---|
+| Association | A solid line with an open arrow points to a type used by another, such as `SyncProgressUseCase` → `ProgressConsolidator`. |
+| Aggregation | A hollow diamond marks the whole. `ShopCatalog` groups independently created `ShopItem` instances. |
+| Composition | A filled diamond marks the owner. `CacheAspect` creates and evicts its private `Entry` records. |
+| Inheritance | A solid line ends in a hollow triangle at the base class, such as `DomainError`. |
+| Interface implementation | A dashed line ends in a hollow triangle at the interface, such as `IUserRepository`. |
+
+The extractor checks the ownership annotations in `dependencies.mjs` against actual references. Review those annotations when object lifetimes change.
 
 A **gray box** points to a definition in another layer or module. It shows the target name, layer and module. In the viewer, select a class to highlight all of its connections. Click a gray box to inspect the full declaration and use **Volver** to return. For example, start at `ProgressController`, follow `SyncProgressUseCase` and then open `ProgressConsolidator`.
 
