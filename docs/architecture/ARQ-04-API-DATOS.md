@@ -18,7 +18,8 @@
 | `users` | cuenta | Correo y nombre visible únicos sin distinguir mayúsculas (`citext`); contraseña con argon2id (SEC-WEB-04); rol `USER` o `ADMIN` (el admin inicial sale de un *seed*, SEC-API-05) |
 | `progress` | usuario y `gameId` | La "entrada de progreso por usuario y por variante" del enunciado §5.2 (D-27). `sections` es el JSON de `progress.schema.json`: una sección por figura, con forma `highScore` o `levels` (D-45) |
 | `best_attempts` | usuario, `gameId`, figura y nivel | El mejor intento con columnas, para ordenar el ranking sin abrir el JSON. El récord de Lines y Merge usa `level_id = ''` (vacío) para que la clave única funcione: en PostgreSQL dos `NULL` no chocan. Las columnas `ranked_*` guardan aparte el **resultado sin poderes** (RN-COM-116), el único que lee el ranking (RN-COM-100); están vacías si el nivel se completó solo con poderes o el récord solo se alcanzó con ellos |
-| `levels` | nivel | El nivel completo y validado en `data`; `change_seq` es el orden de cambio que codifica el cursor de descarga (D-48) |
+| `levels` | nivel | El nivel completo y validado en `data`; `(change_xid, change_seq)` es el orden visible de cambio que codifica el cursor de descarga (D-48) |
+| `user_level_entitlements` | usuario, `gameId`, figura y nivel | Derechos adquiridos de miel y logros (`variant` y `orders`) preservados cuando se actualiza la definición de un nivel ya completado (RN-COM-74, RN-ECO-12, RN-ECO-14) |
 | `spend_entries` | usuario y entrada de gasto | El historial de gastos de la cartera (RN-ECO-20): solo se agregan filas, nunca se cambian ni se borran. La miel ganada **no** se guarda: se calcula con el progreso cada vez (RN-ECO-10, 31). Diseño en §7; migración `20261210215545_add_spend_entries` (ECO-03) |
 
 ## 2. Esquema Prisma
@@ -48,9 +49,10 @@ model User {
   displayName  String        @unique @map("display_name") @db.Citext
   role         Role          @default(USER)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  progress     Progress[]
-  bestAttempts BestAttempt[]
-  spendEntries SpendEntry[]
+  progress          Progress[]
+  bestAttempts      BestAttempt[]
+  spendEntries      SpendEntry[]
+  levelEntitlements UserLevelEntitlement[]
 
   @@map("users")
 }
@@ -97,17 +99,34 @@ model Level {
   order       Int
   version     Int
   data        Json
-  changeSeq   BigInt   @unique @default(autoincrement()) @map("change_seq")
-  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  changeSeq   BigInt               @unique @default(autoincrement()) @map("change_seq")
+  changeXid   Unsupported("xid8")  @default(dbgenerated("pg_current_xact_id()")) @map("change_xid")
+  publishedAt DateTime             @default(now()) @map("published_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([gameId, topology, changeSeq])
+  @@index([gameId, topology, changeXid, changeSeq])
   @@map("levels")
+}
+
+model UserLevelEntitlement {
+  userId    String   @map("user_id") @db.Uuid
+  gameId    String   @map("game_id")
+  topology  String
+  levelId   String   @map("level_id")
+  variant   Json
+  orders    Int[]
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gameId, topology, levelId])
+  @@map("user_level_entitlements")
 }
 ```
 
 Notas:
-- `change_seq` toma su valor de una secuencia de PostgreSQL (`levels_change_seq`) en cada `INSERT` y `UPDATE`. En el `INSERT` lo asigna el valor por defecto de la columna (`nextval`, que Prisma lee como `autoincrement()`); en el `UPDATE`, un *trigger* `BEFORE UPDATE`. Ambos están en el SQL de la migración inicial, porque Prisma no asigna una secuencia en un `UPDATE`. La aplicación nunca escribe este campo.
+- `change_seq` y `change_xid` toman su valor en PostgreSQL en cada `INSERT` y `UPDATE`: en `INSERT` por los valores por defecto (`nextval('levels_change_seq')` y `pg_current_xact_id()`), y en `UPDATE` mediante el *trigger* `BEFORE UPDATE` (`levels_set_change_seq`). La aplicación nunca escribe estos campos.
+- `user_level_entitlements` conserva el máximo de los campos enteros positivos de `variant` y los `orders` históricos de los usuarios que ya habían completado un nivel cuando una actualización (`PUT` o semilla) reduce esos campos o cambia `order`. Así `WalletCalculator` y `rewardOf` mantienen la monotonía de la miel y los logros ya obtenidos (RN-COM-74, RN-ECO-12, RN-ECO-14) sin cambiar `D-274` ni el contrato HTTP.
 - `gameId` y `topology` son `text` y no `enum` de PostgreSQL. La lista cerrada vive en el contrato (`common.schema.json`) y la valida el `ValidationPipe`. Así, agregar una variante o una figura no exige una migración (EXTENSIBILITY.md).
 - Ninguna consulta de un usuario usa un id que venga de la URL o del cuerpo. El `userId` siempre sale del `sub` del JWT (SEC-API-01).
 - **Resultado sin poderes (ECO-04, D-265).** La migración `20261210224146_ranked_results` agrega las columnas `ranked_*` y **copia** en ellas los récords y mejores intentos que ya estaban guardados, porque antes no había poderes: todos se lograron sin ellos y siguen contando para el ranking. El JSON de `progress` no se toca: una sección sin `ranked` ya quiere decir que sus resultados son también los sin poderes (`progress.schema.json`). Una prueba de integración corre la copia de la migración (`test/integration/prisma/data-model.spec.ts`).
@@ -151,11 +170,12 @@ Para el tamaño del proyecto basta el índice `(game_id, topology, level_id)`. C
 
 ## 5. Niveles (`GET /v1/levels`, `POST`, `PUT /v1/levels/{id}`)
 
-- **Cursor (D-48, RN-COM-77):** es el último `change_seq` entregado, codificado en base64url. La consulta es `WHERE game_id = $1 AND topology IN ($2, 'any') AND change_seq > $cursor ORDER BY change_seq LIMIT $limit`. `'any'` solo cuenta para Hexa Sort. Sin cursor se empieza desde 0. La respuesta siempre trae `nextCursor`: el último `change_seq` de la página, o el mismo cursor si no hubo cambios.
-- **Por qué una secuencia y no la fecha:** dos cambios en el mismo milisegundo tendrían la misma fecha; la secuencia nunca se repite. Un riesgo conocido de los cursores es que una transacción que tomó un número menor confirme después de que alguien ya leyó uno mayor. Aquí es despreciable, porque solo el administrador publica y lo hace de a uno.
+- **Cursor compuesto y visibilidad transaccional (D-48, RN-COM-77):** el cursor es el par `(change_xid, change_seq)` del último cambio entregado, codificado en base64url (aceptando además cursores legados de solo `change_seq`). La consulta filtra siempre `change_xid < pg_snapshot_xmin(pg_current_snapshot())` y `(change_xid, change_seq) > ($xid, $seq) ORDER BY change_xid ASC, change_seq ASC LIMIT $limit`. `'any'` solo cuenta para Hexa Sort. Sin cursor se empieza desde `(0, 0)`. La respuesta siempre trae `nextCursor`: el último `(change_xid, change_seq)` de la página, o el mismo cursor si no hubo cambios.
+- **Por qué `(change_xid, change_seq)` con `pg_snapshot_xmin`:** si una transacción A toma una secuencia menor pero tarda en confirmar y B confirma antes una secuencia mayor, un cursor basado solo en `change_seq` saltaría A definitivamente tras avanzar al cursor de B. Al filtrar `change_xid < pg_snapshot_xmin(pg_current_snapshot())`, la lectura nunca entrega cambios con `xid` igual o mayor a una transacción de escritura aún abierta, de modo que ningún cambio pendiente queda atrás.
+- **Cómo resincronizar clientes que ya hayan omitido niveles:** en la app, limpiar el cursor guardado en `level_sync_cursors` para la `(gameId, topology)` afectada (o borrar las filas de esa tabla) y volver a llamar a `GET /v1/levels?gameId=…&topology=…` sin parámetro `cursor`. La descarga completa desde el inicio es segura e idempotente porque la app conserva el nivel de mayor `version` (RN-COM-72) y no borra progreso existente (RN-COM-73, RN-COM-74).
 - **Publicar:** el nivel pasa por el esquema y por las reglas estructurales (D-19, RN-COM-76); la geométrica la revisa antes el validador de la app.
   - `POST` con un `id` existente → `409 level-exists`.
-  - `PUT` con una `version` que no es mayor → `409 stale-version`. La versión se compara en la misma sentencia que escribe (`UPDATE … WHERE id = $1 AND version < $2`), sin leerla antes; si no actualiza ninguna fila, se mira si el nivel existe para responder `404 not-found` o `409 stale-version`.
+  - `PUT` con una `version` que no es mayor → `409 stale-version` (o `404 not-found` si no existe). En una transacción, se bloquea la fila con `SELECT … FROM levels WHERE id = $1 FOR UPDATE`, se verifica que `version` suba y, si retroceden campos enteros positivos de `variant` o cambia `order`, se guardan los derechos previos en `user_level_entitlements` antes del `UPDATE`.
   - El `id` del cuerpo distinto del de la ruta → `400 validation-failed`.
 - **No hay borrado.** Un nivel publicado solo se actualiza (RN-COM-73, 74).
 - **Niveles incluidos en el APK (D-61):** la fuente es `hexablock-app/app/assets/levels/`. La API guarda una copia en `prisma/seed/levels/`. Al arrancar, el contenedor corre `dist/seed.js` después de `prisma migrate deploy` y antes de la API: `PublishBundledLevelsUseCase` valida todos los niveles con el `LevelValidator` de LVL-02 antes de escribir (si uno falla, no publica ninguno y el contenedor no arranca), crea los que faltan y actualiza un nivel solo si el archivo trae una `version` mayor, así que nunca baja la versión que haya publicado un administrador. Correrlo de nuevo no cambia nada, ni el `change_seq`. El CI de la API compara la copia con la del repo de la app y falla si difieren, como el contrato (D-23) pero al revés.
