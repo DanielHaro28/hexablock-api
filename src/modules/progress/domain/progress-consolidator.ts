@@ -3,32 +3,7 @@ import type { ProgressVariantRegistry } from './progress-variant-registry.js';
 import type { IProgressVariantStrategy, VariantResult } from './progress-variant-strategy.js';
 import { RankedResults } from './ranked-results.js';
 
-/**
- * The key that orders two results of a variant: the smaller key is the better result. The criteria come from the
- * strategy of the variant, and they are the criterion of the ranking too (RN-COM-101 to 103); the last element is
- * the instant, so a tie goes to the earliest (RN-COM-105).
- */
-function sortKey(variant: IProgressVariantStrategy, result: VariantResult): number[] {
-  return [...variant.sortKey(result), Date.parse(result.achievedAt)];
-}
-
-function compareKeys(a: readonly number[], b: readonly number[]): number {
-  for (let index = 0; index < a.length; index++) {
-    const difference = (a[index] as number) - (b[index] as number);
-    if (difference !== 0) return difference;
-  }
-  return 0;
-}
-
-/**
- * The better of two results, taken as a whole (RN-COM-83). When they are equal in every criterion the one with
- * the smaller date text wins, so the answer does not depend on the order of the arguments (RN-COM-84).
- */
-function better<T extends VariantResult>(variant: IProgressVariantStrategy, a: T, b: T): T {
-  const order = compareKeys(sortKey(variant, a), sortKey(variant, b));
-  if (order !== 0) return structuredClone(order < 0 ? a : b);
-  return structuredClone(a.achievedAt <= b.achievedAt ? a : b);
-}
+import { betterResult } from './result-comparison.js';
 
 /** The better of two optional results; a missing one loses to any other. */
 function betterOf<T extends VariantResult>(
@@ -36,7 +11,7 @@ function betterOf<T extends VariantResult>(
   a: T | undefined,
   b: T | undefined,
 ): T | undefined {
-  return a === undefined || b === undefined ? structuredClone(a ?? b) : better(variant, a, b);
+  return a === undefined || b === undefined ? structuredClone(a ?? b) : betterResult(variant, a, b);
 }
 
 /** The levels of both: the union, and in a level of both the better attempt (RN-COM-83). */
@@ -65,7 +40,7 @@ function consolidateSections(variant: IProgressVariantStrategy, a: Section, b: S
     );
     return RankedResults.canonical({
       kind: 'highScore',
-      best: better(variant, a.best, b.best),
+      best: betterResult(variant, a.best, b.best),
       ranked: rankedBest === undefined ? {} : { best: rankedBest },
     });
   }

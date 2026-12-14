@@ -36,9 +36,17 @@ export interface IProgressVariantStrategy {
   toBestAttemptColumns(result: VariantResult): BestAttemptColumns;
 }
 
-/** A score is a whole number from 0 to the cap of its variant (RN-COM-108). */
+/** Maximum signed 32-bit integer representable in PostgreSQL `integer` columns. */
+export const MAX_INT32 = 2_147_483_647;
+
+/** A whole number within `[min, max]`. */
+function intInRange(value: unknown, min: number, max: number): boolean {
+  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+}
+
+/** A score is a whole number from 0 to the cap of its variant (RN-COM-108), bounded by int32. */
 function scoreIsPlausible(score: unknown, cap: number): boolean {
-  return Number.isInteger(score) && (score as number) >= 0 && (score as number) <= cap;
+  return intInRange(score, 0, Math.min(cap, MAX_INT32));
 }
 
 /**
@@ -76,8 +84,12 @@ export class FitVariantStrategy implements IProgressVariantStrategy {
   }
 
   isPlausible(result: VariantResult): boolean {
-    const stars = (result as Partial<FitAttempt>).stars;
-    return Number.isInteger(stars) && (stars as number) >= 1 && (stars as number) <= 3;
+    const fit = result as Partial<FitAttempt>;
+    return (
+      intInRange(fit.stars, 1, 3) &&
+      intInRange(fit.timeMs, 0, MAX_INT32) &&
+      intInRange(fit.moves, 0, MAX_INT32)
+    );
   }
 
   toBestAttemptColumns(result: VariantResult): BestAttemptColumns {
@@ -102,7 +114,8 @@ export class SortVariantStrategy implements IProgressVariantStrategy {
   }
 
   isPlausible(result: VariantResult): boolean {
-    return scoreIsPlausible((result as Partial<SortAttempt>).score, this.scoreCap);
+    const sort = result as Partial<SortAttempt>;
+    return intInRange(sort.moves, 1, MAX_INT32) && scoreIsPlausible(sort.score, this.scoreCap);
   }
 
   toBestAttemptColumns(result: VariantResult): BestAttemptColumns {

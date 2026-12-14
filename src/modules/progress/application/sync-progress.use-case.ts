@@ -63,6 +63,8 @@ export class SyncProgressUseCase implements UseCase<SyncProgressInput, GameProgr
     if (!this.plausibility.isPlausible(input.gameId, sent.sections, this.clock.now())) {
       throw new ImplausibleResultError();
     }
+    const rankedErrors = RankedResults.inconsistentResults(variant, sent.sections);
+    if (rankedErrors.length > 0) throw new ValidationError(rankedErrors);
     await this.checkLevelsExist(input.gameId, variant, sent.sections);
 
     return this.transactions.run(async (unit) => {
