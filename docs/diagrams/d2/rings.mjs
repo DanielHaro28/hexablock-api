@@ -14,6 +14,7 @@ const sectors = [
   'health',
   'levels',
   'auth',
+  'admin',
 ];
 
 const width = 344;
@@ -82,15 +83,28 @@ export function renderArchitecture(classes, checker, layers) {
     'GetWalletUseCase',
     'RecordSpendsUseCase',
     'WalletController',
+    'AdminPaginationQueryDto',
+    'AdminController',
+    'PrismaAdminReader',
+    'AdminPanelController',
     'UseCaseAspects',
     'AspectsModule',
     'LoggerMetrics',
     'NestLogger',
+    'InMemoryLogBuffer',
     'SystemClock',
   ];
   const rank = (n) => {
     const impl = links.find(([a, b, r]) => b === n.name && r === 'implementa');
     const name = impl ? impl[0] : n.name;
+    if (n.group === 'admin') {
+      if (n.layer === 1) return n.kind === 'interface' ? 20 : 10;
+      if (n.name === 'AdminController') return 100;
+      if (n.name === 'PrismaAdminReader') return 110;
+      if (n.name === 'AdminPanelController') return 120;
+      if (n.name === 'AdminPaginationQueryDto') return -10;
+      return 0;
+    }
     if (name === 'ContractSchemaValidator') return 600;
     if (name === 'AjvProgressSchemaChecker') return -1;
     if (name === 'JwtAuthGuard')
@@ -124,7 +138,16 @@ export function renderArchitecture(classes, checker, layers) {
       if (i === 0 && group === 'leaderboard') y = -565;
       if (i === 0 && group === 'wallet') y = 565;
       if (i === 1 && group === 'wallet') y = 1180;
-      const step = i === 1 && group === 'wallet' ? 50 : 58;
+      if (group === 'admin') {
+        x = [405, 1055, 1770, 2400][i];
+        y = [403, 535, 600, 860][i];
+      }
+      if (group === 'users' && i === 1) y = 1040;
+      if (group === 'users' && i === 0) {
+        x = 425;
+        y = 540;
+      }
+      const step = group === 'admin' && i === 1 ? 49 : i === 1 && group === 'wallet' ? 50 : 58;
       const half = (nodes.length * step + 38) / 2;
       const top = y - half;
       const color = layers[i][1];
@@ -183,6 +206,7 @@ export function renderArchitecture(classes, checker, layers) {
       const y = start.cy + slot * Math.min(14, 34 / siblings.length);
       const target =
         end.cy +
+        (b === 'AdminController' ? 19 : 0) +
         (b === 'LevelVariantRegistry'
           ? a === 'LevelValidator'
             ? 11
@@ -269,11 +293,25 @@ export function renderArchitecture(classes, checker, layers) {
       const slot =
         -Math.sign(boxByName.get(name).cy - center) *
         (i - (children.length - 1) / 2) *
-        Math.min(12, 34 / children.length);
+        Math.min(12, 28 / children.length);
       if (incoming) connect(name, hub, lane, 0, slot);
       else connect(hub, name, lane, slot, 0);
     });
   }
+  connect('GetAdminLogsUseCase', 'Pagination');
+  fan(
+    'AdminController',
+    [
+      'AdminLogsQueryDto',
+      'AdminUsersQueryDto',
+      'AdminUserIdParamDto',
+      'AdminSpendsQueryDto',
+      'AdminLevelsQueryDto',
+      'AdminLeaderboardQueryDto',
+    ],
+    1,
+  );
+  connect('AdminLeaderboardQueryDto', 'AdminPaginationQueryDto');
   connect('ConflictError', 'DomainError');
   connect('ForbiddenError', 'DomainError');
   fan(
@@ -304,7 +342,7 @@ export function renderArchitecture(classes, checker, layers) {
     -1,
   );
   fan('Wallet', ['ShopCatalog', 'SpendEntry'], 1);
-  connect('LoadEconomyUseCase', 'MalformedFileError', 122, 11);
+  connect('LoadEconomyUseCase', 'MalformedFileError', 72, 11);
   connect('InMemoryEconomySource', 'IEconomySource', -22);
   connect('LoadEconomyUseCase', 'InMemoryEconomySource', 22, -9);
   connect('CacheAspect', 'IClock');
@@ -395,8 +433,8 @@ export function renderArchitecture(classes, checker, layers) {
   }
   // Keep file access lanes clear of the diagonal sectors.
   for (const sign of [-1, 1]) {
-    text(sign * 1760, 445, sign < 0 ? 'Contratos' : 'Archivos JSON', 27, navy);
-    route(sign * 1910, 445, sign * 2520, 445, sign * 2520, 2378);
+    text(sign * 1760, 990, sign < 0 ? 'Contratos' : 'Archivos JSON', 27, navy);
+    route(sign * 1910, 990, sign * 2520, 990, sign * 2520, 2378);
   }
 
   text(2210, 2640, '→ Usa', 31, navy);

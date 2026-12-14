@@ -33,7 +33,9 @@ The server never executes game rules. Instead, it enforces plausibility bounds, 
 | `POST` | `/v1/levels` | Admin JWT (`ADMIN`) | Publish a new level after schema and variant structural validation |
 | `PUT` | `/v1/levels/{id}` | Admin JWT (`ADMIN`) | Update a published level (requires a strictly higher `version`; levels are never deleted) |
 
-Interactive Swagger UI is served at `/docs` directly from [`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml). A global JWT guard denies access by default—only health, auth and level-feed routes are `@Public()`, while the leaderboard uses `@PublicWithOptionalUser()`. Passwords (15–128 characters, checked against a common-password list) are hashed with `argon2id`, and every error returns `application/problem+json` with a stable `code` and a correlation-id `instance`.
+The read-only admin panel is served at [`/admin`](src/modules/admin/presentation/admin-panel.controller.ts). Its static page is public. The [`/v1/admin` endpoints](src/modules/admin/presentation/admin.controller.ts) require an `ADMIN` JWT to read the overview, logs, users, user progress, spends, levels and leaderboard.
+
+Interactive Swagger UI is served at `/docs` directly from [`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml). A global JWT guard denies access by default—the admin panel assets, health, auth and level-feed routes are `@Public()`, while the leaderboard uses `@PublicWithOptionalUser()`. Passwords (15–128 characters, checked against a common-password list) are hashed with `argon2id`, and every error returns `application/problem+json` with a stable `code` and a correlation-id `instance`.
 
 ## Tech stack
 
@@ -107,7 +109,9 @@ Environment variables are documented in [`.env.example`](.env.example). The API 
 
 Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Every architecture arrow is solid and means “uses” (`usa`). Light green boxes identify application ports.
 
-Click either diagram to open the full-size SVG. The [offline viewer](docs/diagrams/d2/index.html?raw=true) also shows dependencies omitted from the overview to keep lines separate, including references across modules.
+[Open the architecture SVG](docs/diagrams/d2/architecture.svg?raw=true) · [Open the class SVG](docs/diagrams/d2/classes.svg?raw=true) · [Download the offline viewer](docs/diagrams/d2/index.html?raw=true)
+
+Click a preview for the full-size diagram. The overview shows a selection of connections for readability. The viewer lists additional dependencies across modules. For example, search for `AdminController` and follow `GetAdminLogsUseCase` to the `ILogBufferReader` port.
 
 [![API architecture and external dependencies](docs/diagrams/d2/architecture.svg)](docs/diagrams/d2/architecture.svg?raw=true)
 
@@ -120,13 +124,17 @@ Each business module under `src/modules/<module>/` is organized into four Clean 
 3. **`presentation/` and `infrastructure/` (Layer 3 · Adapters):** Inbound HTTP controllers, DTOs and guards in `presentation/`; outbound Prisma repositories, Ajv schema checkers, `argon2` hasher and JWT adapters in `infrastructure/`.
 4. **Composition & frameworks (Layer 4):** `src/main.ts`, `src/app.setup.ts`, `src/prisma/prisma.service.ts` and each `*.module.ts` binding ports to adapters.
 
-The business modules are `auth`, `users`, `progress`, `leaderboard`, `levels`, `wallet` and `health`, supported by `common` and `prisma`. [`eslint.config.js`](eslint.config.js) enforces inward dependency direction and prevents any module from importing another module's `infrastructure/`.
+The business modules are `admin`, `auth`, `users`, `progress`, `leaderboard`, `levels`, `wallet` and `health`, supported by `common` and `prisma`. [`eslint.config.js`](eslint.config.js) enforces inward dependency direction and prevents any module from importing another module's `infrastructure/`.
 
 A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (production) and passes through `correlationIdMiddleware`, access logging, `helmet`, optional CORS, a 100 KB JSON body limit, `@nestjs/throttler`, the global JWT guard and `ValidationPipe` before reaching `ProgressController`. The controller delegates to `SyncProgressUseCase` (wrapped in AOP aspects), which validates the payload against the JSON Schema, checks plausibility via `PlausibilityPolicy` and `ILevelCatalog`, consolidates device and server progress in `ProgressConsolidator`, and commits progress and ranked best attempts inside a `PrismaTransactionRunner` transaction.
 
 ### Class search
 
-**[Download the searchable diagram viewer](docs/diagrams/d2/index.html?raw=true)** and open it in a browser. Click a box or search by name to zoom in. In **Arquitectura**, follow **Entrantes** or **Salientes** to explore connected types. Select **Ver atributos y métodos** to inspect the declaration. Drag to pan, scroll to zoom and select **Ajustar** to reset the view.
+**[Download the searchable viewer](docs/diagrams/d2/index.html?raw=true)** and open the saved HTML file in a current browser. Both SVGs are compressed inside the file and work offline.
+
+1. In **Arquitectura** or **Clases**, click a box or search by name. Select **Entrantes** to see callers or **Salientes** to see dependencies.
+2. In **Arquitectura**, select **Ver atributos y métodos** to open the class declaration. In **Clases**, the selected type’s connections are highlighted.
+3. Try `PasswordPolicy`. Click its gray `RegisterUserUseCase` reference to see the caller, then use **Volver** to return. Drag to pan, scroll to zoom and select **Ajustar** to see the whole diagram.
 
 [![Domain, application, adapters and infrastructure with declared members](docs/diagrams/d2/classes.svg)](docs/diagrams/d2/classes.svg?raw=true)
 
@@ -150,7 +158,7 @@ When a declaration has only incoming references from other blocks, its block als
 
 The extractor follows local type aliases, helper functions and constants to the next modeled declaration. The class sidebar labels indirect references with `vía`. The `configureApp` function has its own box because it registers global middleware, filters and interceptors outside the NestJS modules. Generated Prisma types are excluded. Regeneration checks for declarations without a visible connection in either diagram.
 
-After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. Update external connections in `rings.mjs` when deployment changes.
+After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. See the [companion guide for the Flutter app](docs/diagrams/d2/Contexto-diagramas-APP.md) for the corresponding APP diagram conventions. Update external connections in `rings.mjs` when deployment changes.
 
 [Earlier layer diagram (Mermaid)](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain and use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
 

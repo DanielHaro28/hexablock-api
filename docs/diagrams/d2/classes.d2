@@ -6,6 +6,25 @@ L0: "1 · Dominio" {
   style: { fill: "#EFF5FC"; stroke: "#1E3A5F"; font-color: "#1E3A5F"; font-size: 32; bold: true }
   grid-columns: 2
   grid-gap: 24
+  admin: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
+    Pagination: "«interface» Pagination" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    ref_GetAdminLogsUseCase_Pagination: "GetAdminLogsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminLeaderboardUseCase_Pagination: "ListAdminLeaderboardUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminLevelsUseCase_Pagination: "ListAdminLevelsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminSpendsUseCase_Pagination: "ListAdminSpendsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SearchAdminUsersUseCase_Pagination: "SearchAdminUsersUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetAdminLogsUseCase_Pagination -> Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_ListAdminLeaderboardUseCase_Pagination -> Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_ListAdminLevelsUseCase_Pagination -> Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_ListAdminSpendsUseCase_Pagination -> Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_SearchAdminUsersUseCase_Pagination -> Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+  }
   auth: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
@@ -658,6 +677,293 @@ L1: "2 · Aplicación" {
   style: { fill: "#ECF9F5"; stroke: "#00675F"; font-color: "#00675F"; font-size: 32; bold: true }
   grid-columns: 2
   grid-gap: 24
+  admin: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    AdminLeaderboardQuery: "«interface» AdminLeaderboardQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId?": "string"
+      "+readonly topology?": "string"
+      "+readonly levelId?": "string"
+      "+readonly limit?": "number"
+      "+readonly offset?": "number"
+    }
+    AdminLeaderboardRecord: "«interface» AdminLeaderboardRecord" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly userId": "string"
+      "+readonly displayName": "string"
+      "+readonly gameId": "string"
+      "+readonly topology": "string"
+      "+readonly levelId": "string"
+      "+readonly rankedStars": "number | null"
+      "+readonly rankedTimeMs": "number | null"
+      "+readonly rankedMoves": "number | null"
+      "+readonly rankedScore": "number | null"
+      "+readonly rankedAchievedAt": "string | null"
+    }
+    AdminLevelRecord: "«interface» AdminLevelRecord" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly gameId": "string"
+      "+readonly topology": "string"
+      "+readonly order": "number"
+      "+readonly version": "number"
+      "+readonly publishedAt": "string"
+      "+readonly updatedAt": "string"
+    }
+    AdminLevelsQuery: "«interface» AdminLevelsQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId?": "string"
+      "+readonly topology?": "string"
+      "+readonly limit?": "number"
+      "+readonly offset?": "number"
+    }
+    AdminLogsQuery: "«interface» AdminLogsQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly level?": "LogEntryLevel"
+      "+readonly correlationId?": "string"
+      "+readonly q?": "string"
+      "+readonly limit?": "number"
+    }
+    AdminOverview: "«interface» AdminOverview" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly totalUsers": "number"
+      "+readonly totalLevels": "number"
+      "+readonly totalSpends": "number"
+      "+readonly totalBestAttempts": "number"
+    }
+    AdminPage: "«interface» AdminPage<T>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly items": "readonly T[]"
+      "+readonly total": "number"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    AdminSpendRecord: "«interface» AdminSpendRecord" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly userId": "string"
+      "+readonly displayName": "string"
+      "+readonly kind": "string"
+      "+readonly item": "string"
+      "+readonly jars": "number"
+      "+readonly units": "number"
+      "+readonly createdAt": "string"
+    }
+    AdminSpendsQuery: "«interface» AdminSpendsQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId?": "string"
+      "+readonly kind?": "string"
+      "+readonly limit?": "number"
+      "+readonly offset?": "number"
+    }
+    AdminUserProgressItem: "«interface» AdminUserProgressItem" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "string"
+      "+readonly updatedAt": "string"
+      "+readonly sections": "Record<string, unknown>"
+    }
+    AdminUserProgressRecord: "«interface» AdminUserProgressRecord" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly user": "AdminUserRecord"
+      "+readonly progress": "readonly AdminUserProgressItem[]"
+      "+readonly bestAttemptsCount": "number"
+      "+readonly spendsCount": "number"
+    }
+    AdminUserProgressView: "«interface» AdminUserProgressView" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly user": "AdminUserSummary"
+      "+readonly progress": "readonly AdminUserProgressItem[]"
+      "+readonly bestAttemptsCount": "number"
+      "+readonly spendsCount": "number"
+    }
+    AdminUserRecord: "«interface» AdminUserRecord" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly displayName": "string"
+      "+readonly email": "string"
+      "+readonly role": "AdminUserRole"
+      "+readonly createdAt": "string"
+    }
+    AdminUsersQuery: "«interface» AdminUsersQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly q?": "string"
+      "+readonly limit?": "number"
+      "+readonly offset?": "number"
+    }
+    AdminUserSummary: "«interface» AdminUserSummary" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly displayName": "string"
+      "+readonly emailMasked": "string"
+      "+readonly role": "AdminUserRole"
+      "+readonly createdAt": "string"
+    }
+    GetAdminLogsUseCase: "GetAdminLogsUseCase\nUseCase<AdminLogsQuery, LogBufferSnapshot>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "ILogBufferReader"
+      "+constructor(reader: ILogBufferReader)"
+      "+execute(query: AdminLogsQuery)": "Promise<LogBufferSnapshot>"
+    }
+    ref_GetAdminLogsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetAdminLogsUseCase_LogBufferSnapshot: "LogBufferSnapshot\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetAdminLogsUseCase_ILogBufferReader: "ILogBufferReader\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetAdminLogsUseCase_Pagination: "Pagination\nDominio · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    GetAdminOverviewUseCase: "GetAdminOverviewUseCase\nUseCase<void, AdminOverview>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminOverviewReader"
+      "+constructor(reader: IAdminOverviewReader)"
+      "+execute()": "Promise<AdminOverview>"
+    }
+    ref_GetAdminOverviewUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    GetAdminUserProgressUseCase: "GetAdminUserProgressUseCase\nUseCase<string, AdminUserProgressView>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminUserReader"
+      "+constructor(reader: IAdminUserReader)"
+      "+execute(userId: string)": "Promise<AdminUserProgressView>"
+    }
+    ref_GetAdminUserProgressUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetAdminUserProgressUseCase_NotFoundError: "NotFoundError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    IAdminLeaderboardReader: "«interface» IAdminLeaderboardReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+listLeaderboard(filter: NormalizedLeaderboardFilter)": "Promise<AdminPage<AdminLeaderboardRecord>>"
+    }
+    IAdminLevelReader: "«interface» IAdminLevelReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+listLevels(filter: NormalizedLevelsFilter)": "Promise<AdminPage<AdminLevelRecord>>"
+    }
+    IAdminOverviewReader: "«interface» IAdminOverviewReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readOverview()": "Promise<AdminOverview>"
+    }
+    IAdminSpendReader: "«interface» IAdminSpendReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+listSpends(filter: NormalizedSpendsFilter)": "Promise<AdminPage<AdminSpendRecord>>"
+    }
+    IAdminUserReader: "«interface» IAdminUserReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+searchUsers(filter: NormalizedUsersSearch)": "Promise<AdminPage<AdminUserRecord>>"
+      "+findUserProgress(userId: string)": "Promise<AdminUserProgressRecord | undefined>"
+    }
+    ListAdminLeaderboardUseCase: "ListAdminLeaderboardUseCase\nUseCase<\n  AdminLeaderboardQuery,\n  AdminPage<AdminLeaderboardRecord>\n>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminLeaderboardReader"
+      "+constructor(reader: IAdminLeaderboardReader)"
+      "+execute(query: AdminLeaderboardQuery)": "Promise<AdminPage<AdminLeaderboardRecord>>"
+    }
+    ref_ListAdminLeaderboardUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminLeaderboardUseCase_Pagination: "Pagination\nDominio · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ListAdminLevelsUseCase: "ListAdminLevelsUseCase\nUseCase<\n  AdminLevelsQuery,\n  AdminPage<AdminLevelRecord>\n>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminLevelReader"
+      "+constructor(reader: IAdminLevelReader)"
+      "+execute(query: AdminLevelsQuery)": "Promise<AdminPage<AdminLevelRecord>>"
+    }
+    ref_ListAdminLevelsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminLevelsUseCase_Pagination: "Pagination\nDominio · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ListAdminSpendsUseCase: "ListAdminSpendsUseCase\nUseCase<\n  AdminSpendsQuery,\n  AdminPage<AdminSpendRecord>\n>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminSpendReader"
+      "+constructor(reader: IAdminSpendReader)"
+      "+execute(query: AdminSpendsQuery)": "Promise<AdminPage<AdminSpendRecord>>"
+    }
+    ref_ListAdminSpendsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListAdminSpendsUseCase_Pagination: "Pagination\nDominio · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    NormalizedLeaderboardFilter: "«interface» NormalizedLeaderboardFilter" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId?": "string"
+      "+readonly topology?": "string"
+      "+readonly levelId?": "string"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    NormalizedLevelsFilter: "«interface» NormalizedLevelsFilter" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly gameId?": "string"
+      "+readonly topology?": "string"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    NormalizedSpendsFilter: "«interface» NormalizedSpendsFilter" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly userId?": "string"
+      "+readonly kind?": "string"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    NormalizedUsersSearch: "«interface» NormalizedUsersSearch" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly q?": "string"
+      "+readonly limit": "number"
+      "+readonly offset": "number"
+    }
+    SearchAdminUsersUseCase: "SearchAdminUsersUseCase\nUseCase<\n  AdminUsersQuery,\n  AdminPage<AdminUserSummary>\n>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IAdminUserReader"
+      "+constructor(reader: IAdminUserReader)"
+      "+execute(query: AdminUsersQuery)": "Promise<AdminPage<AdminUserSummary>>"
+    }
+    ref_SearchAdminUsersUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SearchAdminUsersUseCase_Pagination: "Pagination\nDominio · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AdminUserProgressRecord -> AdminUserRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminUserProgressRecord -> AdminUserProgressItem { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminUserProgressView -> AdminUserSummary { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminUserProgressView -> AdminUserProgressItem { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminLogsUseCase -> ref_GetAdminLogsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetAdminLogsUseCase -> AdminLogsQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminLogsUseCase -> ref_GetAdminLogsUseCase_LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GetAdminLogsUseCase -> ref_GetAdminLogsUseCase_ILogBufferReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GetAdminLogsUseCase -> ref_GetAdminLogsUseCase_Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GetAdminOverviewUseCase -> ref_GetAdminOverviewUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetAdminOverviewUseCase -> AdminOverview { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminOverviewUseCase -> IAdminOverviewReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminUserProgressUseCase -> ref_GetAdminUserProgressUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetAdminUserProgressUseCase -> AdminUserProgressView { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminUserProgressUseCase -> IAdminUserReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminUserProgressUseCase -> ref_GetAdminUserProgressUseCase_NotFoundError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GetAdminUserProgressUseCase -> AdminUserRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GetAdminUserProgressUseCase -> AdminUserSummary { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLeaderboardReader -> NormalizedLeaderboardFilter { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLeaderboardReader -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLeaderboardReader -> AdminLeaderboardRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLevelReader -> NormalizedLevelsFilter { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLevelReader -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminLevelReader -> AdminLevelRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminOverviewReader -> AdminOverview { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminSpendReader -> NormalizedSpendsFilter { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminSpendReader -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminSpendReader -> AdminSpendRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminUserReader -> NormalizedUsersSearch { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminUserReader -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminUserReader -> AdminUserRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    IAdminUserReader -> AdminUserProgressRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLeaderboardUseCase -> ref_ListAdminLeaderboardUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    ListAdminLeaderboardUseCase -> AdminLeaderboardQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLeaderboardUseCase -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLeaderboardUseCase -> AdminLeaderboardRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLeaderboardUseCase -> IAdminLeaderboardReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLeaderboardUseCase -> ref_ListAdminLeaderboardUseCase_Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ListAdminLevelsUseCase -> ref_ListAdminLevelsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    ListAdminLevelsUseCase -> AdminLevelsQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLevelsUseCase -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLevelsUseCase -> AdminLevelRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLevelsUseCase -> IAdminLevelReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminLevelsUseCase -> ref_ListAdminLevelsUseCase_Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ListAdminSpendsUseCase -> ref_ListAdminSpendsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    ListAdminSpendsUseCase -> AdminSpendsQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminSpendsUseCase -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminSpendsUseCase -> AdminSpendRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminSpendsUseCase -> IAdminSpendReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ListAdminSpendsUseCase -> ref_ListAdminSpendsUseCase_Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    SearchAdminUsersUseCase -> ref_SearchAdminUsersUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    SearchAdminUsersUseCase -> AdminUsersQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    SearchAdminUsersUseCase -> AdminPage { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    SearchAdminUsersUseCase -> AdminUserSummary { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    SearchAdminUsersUseCase -> IAdminUserReader { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    SearchAdminUsersUseCase -> ref_SearchAdminUsersUseCase_Pagination { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    SearchAdminUsersUseCase -> AdminUserRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+  }
   auth: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
@@ -772,6 +1078,14 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+now()": "Date"
     }
+    ILogBufferReader: "«interface» ILogBufferReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+query(filter: LogBufferQuery)": "LogBufferSnapshot"
+    }
+    ILogBufferWriter: "«interface» ILogBufferWriter" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+append(entry: NewLogEntry)": "void"
+    }
     ILogger: "«interface» ILogger" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+isDebugEnabled()": "boolean"
@@ -783,6 +1097,28 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+recordDuration(name: string, milliseconds: number)": "void"
       "+reportOverBudget(name: string, milliseconds: number, budgetMilliseconds: number)": "void"
+    }
+    LogBufferQuery: "«interface» LogBufferQuery" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly level?": "LogEntryLevel"
+      "+readonly correlationId?": "string"
+      "+readonly q?": "string"
+      "+readonly limit?": "number"
+    }
+    LogBufferSnapshot: "«interface» LogBufferSnapshot" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly items": "readonly LogEntry[]"
+      "+readonly totalBuffered": "number"
+      "+readonly capacity": "number"
+    }
+    LogEntry: "«interface» LogEntry" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly id": "number"
+      "+readonly timestamp": "string"
+      "+readonly level": "LogEntryLevel"
+      "+readonly source": "string"
+      "+readonly message": "string"
+      "+readonly correlationId": "string | null"
     }
     LoggingAspect: "LoggingAspect<I, O>\nUseCase<I, O>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
@@ -811,6 +1147,14 @@ L1: "2 · Aplicación" {
       "+execute(input: I)": "Promise<O>"
       "-safely(record: () => void)": "void"
     }
+    NewLogEntry: "«interface» NewLogEntry" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly level": "LogEntryLevel"
+      "+readonly source": "string"
+      "+readonly message": "string"
+      "+readonly correlationId": "string | null"
+      "+readonly timestamp?": "string"
+    }
     Redactor: "Redactor" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+static readonly mask": "\"***\""
@@ -835,6 +1179,10 @@ L1: "2 · Aplicación" {
     CacheAspect <-> Entry { source-arrowhead: { shape: diamond; style.filled: true }; target-arrowhead.shape: none }
     CacheAspect -> IClock { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     CacheAspect -> CacheOptions { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ILogBufferReader -> LogBufferQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ILogBufferReader -> LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    ILogBufferWriter -> NewLogEntry { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    LogBufferSnapshot -> LogEntry { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     LoggingAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     LoggingAspect -> Redactor { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     LoggingAspect -> ILogger { target-arrowhead.shape: arrow; style.stroke: "#365776" }
@@ -1517,6 +1865,177 @@ L2: "3 · Adaptadores" {
   style: { fill: "#F8F2FC"; stroke: "#754091"; font-color: "#754091"; font-size: 32; bold: true }
   grid-columns: 4
   grid-gap: 24
+  admin: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
+    AdminController: "AdminController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly getOverview": "UseCase<void, AdminOverview>"
+      "-readonly getLogs": "UseCase<AdminLogsQuery, LogBufferSnapshot>"
+      "-readonly searchUsers": "UseCase<AdminUsersQuery, AdminPage<AdminUserSummary>>"
+      "-readonly getUserProgress": "UseCase<string, AdminUserProgressView>"
+      "-readonly listSpends": "UseCase<AdminSpendsQuery, AdminPage<AdminSpendRecord>>"
+      "-readonly listLevels": "UseCase<AdminLevelsQuery, AdminPage<AdminLevelRecord>>"
+      "-readonly listLeaderboard": "UseCase< AdminLeaderboardQuery, AdminPage<AdminLeaderboardRecord> >"
+      "+constructor(getOverview: UseCase<void, AdminOverview>, getLogs: UseCase<AdminLogsQuery, LogBufferSnapshot>, searchUsers: UseCase<AdminUsersQuery, AdminPage<AdminUserSummary>>, getUserProgress: UseCase<string, AdminUserProgressView>, listSpends: UseCase<AdminSpendsQuery, AdminPage<AdminSpendRecord>>, listLevels: UseCase<AdminLevelsQuery, AdminPage<AdminLevelRecord>>, listLeaderboard: UseCase< AdminLeaderboardQuery, AdminPage<AdminLeaderboardRecord> >)"
+      "+overview()": "Promise<AdminOverview>"
+      "+logs(query: AdminLogsQueryDto)": "Promise<LogBufferSnapshot>"
+      "+users(query: AdminUsersQueryDto)": "Promise<AdminPage<AdminUserSummary>>"
+      "+userProgress(params: AdminUserIdParamDto)": "Promise<AdminUserProgressView>"
+      "+spends(query: AdminSpendsQueryDto)": "Promise<AdminPage<AdminSpendRecord>>"
+      "+levels(query: AdminLevelsQueryDto)": "Promise<AdminPage<AdminLevelRecord>>"
+      "+leaderboard(query: AdminLeaderboardQueryDto)": "Promise<AdminPage<AdminLeaderboardRecord>>"
+    }
+    ref_AdminController_GetAdminOverviewUseCase: "GetAdminOverviewUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminOverview: "AdminOverview\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_GetAdminLogsUseCase: "GetAdminLogsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminLogsQuery: "AdminLogsQuery\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_LogBufferSnapshot: "LogBufferSnapshot\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_SearchAdminUsersUseCase: "SearchAdminUsersUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminUsersQuery: "AdminUsersQuery\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminPage: "AdminPage\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminUserSummary: "AdminUserSummary\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_GetAdminUserProgressUseCase: "GetAdminUserProgressUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminUserProgressView: "AdminUserProgressView\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_ListAdminSpendsUseCase: "ListAdminSpendsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminSpendsQuery: "AdminSpendsQuery\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminSpendRecord: "AdminSpendRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_ListAdminLevelsUseCase: "ListAdminLevelsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminLevelsQuery: "AdminLevelsQuery\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminLevelRecord: "AdminLevelRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_ListAdminLeaderboardUseCase: "ListAdminLeaderboardUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminLeaderboardQuery: "AdminLeaderboardQuery\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminController_AdminLeaderboardRecord: "AdminLeaderboardRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AdminLeaderboardQueryDto: "AdminLeaderboardQueryDto\nAdminPaginationQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+gameId?": "string"
+      "+topology?": "string"
+      "+levelId?": "string"
+    }
+    AdminLevelsQueryDto: "AdminLevelsQueryDto\nAdminPaginationQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+gameId?": "string"
+      "+topology?": "string"
+    }
+    AdminLogsQueryDto: "AdminLogsQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+level?": "(typeof LOG_LEVELS)[number]"
+      "+correlationId?": "string"
+      "+q?": "string"
+      "+limit?": "number"
+    }
+    AdminPaginationQueryDto: "AdminPaginationQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+limit?": "number"
+      "+offset?": "number"
+    }
+    AdminPanelController: "AdminPanelController" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+index()": "string"
+      "+styles()": "string"
+      "+script()": "string"
+    }
+    ref_AdminModule_AdminPanelController: "AdminModule\nInfraestructura · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AdminSpendsQueryDto: "AdminSpendsQueryDto\nAdminPaginationQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+userId?": "string"
+      "+kind?": "'purchase' | 'power'"
+    }
+    AdminUserIdParamDto: "AdminUserIdParamDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+userId": "string"
+    }
+    AdminUsersQueryDto: "AdminUsersQueryDto\nAdminPaginationQueryDto" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+q?": "string"
+    }
+    PrismaAdminReader: "PrismaAdminReader\nIAdminOverviewReader, IAdminUserReader, IAdminSpendReader, IAdminLevelReader, IAdminLeaderboardReader" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+readOverview()": "Promise<AdminOverview>"
+      "+searchUsers(filter: NormalizedUsersSearch)": "Promise<AdminPage<AdminUserRecord>>"
+      "+findUserProgress(userId: string)": "Promise<AdminUserProgressRecord | undefined>"
+      "+listSpends(filter: NormalizedSpendsFilter)": "Promise<AdminPage<AdminSpendRecord>>"
+      "+listLevels(filter: NormalizedLevelsFilter)": "Promise<AdminPage<AdminLevelRecord>>"
+      "+listLeaderboard(filter: NormalizedLeaderboardFilter)": "Promise<AdminPage<AdminLeaderboardRecord>>"
+      "-listAttemptLeaderboard(filter: NormalizedLeaderboardFilter, orderBy: Prisma.BestAttemptOrderByWithRelationInput[])": "Promise<AdminPage<AdminLeaderboardRecord>>"
+      "-listGlobalLeaderboard(filter: NormalizedLeaderboardFilter, policy: IRankingPolicy)": "Promise<AdminPage<AdminLeaderboardRecord>>"
+    }
+    ref_PrismaAdminReader_IAdminOverviewReader: "IAdminOverviewReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_IAdminUserReader: "IAdminUserReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_IAdminSpendReader: "IAdminSpendReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_IAdminLevelReader: "IAdminLevelReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_IAdminLeaderboardReader: "IAdminLeaderboardReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminOverview: "AdminOverview\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_NormalizedUsersSearch: "NormalizedUsersSearch\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminPage: "AdminPage\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminUserRecord: "AdminUserRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminUserProgressRecord: "AdminUserProgressRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_NormalizedSpendsFilter: "NormalizedSpendsFilter\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminSpendRecord: "AdminSpendRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_NormalizedLevelsFilter: "NormalizedLevelsFilter\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminLevelRecord: "AdminLevelRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_NormalizedLeaderboardFilter: "NormalizedLeaderboardFilter\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_AdminLeaderboardRecord: "AdminLeaderboardRecord\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_RankingPolicyRegistry: "RankingPolicyRegistry\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_IRankingPolicy: "IRankingPolicy\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaAdminReader_RankingTieBreaker: "RankingTieBreaker\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AdminController -> ref_AdminController_GetAdminOverviewUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminOverview { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_GetAdminLogsUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminLogsQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_SearchAdminUsersUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminUsersQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminPage { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminUserSummary { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_GetAdminUserProgressUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminUserProgressView { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_ListAdminSpendsUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminSpendsQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminSpendRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_ListAdminLevelsUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminLevelsQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminLevelRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_ListAdminLeaderboardUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
+    AdminController -> ref_AdminController_AdminLeaderboardQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> ref_AdminController_AdminLeaderboardRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminController -> AdminLogsQueryDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminController -> AdminUsersQueryDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminController -> AdminUserIdParamDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminController -> AdminSpendsQueryDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminController -> AdminLevelsQueryDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminController -> AdminLeaderboardQueryDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AdminLeaderboardQueryDto -> AdminPaginationQueryDto { target-arrowhead: { shape: triangle; style.filled: false } }
+    AdminLevelsQueryDto -> AdminPaginationQueryDto { target-arrowhead: { shape: triangle; style.filled: false } }
+    ref_AdminModule_AdminPanelController -> AdminPanelController { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminSpendsQueryDto -> AdminPaginationQueryDto { target-arrowhead: { shape: triangle; style.filled: false } }
+    AdminUsersQueryDto -> AdminPaginationQueryDto { target-arrowhead: { shape: triangle; style.filled: false } }
+    PrismaAdminReader -> ref_PrismaAdminReader_IAdminOverviewReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaAdminReader -> ref_PrismaAdminReader_IAdminUserReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaAdminReader -> ref_PrismaAdminReader_IAdminSpendReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaAdminReader -> ref_PrismaAdminReader_IAdminLevelReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaAdminReader -> ref_PrismaAdminReader_IAdminLeaderboardReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaAdminReader -> ref_PrismaAdminReader_PrismaService { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminOverview { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_NormalizedUsersSearch { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminPage { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminUserRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminUserProgressRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_NormalizedSpendsFilter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminSpendRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_NormalizedLevelsFilter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminLevelRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_NormalizedLeaderboardFilter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_AdminLeaderboardRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_RankingPolicyRegistry { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_IRankingPolicy { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaAdminReader -> ref_PrismaAdminReader_RankingTieBreaker { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+  }
   auth: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
@@ -1648,15 +2167,32 @@ L2: "3 · Adaptadores" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly logger": "Logger"
       "-readonly problemBaseUri": "string"
-      "+constructor(problemBaseUri: string)"
+      "-readonly buffer?": "ILogBufferWriter"
+      "+constructor(problemBaseUri: string, buffer?: ILogBufferWriter)"
       "+catch(exception: unknown, host: ArgumentsHost)": "void"
     }
+    ref_GlobalExceptionFilter_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_DomainError: "DomainError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_GlobalExceptionFilter_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    InMemoryLogBuffer: "InMemoryLogBuffer\nILogBufferWriter, ILogBufferReader" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly entries": "LogEntry[]"
+      "-nextId": "number"
+      "-readonly capacity": "number"
+      "+constructor(capacity?: number)"
+      "+append(entry: NewLogEntry)": "void"
+      "+query(filter: LogBufferQuery)": "LogBufferSnapshot"
+    }
+    ref_InMemoryLogBuffer_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryLogBuffer_ILogBufferReader: "ILogBufferReader\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryLogBuffer_LogEntry: "LogEntry\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryLogBuffer_NewLogEntry: "NewLogEntry\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryLogBuffer_LogBufferQuery: "LogBufferQuery\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryLogBuffer_LogBufferSnapshot: "LogBufferSnapshot\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LoggerMetrics: "LoggerMetrics\nIMetrics" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly logger": "ILogger"
@@ -1678,15 +2214,18 @@ L2: "3 · Adaptadores" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly sink": "LoggerService"
       "-readonly debugEnabled": "() => boolean"
-      "+constructor(sink?: LoggerService, debugEnabled?: () => boolean)"
+      "-readonly buffer?": "ILogBufferWriter"
+      "+constructor(sink?: LoggerService, debugEnabled?: () => boolean, buffer?: ILogBufferWriter)"
       "+isDebugEnabled()": "boolean"
       "+debug(message: string, data?: LogData)": "void"
       "+info(message: string, data?: LogData)": "void"
       "+warn(message: string, data?: LogData)": "void"
+      "-record(level: 'debug' | 'log' | 'warn', message: string, data?: LogData)": "void"
       "-line(message: string, data: LogData | undefined)": "string"
       "-static fields(data: LogData | undefined)": "string"
     }
     ref_NestLogger_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_NestLogger_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProblemDetails: "«interface» ProblemDetails" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly type": "string"
@@ -1725,6 +2264,7 @@ L2: "3 · Adaptadores" {
     ref_configureApp_AccessLogger -> AccessLogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppThrottlerGuard -> ref_AppThrottlerGuard_TooManyRequestsError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ContractSchemaValidator -> ref_ContractSchemaValidator_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GlobalExceptionFilter -> ref_GlobalExceptionFilter_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     GlobalExceptionFilter -> MappedException { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     GlobalExceptionFilter -> ref_GlobalExceptionFilter_DomainError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     GlobalExceptionFilter -> ref_GlobalExceptionFilter_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -1734,10 +2274,17 @@ L2: "3 · Adaptadores" {
     GlobalExceptionFilter -> ref_GlobalExceptionFilter_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     GlobalExceptionFilter -> ProblemDetails { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     GlobalExceptionFilter -> ProblemType { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_ILogBufferWriter { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_ILogBufferReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_LogEntry { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_NewLogEntry { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_LogBufferQuery { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    InMemoryLogBuffer -> ref_InMemoryLogBuffer_LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     LoggerMetrics -> ref_LoggerMetrics_IMetrics { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     LoggerMetrics -> ref_LoggerMetrics_ILogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     MappedException -> ref_MappedException_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     NestLogger -> ref_NestLogger_ILogger { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    NestLogger -> ref_NestLogger_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     NestLogger -> RequestContext { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ProblemDetails -> ref_ProblemDetails_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     RequestContext -> RequestStore { target-arrowhead.shape: arrow; style.stroke: "#365776" }
@@ -2201,6 +2748,47 @@ L3: "4 · Infraestructura" {
   style: { fill: "#FFF6EB"; stroke: "#944813"; font-color: "#944813"; font-size: 32; bold: true }
   grid-columns: 4
   grid-gap: 24
+  admin: {
+    direction: right
+    style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
+    AdminModule: "AdminModule" {
+      shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
+    }
+    ref_AdminModule_AdminController: "AdminController\nAdaptadores · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_AdminPanelController: "AdminPanelController\nAdaptadores · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_PrismaAdminReader: "PrismaAdminReader\nAdaptadores · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_IAdminOverviewReader: "IAdminOverviewReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_GetAdminOverviewUseCase: "GetAdminOverviewUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_ILogBufferReader: "ILogBufferReader\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_GetAdminLogsUseCase: "GetAdminLogsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_IAdminUserReader: "IAdminUserReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_SearchAdminUsersUseCase: "SearchAdminUsersUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_GetAdminUserProgressUseCase: "GetAdminUserProgressUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_IAdminSpendReader: "IAdminSpendReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_ListAdminSpendsUseCase: "ListAdminSpendsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_IAdminLevelReader: "IAdminLevelReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_ListAdminLevelsUseCase: "ListAdminLevelsUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_IAdminLeaderboardReader: "IAdminLeaderboardReader\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AdminModule_ListAdminLeaderboardUseCase: "ListAdminLeaderboardUseCase\nAplicación · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AdminModule -> ref_AdminModule_AdminController { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_AdminPanelController { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_PrismaAdminReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_IAdminOverviewReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_UseCaseAspects { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_GetAdminOverviewUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_ILogBufferReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_GetAdminLogsUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_IAdminUserReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_SearchAdminUsersUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_GetAdminUserProgressUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_IAdminSpendReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_ListAdminSpendsUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_IAdminLevelReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_ListAdminLevelsUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_IAdminLeaderboardReader { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AdminModule -> ref_AdminModule_ListAdminLeaderboardUseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+  }
   auth: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#944813"; stroke-dash: 4; font-size: 22; bold: true }
@@ -2260,6 +2848,7 @@ L3: "4 · Infraestructura" {
     ref_AppModule_LevelsModule: "LevelsModule\nInfraestructura · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AppModule_WalletModule: "WalletModule\nInfraestructura · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AppModule_HealthModule: "HealthModule\nInfraestructura · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_AdminModule: "AdminModule\nInfraestructura · admin" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AppModule_AppThrottlerGuard: "AppThrottlerGuard\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AppModule_JwtAuthGuard: "JwtAuthGuard\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AppModule_RolesGuard: "RolesGuard\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
@@ -2267,6 +2856,8 @@ L3: "4 · Infraestructura" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
     ref_AspectsModule_SystemClock: "SystemClock\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_InMemoryLogBuffer: "InMemoryLogBuffer\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AspectsModule_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AspectsModule_NestLogger: "NestLogger\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AspectsModule_LoggerMetrics: "LoggerMetrics\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
@@ -2284,6 +2875,7 @@ L3: "4 · Infraestructura" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
       "+configureApp(app: NestExpressApplication, config: AppConfig)": "Promise<void>"
     }
+    ref_configureApp_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_AccessLogger: "AccessLogger\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_GlobalExceptionFilter: "GlobalExceptionFilter\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
@@ -2335,10 +2927,13 @@ L3: "4 · Infraestructura" {
     AppModule -> ref_AppModule_LevelsModule { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppModule -> ref_AppModule_WalletModule { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppModule -> ref_AppModule_HealthModule { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AppModule -> ref_AppModule_AdminModule { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppModule -> ref_AppModule_AppThrottlerGuard { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppModule -> ref_AppModule_JwtAuthGuard { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AppModule -> ref_AppModule_RolesGuard { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AspectsModule -> ref_AspectsModule_SystemClock { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_InMemoryLogBuffer { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AspectsModule -> ref_AspectsModule_ILogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AspectsModule -> ref_AspectsModule_NestLogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     AspectsModule -> ref_AspectsModule_LoggerMetrics { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2350,6 +2945,7 @@ L3: "4 · Infraestructura" {
     ConfigModule -> CorsOriginsParseResult { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ConfigModule -> ConfigError { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     configureApp -> AppConfig { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    configureApp -> ref_configureApp_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_AccessLogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_GlobalExceptionFilter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }

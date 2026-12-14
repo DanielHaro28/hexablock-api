@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-12-13 (IA-333)
+> **Última actualización:** 2026-12-14 (IA-333)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1097,7 +1097,7 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Prompt | Mostrar las conexiones reales de infraestructura a adaptadores, casos de uso, puertos y dominio. Ampliar los diagramas al hacer clic desde GitHub. Mostrar todas las relaciones de clase, usar referencias grises entre bloques y solo flechas continuas de uso en arquitectura. Aplicar notación UML para asociación, agregación, composición y herencia en clases. Revisar los recuadros sin relaciones en ambos diagramas. |
 | Resultado | Extracción de referencias de TypeScript y enlaces de inyección de NestJS, puertos diferenciados, visor con navegación entre dependencias y enlaces a los SVG a tamaño completo. |
 | Modificaciones del equipo | Pendiente de revisión. |
-| Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. Las referencias grises permiten saltar entre bloques. Se revisan también los consumidores a través de funciones y constantes. El generador detecta recuadros sin conexión visible en las dos vistas. |
+| Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. Las referencias grises permiten saltar entre bloques. Se revisan también los consumidores a través de funciones y constantes. El generador detecta recuadros sin conexión visible en las dos vistas. Se incorporó el módulo admin, se comprimieron los SVG del visor y se actualizó el README con la navegación y el enlace a la guía para APP. |
 
 ## 4. Evaluación crítica
 

@@ -146,14 +146,23 @@
     <button id="fit">Ajustar</button>
   </header>
   <section>
-    <main><!-- diagrams --></main>
+    <main>Abriendo diagramas…</main>
     <aside hidden></aside>
   </section>
   <footer>
     Clic en una clase para explorarla · Arrastra para desplazarte · Usa la rueda para acercar o
     alejar
   </footer>
-  <script>
+  <script type="module">
+    // Both SVGs are embedded to keep this single file usable offline.
+    const data = Uint8Array.from(atob('PACKED_DIAGRAMS'), (c) => c.charCodeAt(0));
+    if (!window.DecompressionStream)
+      throw new Error(
+        (document.querySelector('main').textContent =
+          'Abre este archivo con un navegador actualizado que admita DecompressionStream.'),
+      );
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+    document.querySelector('main').innerHTML = await new Response(stream).text();
     const $ = (selector) => document.querySelector(selector);
     const graph = /* graph */ [];
     const classGraph = /* classGraph */ [];

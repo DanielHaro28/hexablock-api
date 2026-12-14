@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { dependencies } from './dependencies.mjs';
 import { renderArchitecture } from './rings.mjs';
 import { execFileSync } from 'node:child_process';
@@ -208,7 +209,14 @@ const graph = renderArchitecture(
       !x.kind ||
       x.kind === 'abstract' ||
       (x.layer === 1 && /^I[A-Z]/.test(x.name)) ||
-      ['configureApp', 'PasswordPolicy', 'User', 'GameProgress', 'SpendEntry'].includes(x.name),
+      [
+        'Pagination',
+        'configureApp',
+        'PasswordPolicy',
+        'User',
+        'GameProgress',
+        'SpendEntry',
+      ].includes(x.name),
   ),
   checker,
   layers,
@@ -233,5 +241,5 @@ writeFileSync(
   readFileSync('viewer.template.html', 'utf8')
     .replace('/* classGraph */ []', () => JSON.stringify(classGraph))
     .replace('/* graph */ []', () => JSON.stringify(graph))
-    .replace('<!-- diagrams -->', () => diagrams.join('\n')),
+    .replace('PACKED_DIAGRAMS', () => gzipSync(diagrams.join('\n')).toString('base64')),
 );
