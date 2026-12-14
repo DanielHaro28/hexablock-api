@@ -3,14 +3,14 @@ export const ADMIN_PANEL_HTML = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HexaBlock Admin</title>
+    <title>Honeycomb Buzzle Admin</title>
     <link rel="stylesheet" href="/admin/styles.css" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
         <span class="badge">READ-ONLY</span>
-        <h1>HexaBlock Admin</h1>
+        <h1>Honeycomb Buzzle Admin</h1>
       </div>
       <div id="session-controls" class="session-controls hidden">
         <span id="session-label" class="muted"></span>

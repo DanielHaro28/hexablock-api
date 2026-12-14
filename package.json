@@ -1,7 +1,7 @@
 {
   "name": "hexablock-api",
   "version": "0.1.0",
-  "description": "HexaBlock Suite – NestJS REST API: auth, progress sync, leaderboards and levels",
+  "description": "Honeycomb Buzzle – NestJS REST API: auth, progress sync, leaderboards and levels",
   "private": true,
   "license": "MIT",
   "type": "module",

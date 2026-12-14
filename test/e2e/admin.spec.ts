@@ -313,7 +313,7 @@ describe('Admin panel & read-only API (issue #125)', () => {
       api.thenTheAnswerIs(200);
       api.thenTheHeaderIncludes('content-security-policy', "script-src 'self'");
       api.thenTheHeaderIncludes('cache-control', 'no-store');
-      api.thenTheTextBodyContains('HexaBlock Admin');
+      api.thenTheTextBodyContains('Honeycomb Buzzle Admin');
     });
 
     it('should_serve_css_when_requested_from_admin_panel', async () => {
