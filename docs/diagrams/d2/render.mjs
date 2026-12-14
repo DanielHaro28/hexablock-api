@@ -1,0 +1,198 @@
+import { renderArchitecture } from './rings.mjs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import ts from 'typescript';
+
+const root = resolve(import.meta.dirname, '../../..');
+process.chdir(import.meta.dirname);
+const layers = [
+  ['Dominio', '#1E3A5F', '#EFF5FC'],
+  ['Aplicación', '#00675F', '#ECF9F5'],
+  ['Adaptadores', '#754091', '#F8F2FC'],
+  ['Infraestructura', '#944813', '#FFF6EB'],
+];
+const config = ts.getParsedCommandLineOfConfigFile(resolve(root, 'tsconfig.json'), {}, ts.sys);
+const program = ts.createProgram(config.fileNames, config.options);
+const checker = program.getTypeChecker();
+const q = JSON.stringify;
+const clean = (s) => s.replace(/\s+/g, ' ').trim();
+const generic = (n) =>
+  n.typeParameters ? '<' + n.typeParameters.map((t) => t.getText()).join(', ') + '>' : '';
+const flags = (n) => ts.getCombinedModifierFlags(n);
+const F = ts.ModifierFlags;
+
+function member(n) {
+  const mods = flags(n);
+  const visibility = mods & F.Private ? '-' : mods & F.Protected ? '#' : '+';
+  const prefix =
+    visibility +
+    (mods & F.Static ? 'static ' : '') +
+    (mods & F.Abstract ? 'abstract ' : '') +
+    (mods & F.Readonly ? 'readonly ' : '') +
+    (ts.isGetAccessor(n) ? 'get ' : '');
+  const name = ts.isConstructorDeclaration(n)
+    ? 'constructor'
+    : n.name.getText() + (n.questionToken ? '?' : '');
+  let key = prefix + name;
+  if (n.parameters) {
+    const params = n.parameters.map(
+      (p) =>
+        (p.dotDotDotToken ? '...' : '') +
+        p.name.getText() +
+        (p.questionToken || p.initializer ? '?' : '') +
+        ': ' +
+        typeOf(p),
+    );
+    key += generic(n) + '(' + params.join(', ') + ')';
+  }
+  return q(clean(key)) + (ts.isConstructorDeclaration(n) ? '' : ': ' + q(typeOf(n)));
+}
+
+function typeOf(n) {
+  if (n.type) return clean(n.type.getText());
+  const type = n.parameters
+    ? checker.getReturnTypeOfSignature(checker.getSignatureFromDeclaration(n))
+    : checker.getTypeAtLocation(n);
+  return checker.typeToString(type, n, ts.TypeFormatFlags.NoTruncation);
+}
+
+const items = [];
+for (const file of program.getSourceFiles()) {
+  const path = relative(resolve(root, 'src'), file.fileName);
+  if (path.startsWith('..') || path.startsWith('prisma/generated/') || file.isDeclarationFile)
+    continue;
+  const layer = path.includes('/domain/')
+    ? 0
+    : path.includes('/application/')
+      ? 1
+      : /\/(presentation|infrastructure)\//.test(path)
+        ? 2
+        : 3;
+  const group = path.match(/^modules\/([^/]+)/)?.[1] ?? (layer === 3 ? 'core' : 'common');
+  function add(n, kind, members, name = n.name.text) {
+    const fields = [];
+    for (const m of members) {
+      if (ts.isConstructorDeclaration(m))
+        for (const p of m.parameters)
+          if (ts.isParameterPropertyDeclaration(p, m)) fields.push(member(p));
+      fields.push(member(m));
+    }
+    const bases = n.heritageClauses?.flatMap((c) => c.types.map((t) => t.getText())) ?? [];
+    const label =
+      (kind ? '«' + kind + '» ' : '') +
+      name +
+      generic(n) +
+      (bases.length ? '\n' + bases.join(', ') : '');
+    items.push({ layer, group, name, kind, label, fields, bases });
+  }
+  for (const n of file.statements) {
+    if (ts.isClassDeclaration(n)) add(n, flags(n) & F.Abstract ? 'abstract' : '', n.members);
+    if (ts.isInterfaceDeclaration(n)) add(n, 'interface', n.members);
+    if (ts.isVariableStatement(n))
+      for (const d of n.declarationList.declarations) {
+        const obj = d.initializer && ts.skipOuterExpressions(d.initializer);
+        if (obj && ts.isObjectLiteralExpression(obj) && obj.properties.some(ts.isMethodDeclaration))
+          add(d, 'object', obj.properties);
+      }
+  }
+}
+items.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+const header = '# Generado con render.mjs\nvars: { d2-config: { layout-engine: elk; pad: 24 } }\n';
+function layerBox(i, selected) {
+  const groups = [...new Set(selected.map((x) => x.group))].sort();
+  const [title, color, fill] = layers[i];
+  const lines = [
+    'L' + i + ': "' + (i + 1) + ' · ' + title + '" {',
+    '  style: { fill: "' +
+      fill +
+      '"; stroke: "' +
+      color +
+      '"; font-color: "' +
+      color +
+      '"; font-size: 32; bold: true }',
+    '  grid-columns: ' + (i < 2 ? 2 : 4),
+    '  grid-gap: 24',
+  ];
+  for (const group of groups) {
+    const nodes = selected.filter((x) => x.group === group);
+    lines.push(
+      '  ' + group + ': {',
+      '    direction: right',
+      '    style: { fill: "#FFFFFF"; stroke: "' +
+        color +
+        '"; stroke-dash: 4; font-size: 22; bold: true }',
+    );
+    // A single parent per node keeps paths separate. Prefer declared base types.
+    const edges = [];
+    const parents = new Map();
+    for (const x of nodes) {
+      const base = nodes.find((y) => x.bases.some((b) => b.split('<')[0] === y.name));
+      if (base) parents.set(x, base);
+    }
+    for (const x of nodes) {
+      if (parents.has(x)) continue;
+      for (const y of nodes) {
+        if (x === y || !x.fields.some((s) => new RegExp('\\b' + y.name + '\\b').test(s))) continue;
+        let root = y;
+        while (parents.has(root)) root = parents.get(root);
+        if (root !== x) {
+          parents.set(x, y);
+          break;
+        }
+      }
+    }
+    for (const x of nodes) {
+      lines.push(
+        '    ' + x.name + ': ' + q(x.label) + ' {',
+        '      shape: class; style: { fill: "' + color + '"; stroke: "#FFFFFF" }',
+        ...x.fields.map((s) => '      ' + s),
+        '    }',
+      );
+      const y = parents.get(x);
+      if (y) {
+        const link = '    ' + x.name + ' -> ' + y.name;
+        if (x.bases.some((b) => b.split('<')[0] === y.name))
+          edges.push(
+            link +
+              ' { target-arrowhead: { shape: triangle; style.filled: false }' +
+              (y.kind === 'interface' ? '; style.stroke-dash: 4' : '') +
+              ' }',
+          );
+        else edges.push(link + ' { style.stroke: "#73859A" }');
+      }
+    }
+    lines.push(...edges, '  }');
+  }
+  return lines.join('\n') + '\n}\n';
+}
+
+let source = header + 'grid-columns: 1\ngrid-gap: 36\n';
+for (const i of layers.keys())
+  source += layerBox(
+    i,
+    items.filter((x) => x.layer === i),
+  );
+writeFileSync('classes.d2', source);
+execFileSync('d2', ['classes.d2', 'classes.svg'], { stdio: 'inherit' });
+renderArchitecture(
+  items.filter((x) => !x.kind || x.kind === 'abstract'),
+  layers,
+);
+console.log(
+  items.length,
+  'types,',
+  items.reduce((n, x) => n + x.fields.length, 0),
+  'members',
+);
+
+const diagrams = ['architecture', 'classes'].map((name) => {
+  const svg = readFileSync(name + '.svg', 'utf8');
+  return svg.slice(svg.indexOf('<svg'));
+});
+writeFileSync(
+  'index.html',
+  readFileSync('viewer.template.html', 'utf8').replace('<!-- diagrams -->', () =>
+    diagrams.join('\n'),
+  ),
+);

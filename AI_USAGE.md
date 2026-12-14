@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-11-25 (IA-85)
+> **Última actualización:** 2026-12-13 (IA-325)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1032,6 +1032,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | Issue `hexablock-api#116` asignado, ramas `feat/web-02-cors-origins` en ambos repos. En `hexablock-api`: módulo puro `src/common/config/cors-config.ts` (`parseCorsAllowedOrigins`, `buildCorsOptions`), integración en `src/common/config/app-config.ts` (`corsAllowedOrigins`) y `src/app.setup.ts` (`app.enableCors` solo si hay orígenes configurados, métodos `GET, POST, PUT`, cabeceras `Authorization, Content-Type`, `exposedHeaders: ['Retry-After']`, `credentials: false`, `OPTIONS` sin token), documentación en `.env.example`, `ops/docker-compose.yml` (`CORS_ALLOWED_ORIGINS`), `docs/ops/DEPLOY.md`, `docs/requirements/05-TRAZABILIDAD.md` (`RF-91`) y `docs/security/SECURITY-BASELINE.md` (`SEC-API-08`). Pruebas TDD: `test/unit/common/config/app-config.spec.ts`, `test/unit/ops/deploy-config.spec.ts`, `test/support/api/cors-http.test-api.ts` y `test/e2e/cors.spec.ts` (19 pruebas E2E cubriendo preflight, 200, 401, 429 con `Retry-After`, orígenes rechazados, lista vacía, sin `Origin` y `ConfigError`). En `hexablock-app`: actualización pareada de `docs/security/SECURITY-BASELINE.md` (`SEC-API-08`). |
 | Modificaciones del equipo | El usuario aprobó el plan (incluido el PR pareado en `hexablock-app` para `SECURITY-BASELINE.md`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda verificar el preflight en vivo tras desplegar en EC2. |
 | Lecciones | Las pruebas unitarias detectaron que el mensaje de error de `CORS_ALLOWED_ORIGINS` contenía el ejemplo literal `http://localhost`, haciendo fallar la aserción de no reflejar el valor inválido (CWE-209); se reescribió en términos genéricos. La revisión de arquitectura señaló el alias duplicado `RuntimeEnv` / `NodeEnv`, que se unificó en `app-config.ts`. |
+
+### IA-325 · Diagramas D2 de la API — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Codex (GPT-6) |
+| Prompt | Documentar las cuatro capas como en APP, con un diagrama ampliable de clases y miembros y otro de arquitectura con las clases y las dependencias externas. Separar las líneas, agilizar el visor y disponer las capas en círculos concéntricos con una caja por clase. |
+| Resultado | Generador a partir de TypeScript, fuentes D2, SVG y visor local en `docs/diagrams/d2/`, con enlaces desde el README. |
+| Modificaciones del equipo | Pendiente de revisión. |
+| Lecciones | Las conexiones externas se mantienen a mano. El visor agrupa los cambios de zoom por fotograma. El trazado ELK y la selección de conexiones evitan cruces en el diagrama de clases. |
 
 ## 4. Evaluación crítica
 
