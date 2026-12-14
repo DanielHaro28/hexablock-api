@@ -58,7 +58,7 @@ Formato de las reglas y estados: ver `02-RN-COMUNES.md` §0 en el repo de la app
 | ID | Regla | Fuente | Estado |
 |---|---|---|---|
 | RN-TND-20 | **Tema:** se elige en Ajustes, solo entre los del inventario; el tema por defecto siempre está. Es otro juego de tokens de la `ThemeExtension` de la app (D-152). La elección se guarda en las preferencias del perfil | Equipo | ✅ D-269 (10-12) |
-| RN-TND-21 | **Avatar:** se elige en el perfil, solo entre los del inventario, y se guarda en la cuenta. Dónde se muestra además del perfil → D-273 | Equipo | ⚠️ D-273 |
+| RN-TND-21 | **Avatar:** se elige en el perfil (Ajustes › Cuenta), solo entre los del inventario, y se guarda en el perfil local del teléfono (no sale al ranking ni viaja por la API, D-273); también se muestra en la cabecera de Inicio (D-296) | Equipo | ✅ D-273 (12-12), D-296 (13-12) |
 | RN-TND-22 | **Poderes del inventario:** se gastan en la partida antes que la miel (RN-POD-11) | Equipo | ✅ D-266 (10-12) |
 
 ## 4. Casos borde
