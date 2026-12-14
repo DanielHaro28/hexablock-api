@@ -10,6 +10,7 @@ import { ProgressModule } from '../progress/progress.module.js';
 import { PROGRESS_REPOSITORY } from '../progress/progress.tokens.js';
 import type { IEconomySource } from './application/economy-source.js';
 import { GetWalletUseCase } from './application/get-wallet.use-case.js';
+import { LoadEconomyUseCase } from './application/load-economy.use-case.js';
 import { RecordSpendsUseCase } from './application/record-spends.use-case.js';
 import type { ISpendHistory } from './application/spend-history.js';
 import type { ISpendSchemaChecker } from './application/spend-schema-checker.js';
@@ -45,14 +46,16 @@ const SEED_DIR = resolve(import.meta.dirname, '../../../prisma/seed');
     { provide: SPEND_HISTORY, useExisting: PrismaSpendHistory },
     PrismaSpendTransactionRunner,
     { provide: SPEND_TRANSACTION_RUNNER, useExisting: PrismaSpendTransactionRunner },
-    // The files and the schema are read and checked once, when the application starts
+    // The files and the schema are read (C3) and validated through the application coordinator (C2 -> C1) once at startup
     {
       provide: ECONOMY_SOURCE,
-      useFactory: () =>
-        FileEconomySource.load({
+      useFactory: () => {
+        const reader = new FileEconomySource({
           economy: resolve(SEED_DIR, 'economy/economy.json'),
           catalog: resolve(SEED_DIR, 'shop/catalog.json'),
-        }),
+        });
+        return new LoadEconomyUseCase(reader).execute();
+      },
     },
     { provide: SPEND_SCHEMA_CHECKER, useFactory: () => AjvSpendSchemaChecker.create() },
     {

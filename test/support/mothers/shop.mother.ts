@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parseShopCatalog } from '../../../src/modules/wallet/domain/shop-json.js';
-import type { ShopCatalog } from '../../../src/modules/wallet/domain/shop.js';
+import { type ShopCatalog, validateShopCatalog } from '../../../src/modules/wallet/domain/shop.js';
+import { mapShopItems } from '../../../src/modules/wallet/infrastructure/shop-json-mapper.js';
 
 /** The copy of the app's catalog (RN-TND-02), identical byte by byte to `app/assets/shop/catalog.json`. */
 const CATALOG_FILE = resolve(import.meta.dirname, '../../../prisma/seed/shop/catalog.json');
@@ -33,14 +33,16 @@ export class ShopMother {
 
   /** The real catalog, read from `prisma/seed/shop/catalog.json`. */
   static catalog(): ShopCatalog {
-    return parseShopCatalog(ShopMother.json());
+    return validateShopCatalog(mapShopItems(ShopMother.json()));
   }
 
   /** The real catalog and a retired theme, `theme-old`, for 100. */
   static withRetiredTheme(): ShopCatalog {
-    return parseShopCatalog(
-      ShopMother.json(
-        ShopMother.item({ id: ShopMother.retiredTheme, price: 100, look: 'old', retired: true }),
+    return validateShopCatalog(
+      mapShopItems(
+        ShopMother.json(
+          ShopMother.item({ id: ShopMother.retiredTheme, price: 100, look: 'old', retired: true }),
+        ),
       ),
     );
   }

@@ -7,7 +7,7 @@ import {
   recordReward,
   type GameReward,
 } from '../../../../src/modules/wallet/domain/economy.js';
-import { parseEconomyConfig } from '../../../../src/modules/wallet/domain/economy-json.js';
+import { mapEconomyConfig } from '../../../../src/modules/wallet/infrastructure/economy-json-mapper.js';
 import { MalformedFileError } from '../../../../src/modules/wallet/domain/malformed-file.error.js';
 import { EconomyMother } from '../../../support/mothers/economy.mother.js';
 
@@ -67,7 +67,7 @@ describe('RN-ECO-11 · the economy file of the build', () => {
     ['a game allows no powers', EconomyMother.json({ powersPerGame: 0 })],
   ])('should_fail_with_a_malformed_file_when_%s', (_case, json) => {
     // Act
-    const parse = () => parseEconomyConfig(json);
+    const parse = () => mapEconomyConfig(json);
 
     // Assert
     expect(parse).toThrow(MalformedFileError);
