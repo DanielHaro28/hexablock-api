@@ -180,4 +180,194 @@ describe('RN-COM-86 · AjvProgressSchemaChecker (progress.schema.json)', () => {
       schema.thenItIsAccepted();
     });
   });
+
+  describe('int32 bounds (2147483647 vs 2147483648)', () => {
+    const INT32_MAX = 2_147_483_647;
+    const INT32_OVERFLOW = 2_147_483_648;
+    const ACHIEVED_AT = '2026-11-10T14:12:00Z';
+
+    it.each<[string, ReturnType<typeof ProgressMother.record>]>([
+      ['highScoreBest.score', ProgressMother.record({ score: INT32_MAX })],
+      [
+        'highScoreBest.score inside ranked',
+        ProgressMother.recordWithPowers({
+          score: INT32_MAX,
+          ranked: { score: INT32_MAX, achievedAt: ACHIEVED_AT },
+        }),
+      ],
+      ['fitAttempt.timeMs', ProgressMother.fit({ 'fit-hex-001': { timeMs: INT32_MAX } })],
+      [
+        'fitAttempt.timeMs inside ranked',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { timeMs: INT32_MAX } },
+          { 'fit-hex-001': { timeMs: INT32_MAX } },
+        ),
+      ],
+      ['fitAttempt.moves', ProgressMother.fit({ 'fit-hex-001': { moves: INT32_MAX } })],
+      [
+        'fitAttempt.moves inside ranked',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { moves: INT32_MAX } },
+          { 'fit-hex-001': { moves: INT32_MAX } },
+        ),
+      ],
+      ['sortAttempt.moves', ProgressMother.sort({ 'sort-hex-001': { moves: INT32_MAX } })],
+      [
+        'sortAttempt.moves inside ranked',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: INT32_MAX } },
+          { 'sort-hex-001': { moves: INT32_MAX } },
+        ),
+      ],
+      ['sortAttempt.score', ProgressMother.sort({ 'sort-hex-001': { score: INT32_MAX } })],
+      [
+        'sortAttempt.score inside ranked',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { score: INT32_MAX } },
+          { 'sort-hex-001': { score: INT32_MAX } },
+        ),
+      ],
+    ])('should_accept_int32_max_when_%s_is_2147483647', async (_label, progress) => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
+      // Act
+      await schema.whenTheUpdateIsChecked(progress);
+
+      // Assert
+      schema.thenItIsAccepted();
+
+      // Act (gameProgress)
+      await schema.whenTheProgressIsChecked(progress);
+
+      // Assert (gameProgress)
+      schema.thenItIsAccepted();
+    });
+
+    it.each<[string, ReturnType<typeof ProgressMother.record>, string]>([
+      [
+        'highScoreBest.score',
+        ProgressMother.record({ score: INT32_OVERFLOW }),
+        '/sections/hex/best/score',
+      ],
+      [
+        'highScoreBest.score inside ranked',
+        ProgressMother.recordWithPowers({
+          score: INT32_MAX,
+          ranked: { score: INT32_OVERFLOW, achievedAt: ACHIEVED_AT },
+        }),
+        '/sections/hex/ranked/best/score',
+      ],
+      [
+        'fitAttempt.timeMs',
+        ProgressMother.fit({ 'fit-hex-001': { timeMs: INT32_OVERFLOW } }),
+        '/sections/hex/levels/fit-hex-001/timeMs',
+      ],
+      [
+        'fitAttempt.timeMs inside ranked',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { timeMs: 1000 } },
+          { 'fit-hex-001': { timeMs: INT32_OVERFLOW } },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001/timeMs',
+      ],
+      [
+        'fitAttempt.moves',
+        ProgressMother.fit({ 'fit-hex-001': { moves: INT32_OVERFLOW } }),
+        '/sections/hex/levels/fit-hex-001/moves',
+      ],
+      [
+        'fitAttempt.moves inside ranked',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { moves: 1 } },
+          { 'fit-hex-001': { moves: INT32_OVERFLOW } },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001/moves',
+      ],
+      [
+        'sortAttempt.moves',
+        ProgressMother.sort({ 'sort-hex-001': { moves: INT32_OVERFLOW } }),
+        '/sections/hex/levels/sort-hex-001/moves',
+      ],
+      [
+        'sortAttempt.moves inside ranked',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: 5 } },
+          { 'sort-hex-001': { moves: INT32_OVERFLOW } },
+        ),
+        '/sections/hex/ranked/levels/sort-hex-001/moves',
+      ],
+      [
+        'sortAttempt.score',
+        ProgressMother.sort({ 'sort-hex-001': { score: INT32_OVERFLOW } }),
+        '/sections/hex/levels/sort-hex-001/score',
+      ],
+      [
+        'sortAttempt.score inside ranked',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { score: 100 } },
+          { 'sort-hex-001': { score: INT32_OVERFLOW } },
+        ),
+        '/sections/hex/ranked/levels/sort-hex-001/score',
+      ],
+    ])('should_reject_too_large_when_%s_is_2147483648', async (_label, progress, pointer) => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+
+      // Act
+      await schema.whenTheUpdateIsChecked(progress);
+
+      // Assert
+      schema.thenItReports({ pointer, code: 'too-large' });
+
+      // Act (gameProgress)
+      await schema.whenTheProgressIsChecked(progress);
+
+      // Assert (gameProgress)
+      schema.thenItReports({ pointer, code: 'too-large' });
+    });
+  });
+
+  describe('RN-COM-84, 86, 90 · sync batch limit of 1000 vs stored progress of 1001+ levels', () => {
+    const LEVEL_IDS_1001 = Array.from(
+      { length: 1001 },
+      (_, index) => `fit-hex-${String(index + 1).padStart(4, '0')}`,
+    );
+
+    it('should_reject_with_too_long_when_progressUpdate_has_1001_levels_in_one_section', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+      const progress = ProgressMother.fitWithLevels(...LEVEL_IDS_1001);
+
+      // Act
+      await schema.whenTheUpdateIsChecked(progress);
+
+      // Assert
+      schema.thenItReports({ pointer: '/sections/hex/levels', code: 'too-long' });
+    });
+
+    it('should_accept_1001_levels_in_one_section_when_gameProgress_is_checked', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+      const progress = ProgressMother.fitWithLevels(...LEVEL_IDS_1001);
+
+      // Act
+      await schema.whenTheProgressIsChecked(progress);
+
+      // Assert
+      schema.thenItIsAccepted();
+    });
+
+    it('should_accept_1001_levels_in_one_section_when_allProgress_is_checked', async () => {
+      // Arrange
+      const schema = new ProgressSchemaTestApi();
+      const progress = ProgressMother.fitWithLevels(...LEVEL_IDS_1001);
+
+      // Act
+      await schema.whenAllProgressIsChecked({ games: [progress] });
+
+      // Assert
+      schema.thenItIsAccepted();
+    });
+  });
 });

@@ -146,6 +146,32 @@ describe('LVL-02 · POST /v1/levels and PUT /v1/levels/{id} (PostgreSQL)', () =>
       // Assert
       levels.thenTheProblemIs(400, 'invalid-level');
     });
+
+    it('should_answer_400_and_store_nothing_when_version_is_2147483648', async () => {
+      // Arrange
+      const level = LevelMother.fit({ version: 2_147_483_648 });
+
+      // Act
+      await levels.whenTheAdministratorPublishes(level);
+
+      // Assert
+      levels.thenTheProblemIs(400, 'invalid-level');
+      levels.thenTheErrorsInclude({ pointer: '/version', code: 'too-large' });
+      await levels.thenTheStoredLevelsAre(0);
+    });
+
+    it('should_answer_201_and_store_the_level_when_version_is_2147483647', async () => {
+      // Arrange
+      const level = LevelMother.fit({ version: 2_147_483_647 });
+
+      // Act
+      await levels.whenTheAdministratorPublishes(level);
+
+      // Assert
+      levels.thenTheAnswerIs(201);
+      levels.thenTheAnswerIsTheLevel(level);
+      await levels.thenTheStoredVersionIs('fit-hex-001', 2_147_483_647);
+    });
   });
 
   describe('updating a level (PUT)', () => {

@@ -123,4 +123,66 @@ describe('SEC-API-06 · PlausibilityPolicy (RN-COM-108)', () => {
       expect(policy.isPlausible('hexa-lines', sections, NOW)).toBe(false);
     });
   });
+
+  describe('int32 bounds on timeMs and moves (RN-COM-108)', () => {
+    const INT32_MAX = 2_147_483_647;
+    const INT32_OVERFLOW = 2_147_483_648;
+
+    it('should_accept_2147483647_for_fit_timeMs_and_moves_and_sort_moves', () => {
+      // Arrange
+      const fitSections = ProgressMother.fit({
+        'fit-hex-001': { timeMs: INT32_MAX, moves: INT32_MAX, achievedAt: '2026-11-25T11:00:00Z' },
+      }).sections;
+      const sortSections = ProgressMother.sort({
+        'sort-hex-001': { moves: INT32_MAX, achievedAt: '2026-11-25T11:00:00Z' },
+      }).sections;
+
+      // Act + Assert
+      expect(policy.isPlausible('hexa-fit', fitSections, NOW)).toBe(true);
+      expect(policy.isPlausible('hexa-sort', sortSections, NOW)).toBe(true);
+    });
+
+    it.each<[string, GameId, Readonly<Record<string, Section>>]>([
+      [
+        'fit timeMs = 2147483648',
+        'hexa-fit',
+        ProgressMother.fit({
+          'fit-hex-001': { timeMs: INT32_OVERFLOW, achievedAt: '2026-11-25T11:00:00Z' },
+        }).sections,
+      ],
+      [
+        'fit ranked timeMs = 2147483648',
+        'hexa-fit',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { timeMs: 1000, achievedAt: '2026-11-25T11:00:00Z' } },
+          { 'fit-hex-001': { timeMs: INT32_OVERFLOW, achievedAt: '2026-11-25T11:00:00Z' } },
+        ).sections,
+      ],
+      [
+        'fit moves = 2147483648',
+        'hexa-fit',
+        ProgressMother.fit({
+          'fit-hex-001': { moves: INT32_OVERFLOW, achievedAt: '2026-11-25T11:00:00Z' },
+        }).sections,
+      ],
+      [
+        'sort moves = 2147483648',
+        'hexa-sort',
+        ProgressMother.sort({
+          'sort-hex-001': { moves: INT32_OVERFLOW, achievedAt: '2026-11-25T11:00:00Z' },
+        }).sections,
+      ],
+      [
+        'sort ranked moves = 2147483648',
+        'hexa-sort',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: 5, achievedAt: '2026-11-25T11:00:00Z' } },
+          { 'sort-hex-001': { moves: INT32_OVERFLOW, achievedAt: '2026-11-25T11:00:00Z' } },
+        ).sections,
+      ],
+    ])('should_reject_when_%s', (_label, gameId, sections) => {
+      // Act + Assert
+      expect(policy.isPlausible(gameId, sections, NOW)).toBe(false);
+    });
+  });
 });

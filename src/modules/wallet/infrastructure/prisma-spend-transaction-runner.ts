@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { UnauthorizedError } from '../../../common/domain/domain-error.js';
 import type { Prisma } from '../../../prisma/generated/client.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type {
@@ -24,9 +25,10 @@ export class PrismaSpendTransactionRunner implements ISpendTransactionRunner {
 function unitOfWork(tx: Prisma.TransactionClient): SpendUnitOfWork {
   return {
     async lockUser(userId: string): Promise<void> {
-      // The account of a valid token has its row, so `FOR UPDATE` has a row to lock even before the first spend
-      // (unlike `progress`, which has to create its row first).
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      // If the account was deleted while its token is still valid, reject with invalid_token (401) like progress.
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      if (rows.length === 0) throw new UnauthorizedError(true);
     },
 
     findAllOf(userId: string): Promise<SpendEntry[]> {

@@ -133,4 +133,15 @@ describe('ARQ-04-API §7 · PrismaSpendHistory and PrismaSpendTransactionRunner 
     // Assert
     await store.thenTheNumberOfKeptEntriesIs(0);
   });
+
+  it('should_throw_unauthorized_with_invalid_token_when_locking_a_missing_user_uuid', async () => {
+    // Arrange
+    const store = await SpendStoreTestApi.start();
+
+    // Act
+    await store.whenAnUnknownUserIsLocked('00000000-0000-4000-8000-000000000000');
+
+    // Assert
+    store.thenItFailedWithInvalidToken();
+  });
 });

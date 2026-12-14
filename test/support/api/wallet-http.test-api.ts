@@ -174,6 +174,12 @@ export class WalletHttpTestApi extends HttpTestApi<PrismaClient> {
     return this;
   }
 
+  /** The account of the user is deleted straight in the database; the token of its registration stays valid. */
+  async givenTheUserWasDeleted(user: RegisterInput): Promise<this> {
+    await this.prisma.user.delete({ where: { id: this.registered(user).id } });
+    return this;
+  }
+
   // when…
 
   async whenTheWalletIsReadBy(user: RegisterInput): Promise<void> {
@@ -256,6 +262,11 @@ export class WalletHttpTestApi extends HttpTestApi<PrismaClient> {
 
   thenItAsksForABearerToken(): void {
     expect(this.last().headers['www-authenticate']).toBe('Bearer');
+  }
+
+  /** The same header the guard sends for a token that is no longer valid (RFC 6750 §3). */
+  thenItSaysTheTokenIsInvalid(): void {
+    expect(this.last().headers['www-authenticate']).toBe('Bearer error="invalid_token"');
   }
 
   /** The wallet answered: by `GET`, or inside the answer to a batch. */

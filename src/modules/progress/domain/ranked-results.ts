@@ -1,4 +1,6 @@
 import type { FieldError } from '../../../common/domain/domain-error.js';
+import type { IProgressVariantStrategy } from './progress-variant-strategy.js';
+import { compareResults } from './result-comparison.js';
 import type {
   HighScoreSection,
   LevelsSection,
@@ -48,6 +50,42 @@ export const RankedResults = {
   },
 
   /**
+   * Validates that no result without powers is strictly better than the general result of its section or level
+   * (RN-COM-83, 100, 116). Assumes every level in `ranked` exists in `levels` (`levelsNotCompleted`).
+   */
+  inconsistentResults(
+    variant: IProgressVariantStrategy,
+    sections: Readonly<Record<string, Section>>,
+  ): FieldError[] {
+    const errors: FieldError[] = [];
+    for (const [topology, section] of Object.entries(sections)) {
+      if (section.kind === 'highScore') {
+        const rankedBest = section.ranked?.best;
+        if (rankedBest !== undefined && compareResults(variant, rankedBest, section.best) < 0) {
+          errors.push({ pointer: `/sections/${topology}/ranked/best`, code: 'rn-com-116' });
+        }
+        continue;
+      }
+      if (section.ranked === undefined) continue;
+      for (const [levelId, rankedAttempt] of Object.entries(section.ranked.levels)) {
+        const generalAttempt = Object.hasOwn(section.levels, levelId)
+          ? section.levels[levelId]
+          : undefined;
+        if (
+          generalAttempt !== undefined &&
+          compareResults(variant, rankedAttempt, generalAttempt) < 0
+        ) {
+          errors.push({
+            pointer: `/sections/${topology}/ranked/levels/${levelId}`,
+            code: 'rn-com-116',
+          });
+        }
+      }
+    }
+    return errors;
+  },
+
+  /**
    * The levels with a best attempt without powers that are not completed in their section: a result without powers
    * is a result, so its level is completed (RN-COM-116). One error per level, pointing at it in the body.
    */
@@ -56,7 +94,7 @@ export const RankedResults = {
     for (const [topology, section] of Object.entries(sections)) {
       if (section.kind !== 'levels' || section.ranked === undefined) continue;
       for (const levelId of Object.keys(section.ranked.levels)) {
-        if (section.levels[levelId] === undefined) {
+        if (!Object.hasOwn(section.levels, levelId)) {
           errors.push({
             pointer: `/sections/${topology}/ranked/levels/${levelId}`,
             code: 'rn-com-116',
