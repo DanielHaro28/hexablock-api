@@ -1,3 +1,5 @@
+import { InvalidLevelError, type FieldError } from '../../../common/domain/domain-error.js';
+
 /** One file of the levels bundled in the app, as it was read: its path inside the copy and its parsed JSON. */
 export interface BundledLevelFile {
   /** Relative to the root of the copy, with `/` (for example `hexa-fit/fit-hex-001.json`). */
@@ -19,3 +21,13 @@ export interface IBundledLevelSource {
    */
   load(): Promise<readonly BundledLevelFile[]>;
 }
+
+export const BundledLevelProblems = {
+  invalidJson(path: string): InvalidLevelError {
+    return new InvalidLevelError([{ pointer: `${path}#`, code: 'invalid-json' }]);
+  },
+
+  issues(error: unknown): readonly FieldError[] {
+    return error instanceof InvalidLevelError ? error.errors : [];
+  },
+};

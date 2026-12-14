@@ -1,9 +1,8 @@
 import { HttpException } from '@nestjs/common';
+import type { FieldProblem as FieldError, ProblemCode } from '../application/request-problems.js';
 import {
   DomainError,
-  type FieldError,
   InvalidLevelError,
-  type ProblemCode,
   TooManyRequestsError,
   UnauthorizedError,
   ValidationError,

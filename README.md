@@ -120,6 +120,8 @@ Click a preview for the full-size diagram. The overview shows a selection of con
 
 [D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
 
+Only reviewed mappers and repositories may depend directly on the domain (3 → 1). Other adapters use application contracts, for example `RolesGuard → AccessPolicy → ForbiddenError`. ESLint and both diagram generators share the [reviewed files](tools/adapter-boundaries.js), including read-only repositories and the cursor mapper.
+
 Each business module under `src/modules/<module>/` is organized into four Clean Architecture layers:
 
 1. **`domain/` (Layer 1 · Entities):** Pure TypeScript domain entities, policies, consolidators and variant registries with zero imports from NestJS, Prisma or infrastructure libraries.

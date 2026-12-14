@@ -1,4 +1,5 @@
 // @ts-check
+import { domainAdapters } from './tools/adapter-boundaries.js';
 import eslint from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import globals from 'globals';
@@ -125,11 +126,6 @@ const presentationRule = restrict([
       'presentation/ talks to use cases and application contracts, never directly to PrismaService or infrastructure/ (ARQ-01-API §2).',
   },
   {
-    group: ['**/domain/**', '!**/common/domain/domain-error.js'],
-    message:
-      'presentation/ cannot import module domain/ directly: go through application contracts (ARQ-01-API §2; shared domain errors from common/domain/domain-error.js are allowed per D-22).',
-  },
-  {
     group: [
       '**/*-repository*',
       '**/level-catalog*',
@@ -193,6 +189,23 @@ export default tseslint.config(
   { files: ['src/**/domain/**/*.ts'], rules: domainRule },
   { files: ['src/**/application/**/*.ts'], rules: applicationRule },
   { files: ['src/modules/*/presentation/**/*.ts'], rules: presentationRule },
+  {
+    // Keep the existing no-restricted-imports checks for each layer.
+    files: ['src/**/{presentation,infrastructure}/**/*.ts'],
+    ignores: domainAdapters.map((file) => 'src/' + file),
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        SQL_RAW_UNSAFE,
+        {
+          selector:
+            ':matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression)[source.value=/(^|\\/)domain\\//]',
+          message:
+            'Only reviewed mappers and repositories may access domain/ from adapters. Use an application contract (ARQ-01-API §2).',
+        },
+      ],
+    },
+  },
   {
     // Tests may use Jest and Nest testing helpers freely.
     files: ['test/**/*.ts', '**/*.spec.ts'],

@@ -36,15 +36,16 @@ flowchart LR
     P[presentation<br/>controladores · DTOs · guards] --> APL[application<br/>casos de uso · puertos]
     APL --> D[domain<br/>entidades · reglas puras]
     I[infrastructure<br/>repositorios Prisma · JWT · argon2] --> APL
-    I --> D
+    I -->|solo repositorios y mappers| D
+    P -->|solo mappers| D
 ```
 
 | Carpeta | Capa Clean | Qué contiene | Puede importar |
 |---|---|---|---|
 | `domain/` | 1 · Entidades | Entidades y reglas puras: consolidación, criterios de mejor intento y de orden del ranking, validación estructural de niveles, plausibilidad | **Nada** de NestJS, Prisma ni otros módulos de infraestructura |
 | `application/` | 2 · Casos de uso | Casos de uso (un servicio por caso) y **puertos** (interfaces de repositorio, hasher, emisor de tokens) | `domain/` |
-| `presentation/` | 3 · Adaptadores (entrada) | Controladores, DTOs con `class-validator`, decoradores de Swagger, mappers DTO ↔ dominio | `application/`, `domain/`, NestJS |
-| `infrastructure/` | 3 · Adaptadores (salida) | Clases que **implementan los puertos**: repositorios Prisma, hasher argon2, emisor JWT | Todo lo anterior, Prisma, librerías |
+| `presentation/` | 3 · Adaptadores (entrada) | Controladores, DTOs con `class-validator`, decoradores de Swagger, mappers DTO ↔ dominio | `application/`, NestJS y `domain/` solo en mappers |
+| `infrastructure/` | 3 · Adaptadores (salida) | Clases que **implementan los puertos**: repositorios Prisma, hasher argon2, emisor JWT | `application/`, Prisma, librerías y `domain/` solo en repositorios y mappers |
 
 NestJS conecta los puertos con sus implementaciones por inyección de dependencias en el `*.module.ts` de cada módulo (el *composition root* del módulo).
 
@@ -225,6 +226,7 @@ erDiagram
 |---|---|---|
 | `domain/` no importa NestJS ni Prisma | Regla de ESLint `no-restricted-imports` aplicada a `src/modules/*/domain/**` | RNF-12 |
 | `application/` no importa `infrastructure/` | Misma regla para `src/modules/*/application/**` | RNF-12 |
+| Solo mappers y repositorios pueden acceder a Dominio desde Adaptadores (3 → 1) | ESLint y los diagramas comparten [la lista de archivos revisados](../../tools/adapter-boundaries.js) | RNF-12 |
 | Sin SQL inseguro | Búsqueda de `$queryRawUnsafe` | SEC-WEB-05 |
 | Respuestas según el contrato | Pruebas de contrato contra `openapi.yaml` | RNF-25 |
 | Consolidación idéntica a la de la app | Pruebas con los ejemplos compartidos de `docs/contracts/` | ARQ-S-03, D-23 |

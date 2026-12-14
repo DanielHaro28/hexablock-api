@@ -586,8 +586,9 @@ L0: "1 · Dominio" {
       "+readonly file": "'economy' | 'catalog'"
       "+constructor(file: 'economy' | 'catalog', reason: string)"
     }
-    ref_FileEconomySource_MalformedFileError: "FileEconomySource\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_LoadEconomyUseCase_MalformedFileError: "LoadEconomyUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_MalformedFileError: "mapEconomyConfig\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapShopItems_MalformedFileError: "mapShopItems\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     RecordAchievement: "«interface» RecordAchievement" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly kind": "'record'"
@@ -663,8 +664,9 @@ L0: "1 · Dominio" {
     EconomyConfig -> RecordAchievement { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ref_WalletCalculator_LevelEntitlement -> LevelEntitlement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ref_WalletRewardSnapshot_LevelEntitlement -> LevelEntitlement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    ref_FileEconomySource_MalformedFileError -> MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ref_LoadEconomyUseCase_MalformedFileError -> MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_mapEconomyConfig_MalformedFileError -> MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ref_mapShopItems_MalformedFileError -> MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ref_WalletCalculator_RewardLevel -> RewardLevel { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ShopCatalog <-> ShopItem { source-arrowhead: { shape: diamond; style.filled: false }; target-arrowhead.shape: none }
     SpendValidation -> SpendEntry { target-arrowhead.shape: arrow; style.stroke: "#365776" }
@@ -967,6 +969,13 @@ L1: "2 · Aplicación" {
   auth: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#00675F"; stroke-dash: 4; font-size: 22; bold: true }
+    AccessPolicy: "«object» AccessPolicy" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+requireRole(user: AuthenticatedUser | undefined, required: readonly Role[])": "void"
+      "+isUnauthorized(error: unknown)": "boolean"
+    }
+    ref_AccessPolicy_ForbiddenError: "ForbiddenError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AccessPolicy_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     AuthenticatedUser: "«interface» AuthenticatedUser" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly userId": "string"
@@ -1031,6 +1040,9 @@ L1: "2 · Aplicación" {
     ref_RegisterUserUseCase_IUserRepository: "IUserRepository\nAplicación · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_RegisterUserUseCase_PasswordPolicy: "PasswordPolicy\nDominio · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_RegisterUserUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AccessPolicy -> AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    AccessPolicy -> ref_AccessPolicy_ForbiddenError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AccessPolicy -> ref_AccessPolicy_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ITokenIssuer -> IssuedToken { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ITokenVerifier -> AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     LoginUseCase -> ref_LoginUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
@@ -1074,6 +1086,11 @@ L1: "2 · Aplicación" {
       "+readonly expiresAt": "number"
       "+readonly answer": "Promise<O>"
     }
+    FieldProblem: "«type» FieldProblem" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+FieldProblem": "FieldError"
+    }
+    ref_FieldProblem_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     IClock: "«interface» IClock" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+now()": "Date"
@@ -1171,6 +1188,15 @@ L1: "2 · Aplicación" {
       "-value(value: unknown, depth: number)": "unknown"
       "-static isSecret(key: string)": "boolean"
     }
+    RequestProblems: "«object» RequestProblems" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+unauthorized(invalidToken: boolean)": "UnauthorizedError"
+      "+invalidFields(errors: readonly FieldProblem[])": "ValidationError"
+      "+rateLimited(seconds: number)": "TooManyRequestsError"
+    }
+    ref_RequestProblems_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RequestProblems_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RequestProblems_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     UseCase: "«interface» UseCase<I, O>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+execute(input: I)": "Promise<O>"
@@ -1179,6 +1205,7 @@ L1: "2 · Aplicación" {
     CacheAspect <-> Entry { source-arrowhead: { shape: diamond; style.filled: true }; target-arrowhead.shape: none }
     CacheAspect -> IClock { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     CacheAspect -> CacheOptions { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    FieldProblem -> ref_FieldProblem_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ILogBufferReader -> LogBufferQuery { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ILogBufferReader -> LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ILogBufferWriter -> NewLogEntry { target-arrowhead.shape: arrow; style.stroke: "#365776" }
@@ -1191,6 +1218,10 @@ L1: "2 · Aplicación" {
     MetricsAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     MetricsAspect -> IMetrics { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     MetricsAspect -> IClock { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    RequestProblems -> ref_RequestProblems_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    RequestProblems -> FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    RequestProblems -> ref_RequestProblems_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    RequestProblems -> ref_RequestProblems_TooManyRequestsError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
   }
   health: {
     direction: right
@@ -1334,6 +1365,13 @@ L1: "2 · Aplicación" {
       "+readonly path": "string"
       "+readonly content": "unknown"
     }
+    BundledLevelProblems: "«object» BundledLevelProblems" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+invalidJson(path: string)": "InvalidLevelError"
+      "+issues(error: unknown)": "readonly FieldError[]"
+    }
+    ref_BundledLevelProblems_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_BundledLevelProblems_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     CatalogEntry: "«interface» CatalogEntry" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly gameId": "LevelGameId"
@@ -1475,6 +1513,8 @@ L1: "2 · Aplicación" {
       "+readonly version": "number"
       "+readonly document": "LevelDocument"
     }
+    BundledLevelProblems -> ref_BundledLevelProblems_InvalidLevelError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    BundledLevelProblems -> ref_BundledLevelProblems_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     IBundledLevelSource -> BundledLevelFile { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ILevelCatalog -> CatalogEntry { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ILevelCatalog -> LevelDetails { target-arrowhead.shape: arrow; style.stroke: "#365776" }
@@ -1575,6 +1615,11 @@ L1: "2 · Aplicación" {
       "+readonly gameId": "GameId"
       "+readonly body": "unknown"
     }
+    SyncProgressOutput: "«type» SyncProgressOutput" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+SyncProgressOutput": "GameProgress"
+    }
+    ref_SyncProgressOutput_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SyncProgressUseCase: "SyncProgressUseCase\nUseCase<SyncProgressInput, GameProgress>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly schema": "IProgressSchemaChecker"
@@ -1619,6 +1664,7 @@ L1: "2 · Aplicación" {
     ProgressUnitOfWork -> ref_ProgressUnitOfWork_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressUnitOfWork -> BestAttemptRecord { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     ResultColumns -> ref_ResultColumns_ResultMetrics { target-arrowhead: { shape: triangle; style.filled: false } }
+    SyncProgressOutput -> ref_SyncProgressOutput_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     SyncProgressUseCase -> ref_SyncProgressUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     SyncProgressUseCase -> SyncProgressInput { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     SyncProgressUseCase -> ref_SyncProgressUseCase_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2079,7 +2125,8 @@ L2: "3 · Adaptadores" {
     }
     ref_JwtAuthGuard_ITokenVerifier: "ITokenVerifier\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_JwtAuthGuard_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_JwtAuthGuard_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtAuthGuard_RequestProblems: "RequestProblems\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtAuthGuard_AccessPolicy: "AccessPolicy\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     JwtTokenIssuer: "JwtTokenIssuer\nITokenIssuer" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly jwt": "JwtService"
@@ -2098,7 +2145,7 @@ L2: "3 · Adaptadores" {
     }
     ref_JwtTokenVerifier_ITokenVerifier: "ITokenVerifier\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_JwtTokenVerifier_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_JwtTokenVerifier_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtTokenVerifier_RequestProblems: "RequestProblems\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LoginDto: "LoginDto" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+email": "string"
@@ -2117,7 +2164,7 @@ L2: "3 · Adaptadores" {
       "+canActivate(context: ExecutionContext)": "boolean"
     }
     ref_RolesGuard_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_RolesGuard_ForbiddenError: "ForbiddenError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RolesGuard_AccessPolicy: "AccessPolicy\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     Argon2PasswordHasher -> ref_Argon2PasswordHasher_IPasswordHasher { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     AuthController -> ref_AuthController_RegisterUserUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
     AuthController -> ref_AuthController_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2130,15 +2177,16 @@ L2: "3 · Adaptadores" {
     AuthController -> LoginDto { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     JwtAuthGuard -> ref_JwtAuthGuard_ITokenVerifier { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     JwtAuthGuard -> ref_JwtAuthGuard_AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    JwtAuthGuard -> ref_JwtAuthGuard_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    JwtAuthGuard -> ref_JwtAuthGuard_RequestProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    JwtAuthGuard -> ref_JwtAuthGuard_AccessPolicy { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     JwtTokenIssuer -> ref_JwtTokenIssuer_ITokenIssuer { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     JwtTokenIssuer -> ref_JwtTokenIssuer_AppConfig { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     JwtTokenIssuer -> ref_JwtTokenIssuer_IssuedToken { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     JwtTokenVerifier -> ref_JwtTokenVerifier_ITokenVerifier { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     JwtTokenVerifier -> ref_JwtTokenVerifier_AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    JwtTokenVerifier -> ref_JwtTokenVerifier_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    JwtTokenVerifier -> ref_JwtTokenVerifier_RequestProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     RolesGuard -> ref_RolesGuard_AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    RolesGuard -> ref_RolesGuard_ForbiddenError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    RolesGuard -> ref_RolesGuard_AccessPolicy { target-arrowhead.shape: arrow; style.stroke: "#758396" }
   }
   common: {
     direction: right
@@ -2154,7 +2202,7 @@ L2: "3 · Adaptadores" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "#throwThrottlingException(_context: ExecutionContext, detail: ThrottlerLimitDetail)": "Promise<void>"
     }
-    ref_AppThrottlerGuard_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppThrottlerGuard_RequestProblems: "RequestProblems\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ContractSchemaValidator: "ContractSchemaValidator" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly validate": "ValidateFunction"
@@ -2162,7 +2210,7 @@ L2: "3 · Adaptadores" {
       "+static create(files: readonly string[], reference: string)": "Promise<ContractSchemaValidator>"
       "+check(value: unknown)": "FieldError[]"
     }
-    ref_ContractSchemaValidator_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ContractSchemaValidator_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     GlobalExceptionFilter: "GlobalExceptionFilter\nExceptionFilter" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly logger": "Logger"
@@ -2172,12 +2220,7 @@ L2: "3 · Adaptadores" {
       "+catch(exception: unknown, host: ArgumentsHost)": "void"
     }
     ref_GlobalExceptionFilter_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_DomainError: "DomainError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_GlobalExceptionFilter_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GlobalExceptionFilter_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     InMemoryLogBuffer: "InMemoryLogBuffer\nILogBufferWriter, ILogBufferReader" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly entries": "LogEntry[]"
@@ -2202,6 +2245,16 @@ L2: "3 · Adaptadores" {
     }
     ref_LoggerMetrics_IMetrics: "IMetrics\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_LoggerMetrics_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    mapException: "«function» mapException" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+mapException(exception: unknown)": "MappedException"
+    }
+    ref_mapException_DomainError: "DomainError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapException_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapException_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapException_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapException_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapException_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     MappedException: "«interface» MappedException" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly code": "ProblemCode"
@@ -2209,7 +2262,7 @@ L2: "3 · Adaptadores" {
       "+readonly headers": "Readonly<Record<string, string>>"
       "+readonly unexpected?": "unknown"
     }
-    ref_MappedException_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_MappedException_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     NestLogger: "NestLogger\nILogger" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly sink": "LoggerService"
@@ -2236,7 +2289,7 @@ L2: "3 · Adaptadores" {
       "+readonly code": "ProblemCode"
       "+readonly errors?": "readonly FieldError[]"
     }
-    ref_ProblemDetails_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProblemDetails_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProblemType: "«interface» ProblemType" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly status": "number"
@@ -2262,16 +2315,11 @@ L2: "3 · Adaptadores" {
     }
     ref_SystemClock_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_AccessLogger -> AccessLogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    AppThrottlerGuard -> ref_AppThrottlerGuard_TooManyRequestsError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    ContractSchemaValidator -> ref_ContractSchemaValidator_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AppThrottlerGuard -> ref_AppThrottlerGuard_RequestProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ContractSchemaValidator -> ref_ContractSchemaValidator_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     GlobalExceptionFilter -> ref_GlobalExceptionFilter_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> MappedException { target-arrowhead.shape: arrow; style.stroke: "#365776" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_DomainError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_InvalidLevelError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_TooManyRequestsError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    GlobalExceptionFilter -> ref_GlobalExceptionFilter_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    GlobalExceptionFilter -> mapException { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    GlobalExceptionFilter -> ref_GlobalExceptionFilter_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     GlobalExceptionFilter -> ProblemDetails { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     GlobalExceptionFilter -> ProblemType { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     InMemoryLogBuffer -> ref_InMemoryLogBuffer_ILogBufferWriter { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
@@ -2282,11 +2330,18 @@ L2: "3 · Adaptadores" {
     InMemoryLogBuffer -> ref_InMemoryLogBuffer_LogBufferSnapshot { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     LoggerMetrics -> ref_LoggerMetrics_IMetrics { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     LoggerMetrics -> ref_LoggerMetrics_ILogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    MappedException -> ref_MappedException_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> MappedException { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    mapException -> ref_mapException_DomainError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> ref_mapException_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> ref_mapException_InvalidLevelError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> ref_mapException_TooManyRequestsError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> ref_mapException_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapException -> ref_mapException_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    MappedException -> ref_MappedException_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     NestLogger -> ref_NestLogger_ILogger { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     NestLogger -> ref_NestLogger_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     NestLogger -> RequestContext { target-arrowhead.shape: arrow; style.stroke: "#365776" }
-    ProblemDetails -> ref_ProblemDetails_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ProblemDetails -> ref_ProblemDetails_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     RequestContext -> RequestStore { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     RequestContextInterceptor -> RequestContext { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     SystemClock -> ref_SystemClock_IClock { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
@@ -2397,7 +2452,7 @@ L2: "3 · Adaptadores" {
     }
     ref_AjvLevelSchemaChecker_ILevelSchemaChecker: "ILevelSchemaChecker\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AjvLevelSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_AjvLevelSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvLevelSchemaChecker_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     Base64LevelCursorCodec: "Base64LevelCursorCodec\nILevelCursorCodec" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+encode(position: LevelCursorPosition)": "string"
@@ -2414,7 +2469,7 @@ L2: "3 · Adaptadores" {
     }
     ref_FileBundledLevelSource_IBundledLevelSource: "IBundledLevelSource\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_FileBundledLevelSource_BundledLevelFile: "BundledLevelFile\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileBundledLevelSource_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_FileBundledLevelSource_BundledLevelProblems: "BundledLevelProblems\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelChangeRow: "«interface» LevelChangeRow" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly changeXid": "string"
@@ -2487,7 +2542,7 @@ L2: "3 · Adaptadores" {
     }
     ref_SeedConsoleAdapter_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_SeedConsoleAdapter_PublishSummary: "PublishSummary\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_SeedConsoleAdapter_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SeedConsoleAdapter_BundledLevelProblems: "BundledLevelProblems\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_SeedConsoleAdapter_PublishBundledLevelsUseCase: "PublishBundledLevelsUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SeedConsoleOutput: "«interface» SeedConsoleOutput" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
@@ -2496,12 +2551,12 @@ L2: "3 · Adaptadores" {
     }
     AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_ILevelSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     AjvLevelSchemaChecker <-> ref_AjvLevelSchemaChecker_ContractSchemaValidator { source-arrowhead: { shape: diamond; style.filled: true }; target-arrowhead.shape: none }
-    AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     Base64LevelCursorCodec -> ref_Base64LevelCursorCodec_ILevelCursorCodec { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     Base64LevelCursorCodec -> ref_Base64LevelCursorCodec_LevelCursorPosition { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     FileBundledLevelSource -> ref_FileBundledLevelSource_IBundledLevelSource { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     FileBundledLevelSource -> ref_FileBundledLevelSource_BundledLevelFile { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileBundledLevelSource -> ref_FileBundledLevelSource_InvalidLevelError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    FileBundledLevelSource -> ref_FileBundledLevelSource_BundledLevelProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     LevelsController -> ref_LevelsController_ListLevelsUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
     LevelsController -> ref_LevelsController_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     LevelsController -> ref_LevelsController_ListLevelsInput { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2525,7 +2580,7 @@ L2: "3 · Adaptadores" {
     SeedConsoleAdapter -> ref_SeedConsoleAdapter_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     SeedConsoleAdapter -> ref_SeedConsoleAdapter_PublishSummary { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     SeedConsoleAdapter -> SeedConsoleOutput { target-arrowhead.shape: arrow; style.stroke: "#365776" }
-    SeedConsoleAdapter -> ref_SeedConsoleAdapter_InvalidLevelError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    SeedConsoleAdapter -> ref_SeedConsoleAdapter_BundledLevelProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     SeedConsoleAdapter -> ref_SeedConsoleAdapter_PublishBundledLevelsUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
   }
   progress: {
@@ -2542,7 +2597,7 @@ L2: "3 · Adaptadores" {
     }
     ref_AjvProgressSchemaChecker_IProgressSchemaChecker: "IProgressSchemaChecker\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AjvProgressSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_AjvProgressSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvProgressSchemaChecker_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaProgressRepository: "PrismaProgressRepository\nIProgressRepository" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
@@ -2563,11 +2618,7 @@ L2: "3 · Adaptadores" {
     ref_PrismaTransactionRunner_ITransactionRunner: "ITransactionRunner\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_PrismaTransactionRunner_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_PrismaTransactionRunner_ProgressUnitOfWork: "ProgressUnitOfWork\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaTransactionRunner_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaTransactionRunner_HighScoreSection: "HighScoreSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaTransactionRunner_LevelsSection: "LevelsSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaTransactionRunner_BestAttemptRecord: "BestAttemptRecord\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaTransactionRunner_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaTransactionRunner_RequestProblems: "RequestProblems\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProgressController: "ProgressController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly getProgress": "UseCase<GetProgressInput, AllProgress>"
@@ -2582,15 +2633,24 @@ L2: "3 · Adaptadores" {
     ref_ProgressController_AllProgress: "AllProgress\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_ProgressController_SyncProgressUseCase: "SyncProgressUseCase\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_ProgressController_SyncProgressInput: "SyncProgressInput\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_ProgressController_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_SyncProgressOutput: "SyncProgressOutput\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_ProgressController_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    progressRepositoryFor: "«function» progressRepositoryFor" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+progressRepositoryFor(tx: Prisma.TransactionClient)": "ProgressUnitOfWork"
+    }
+    ref_progressRepositoryFor_ProgressUnitOfWork: "ProgressUnitOfWork\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_progressRepositoryFor_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_progressRepositoryFor_HighScoreSection: "HighScoreSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_progressRepositoryFor_LevelsSection: "LevelsSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_progressRepositoryFor_BestAttemptRecord: "BestAttemptRecord\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SyncProgressParams: "SyncProgressParams" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+gameId": "GameId"
     }
     AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_IProgressSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     AjvProgressSchemaChecker <-> ref_AjvProgressSchemaChecker_ContractSchemaValidator { source-arrowhead: { shape: diamond; style.filled: true }; target-arrowhead.shape: none }
-    AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaProgressRepository -> ref_PrismaProgressRepository_IProgressRepository { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     PrismaProgressRepository -> ref_PrismaProgressRepository_PrismaService { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaProgressRepository -> ref_PrismaProgressRepository_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2599,20 +2659,22 @@ L2: "3 · Adaptadores" {
     PrismaTransactionRunner -> ref_PrismaTransactionRunner_ITransactionRunner { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     PrismaTransactionRunner -> ref_PrismaTransactionRunner_PrismaService { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaTransactionRunner -> ref_PrismaTransactionRunner_ProgressUnitOfWork { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaTransactionRunner -> ref_PrismaTransactionRunner_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaTransactionRunner -> ref_PrismaTransactionRunner_HighScoreSection { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaTransactionRunner -> ref_PrismaTransactionRunner_LevelsSection { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaTransactionRunner -> ref_PrismaTransactionRunner_BestAttemptRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaTransactionRunner -> ref_PrismaTransactionRunner_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaTransactionRunner -> progressRepositoryFor { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    PrismaTransactionRunner -> ref_PrismaTransactionRunner_RequestProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> ref_ProgressController_GetProgressUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
     ProgressController -> ref_ProgressController_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> ref_ProgressController_GetProgressInput { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> ref_ProgressController_AllProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> ref_ProgressController_SyncProgressUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
     ProgressController -> ref_ProgressController_SyncProgressInput { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    ProgressController -> ref_ProgressController_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_SyncProgressOutput { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> ref_ProgressController_AuthenticatedUser { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     ProgressController -> SyncProgressParams { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    progressRepositoryFor -> ref_progressRepositoryFor_ProgressUnitOfWork { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    progressRepositoryFor -> ref_progressRepositoryFor_GameProgress { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    progressRepositoryFor -> ref_progressRepositoryFor_HighScoreSection { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    progressRepositoryFor -> ref_progressRepositoryFor_LevelsSection { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    progressRepositoryFor -> ref_progressRepositoryFor_BestAttemptRecord { target-arrowhead.shape: arrow; style.stroke: "#758396" }
   }
   users: {
     direction: right
@@ -2650,7 +2712,7 @@ L2: "3 · Adaptadores" {
     }
     ref_AjvSpendSchemaChecker_ISpendSchemaChecker: "ISpendSchemaChecker\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_AjvSpendSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_AjvSpendSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvSpendSchemaChecker_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     FileEconomySource: "FileEconomySource\nIEconomyFileReader" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly files": "{ readonly economy: string; readonly catalog: string; }"
@@ -2659,13 +2721,22 @@ L2: "3 · Adaptadores" {
     }
     ref_FileEconomySource_IEconomyFileReader: "IEconomyFileReader\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_FileEconomySource_MappedEconomyData: "MappedEconomyData\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_EconomyConfig: "EconomyConfig\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_MalformedFileError: "MalformedFileError\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_LevelReward: "LevelReward\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_RecordReward: "RecordReward\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_LevelAchievement: "LevelAchievement\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_RecordAchievement: "RecordAchievement\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_FileEconomySource_ShopItem: "ShopItem\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    mapEconomyConfig: "«function» mapEconomyConfig" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+mapEconomyConfig(json: unknown)": "EconomyConfig"
+    }
+    ref_mapEconomyConfig_EconomyConfig: "EconomyConfig\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_MalformedFileError: "MalformedFileError\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_LevelReward: "LevelReward\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_RecordReward: "RecordReward\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_LevelAchievement: "LevelAchievement\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapEconomyConfig_RecordAchievement: "RecordAchievement\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    mapShopItems: "«function» mapShopItems" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+mapShopItems(json: unknown)": "ShopItem[]"
+    }
+    ref_mapShopItems_ShopItem: "ShopItem\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_mapShopItems_MalformedFileError: "MalformedFileError\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaRewardSnapshotReader: "PrismaRewardSnapshotReader\nIRewardSnapshotReader" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
@@ -2693,8 +2764,13 @@ L2: "3 · Adaptadores" {
     ref_PrismaSpendTransactionRunner_ISpendTransactionRunner: "ISpendTransactionRunner\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_PrismaSpendTransactionRunner_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_PrismaSpendTransactionRunner_SpendUnitOfWork: "SpendUnitOfWork\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaSpendTransactionRunner_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_PrismaSpendTransactionRunner_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    spendRepositoryFor: "«function» spendRepositoryFor" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+spendRepositoryFor(tx: Prisma.TransactionClient)": "SpendUnitOfWork"
+    }
+    ref_spendRepositoryFor_SpendUnitOfWork: "SpendUnitOfWork\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_spendRepositoryFor_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_spendRepositoryFor_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     WalletController: "WalletController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly getWallet": "UseCase<GetWalletInput, WalletView>"
@@ -2713,16 +2789,19 @@ L2: "3 · Adaptadores" {
     ref_WalletController_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_ISpendSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     AjvSpendSchemaChecker <-> ref_AjvSpendSchemaChecker_ContractSchemaValidator { source-arrowhead: { shape: diamond; style.filled: true }; target-arrowhead.shape: none }
-    AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     FileEconomySource -> ref_FileEconomySource_IEconomyFileReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     FileEconomySource -> ref_FileEconomySource_MappedEconomyData { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_EconomyConfig { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_LevelReward { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_RecordReward { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_LevelAchievement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_RecordAchievement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    FileEconomySource -> ref_FileEconomySource_ShopItem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    FileEconomySource -> mapEconomyConfig { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    FileEconomySource -> mapShopItems { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    mapEconomyConfig -> ref_mapEconomyConfig_EconomyConfig { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapEconomyConfig -> ref_mapEconomyConfig_MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapEconomyConfig -> ref_mapEconomyConfig_LevelReward { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapEconomyConfig -> ref_mapEconomyConfig_RecordReward { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapEconomyConfig -> ref_mapEconomyConfig_LevelAchievement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapEconomyConfig -> ref_mapEconomyConfig_RecordAchievement { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapShopItems -> ref_mapShopItems_ShopItem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    mapShopItems -> ref_mapShopItems_MalformedFileError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_IRewardSnapshotReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_PrismaService { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_WalletRewardSnapshot { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2732,8 +2811,10 @@ L2: "3 · Adaptadores" {
     PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_ISpendTransactionRunner { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_PrismaService { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_SpendUnitOfWork { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_SpendEntry { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    PrismaSpendTransactionRunner -> spendRepositoryFor { target-arrowhead.shape: arrow; style.stroke: "#365776" }
+    spendRepositoryFor -> ref_spendRepositoryFor_SpendUnitOfWork { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    spendRepositoryFor -> ref_spendRepositoryFor_UnauthorizedError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    spendRepositoryFor -> ref_spendRepositoryFor_SpendEntry { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     WalletController -> ref_WalletController_GetWalletUseCase { target-arrowhead.shape: arrow; style.stroke: "#02796E" }
     WalletController -> ref_WalletController_UseCase { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     WalletController -> ref_WalletController_GetWalletInput { target-arrowhead.shape: arrow; style.stroke: "#758396" }
@@ -2878,8 +2959,8 @@ L3: "4 · Infraestructura" {
     ref_configureApp_ILogBufferWriter: "ILogBufferWriter\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_AccessLogger: "AccessLogger\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_GlobalExceptionFilter: "GlobalExceptionFilter\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_configureApp_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
-    ref_configureApp_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_configureApp_RequestProblems: "RequestProblems\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_configureApp_FieldProblem: "FieldProblem\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ref_configureApp_RequestContextInterceptor: "RequestContextInterceptor\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     CorsOriginsParseResult: "«interface» CorsOriginsParseResult" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
@@ -2948,8 +3029,8 @@ L3: "4 · Infraestructura" {
     configureApp -> ref_configureApp_ILogBufferWriter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_AccessLogger { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_GlobalExceptionFilter { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    configureApp -> ref_configureApp_ValidationError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
-    configureApp -> ref_configureApp_FieldError { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    configureApp -> ref_configureApp_RequestProblems { target-arrowhead.shape: arrow; style.stroke: "#758396" }
+    configureApp -> ref_configureApp_FieldProblem { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     configureApp -> ref_configureApp_RequestContextInterceptor { target-arrowhead.shape: arrow; style.stroke: "#758396" }
     PrismaModule -> PrismaService { target-arrowhead.shape: arrow; style.stroke: "#365776" }
     PrismaService -> AppConfig { target-arrowhead.shape: arrow; style.stroke: "#365776" }

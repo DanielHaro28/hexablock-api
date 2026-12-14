@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AppConfig } from '../../../common/config/app-config.js';
 import { APP_CONFIG } from '../../../common/config/config.module.js';
-import type { Role } from '../../users/domain/user.js';
+import type { Role } from '../application/token-verifier.js';
 import type { ITokenIssuer, IssuedToken } from '../application/token-issuer.js';
 
 /**

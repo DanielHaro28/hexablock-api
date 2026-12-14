@@ -1,6 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UnauthorizedError } from '../../../common/domain/domain-error.js';
+import { RequestProblems } from '../../../common/application/request-problems.js';
+import { AccessPolicy } from '../application/access-policy.js';
 import { IS_PUBLIC_KEY, READS_OPTIONAL_USER_KEY } from '../../../common/presentation/public.js';
 import type { ITokenVerifier } from '../application/token-verifier.js';
 import { TOKEN_VERIFIER } from '../auth.tokens.js';
@@ -34,10 +35,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const header = request.headers.authorization;
-    if (header === undefined) throw new UnauthorizedError();
+    if (header === undefined) throw RequestProblems.unauthorized(false);
 
     const token = BEARER.exec(header)?.[1];
-    if (token === undefined) throw new UnauthorizedError(true);
+    if (token === undefined) throw RequestProblems.unauthorized(true);
 
     request.user = await this.verifier.verify(token);
     return true;
@@ -63,7 +64,7 @@ export class JwtAuthGuard implements CanActivate {
     try {
       request.user = await this.verifier.verify(token);
     } catch (error) {
-      if (!(error instanceof UnauthorizedError)) throw error;
+      if (!AccessPolicy.isUnauthorized(error)) throw error;
     }
   }
 }

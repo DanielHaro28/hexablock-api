@@ -1,6 +1,6 @@
 import { type ExecutionContext, Injectable } from '@nestjs/common';
 import { ThrottlerGuard, type ThrottlerLimitDetail } from '@nestjs/throttler';
-import { TooManyRequestsError } from '../domain/domain-error.js';
+import { RequestProblems } from '../application/request-problems.js';
 
 /**
  * Rate limiting by IP (SEC-API-04). It only changes how the limit is reported: a `TooManyRequestsError` that the
@@ -13,6 +13,6 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     _context: ExecutionContext,
     detail: ThrottlerLimitDetail,
   ): Promise<void> {
-    return Promise.reject(new TooManyRequestsError(Math.max(1, detail.timeToBlockExpire)));
+    return Promise.reject(RequestProblems.rateLimited(detail.timeToBlockExpire));
   }
 }

@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-12-14 (IA-333)
+> **Última actualización:** 2026-12-14 (IA-334)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1098,6 +1098,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | Extracción de referencias de TypeScript y enlaces de inyección de NestJS, puertos diferenciados, visor con navegación entre dependencias y enlaces a los SVG a tamaño completo. |
 | Modificaciones del equipo | Pendiente de revisión. |
 | Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. Las referencias grises permiten saltar entre bloques. Se revisan también los consumidores a través de funciones y constantes. El generador detecta recuadros sin conexión visible en las dos vistas. Se incorporó el módulo admin, se comprimieron los SVG del visor y se actualizó el README con la navegación y el enlace a la guía para APP. |
+
+### IA-334 · Límites de Adaptadores a Dominio — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 14-12-2026 |
+| Herramienta | Codex (GPT-6) |
+| Prompt | Permitir dependencias 3 → 1 solo para mappers y repositorios. Corregir el código, ESLint y los diagramas. |
+| Resultado | Política de acceso en Aplicación, contratos de errores, operaciones transaccionales en repositorios y validación común en ESLint y D2. |
+| Modificaciones del equipo | @DanielHaro28 revisó el código, la lista de excepciones y las pruebas escritas por la IA (D-59), e indicó 1 hora real (D-169). Se actualizó la rama con main (#131 y #132) y se verificó el CI completo en verde antes de fusionar el PR #130. |
+| Lecciones | Modelar los mappers y los tipos de salida permite distinguir dependencias directas de transitivas. |
 
 ## 4. Evaluación crítica
 

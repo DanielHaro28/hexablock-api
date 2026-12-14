@@ -21,6 +21,8 @@ Verifica las rutas en la versión actual. Separa código de producción, pruebas
 
 ## Arquitectura
 
+Solo los mappers y repositorios pueden depender directamente de Dominio desde Adaptadores (3 → 1). Revisa ambos diagramas y el código. Si aparece otro salto, corrige la dependencia mediante Aplicación y añade una comprobación automática. No ocultes flechas reales.
+
 1. Dibuja cuatro círculos concéntricos con Dominio en el centro e Infraestructura en el borde. Mantén los módulos alineados por sector cuando sea posible.
 2. Usa un recuadro por clase o puerto, sin atributos ni métodos. Identifica los puertos visualmente. No agrupar varias clases en una caja.
 3. Traza conexiones comprobadas entre recuadros concretos. Sigue el recorrido Infraestructura → Adaptador → Caso de uso o puerto → Dominio cuando exista. En arquitectura usa exclusivamente flechas continuas con el significado «usa». Esta regla también se aplica a las conexiones resueltas por inyección o implementación de puertos. Reserva la notación UML diferenciada para el diagrama de clases. No inventes relaciones para completar la cadena.

@@ -1,4 +1,4 @@
-import type { FieldError } from '../../../common/domain/domain-error.js';
+import type { FieldProblem as FieldError } from '../../../common/application/request-problems.js';
 import { ContractSchemaValidator } from '../../../common/infrastructure/contract-schema-validator.js';
 import type { ISpendSchemaChecker } from '../application/spend-schema-checker.js';
 

@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ForbiddenError } from '../../../common/domain/domain-error.js';
+import { AccessPolicy } from '../application/access-policy.js';
 import type { Role } from '../application/token-verifier.js';
 import type { AuthenticatedRequest } from './current-user.decorator.js';
 import { ROLES_KEY } from './roles.decorator.js';
@@ -23,7 +23,7 @@ export class RolesGuard implements CanActivate {
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
     // A public route has no user; `@Roles` on one is a mistake, and the safe answer is to deny it
-    if (user === undefined || !required.includes(user.role)) throw new ForbiddenError();
+    AccessPolicy.requireRole(user, required);
     return true;
   }
 }

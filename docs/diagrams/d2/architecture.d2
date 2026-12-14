@@ -77,6 +77,7 @@ L2: "Adaptadores" {
 }
 L1: "Aplicación" {
   style: { fill: "#ECF9F5"; stroke: "#00675F" }
+  AccessPolicy: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#00675F"; border-radius: 8; font-size: 18; font-color: "#00675F"}}
   CacheAspect: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#00675F"; border-radius: 8; font-size: 18; font-color: "#00675F"}}
   CheckHealthUseCase: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#00675F"; border-radius: 8; font-size: 18; font-color: "#00675F"}}
   GetAdminLogsUseCase: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#00675F"; border-radius: 8; font-size: 18; font-color: "#00675F"}}
@@ -173,6 +174,8 @@ L0: "Dominio" {
   ValidationError: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#1E3A5F"; border-radius: 8; font-size: 18; font-color: "#1E3A5F"}}
   Wallet: {width: 344; height: 44; style: {fill: "#FFFFFF"; stroke: "#1E3A5F"; border-radius: 8; font-size: 18; font-color: "#1E3A5F"}}
 }
+L1.AccessPolicy -> L0.ForbiddenError: "usa"
+L1.AccessPolicy -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
 L2.AdminController -> L1.GetAdminOverviewUseCase: "usa"
 L2.AdminController -> L1.GetAdminLogsUseCase: "usa"
 L2.AdminController -> L1.SearchAdminUsersUseCase: "usa"
@@ -227,7 +230,6 @@ L3.AppModule -> L3.AdminModule: "usa" { style.opacity: 0.35 }
 L3.AppModule -> L2.AppThrottlerGuard: "usa"
 L3.AppModule -> L2.JwtAuthGuard: "usa" { style.opacity: 0.35 }
 L3.AppModule -> L2.RolesGuard: "usa" { style.opacity: 0.35 }
-L2.AppThrottlerGuard -> L0.TooManyRequestsError: "usa" { style.opacity: 0.35 }
 L2.Argon2PasswordHasher -> L1.IPasswordHasher: "usa"
 L3.AspectsModule -> L2.SystemClock: "usa"
 L3.AspectsModule -> L2.InMemoryLogBuffer: "usa"
@@ -260,14 +262,11 @@ L1.CheckHealthUseCase -> L0.ServiceUnavailableError: "usa"
 L3.ConfigModule -> L3.ConfigError: "usa"
 L3.configureApp -> L1.ILogBufferWriter: "usa" { style.opacity: 0.35 }
 L3.configureApp -> L2.GlobalExceptionFilter: "usa"
-L3.configureApp -> L0.ValidationError: "usa" { style.opacity: 0.35 }
 L3.configureApp -> L2.RequestContextInterceptor: "usa"
 L0.ConflictError -> L0.DomainError: "usa"
 L0.EndlessRanking -> L0.CriteriaRanking: "usa"
 L2.FileBundledLevelSource -> L1.IBundledLevelSource: "usa"
-L2.FileBundledLevelSource -> L0.InvalidLevelError: "usa" { style.opacity: 0.35 }
 L2.FileEconomySource -> L1.IEconomyFileReader: "usa"
-L2.FileEconomySource -> L0.MalformedFileError: "usa" { style.opacity: 0.35 }
 L0.FitLevelRanking -> L0.CriteriaRanking: "usa"
 L0.ForbiddenError -> L0.DomainError: "usa"
 L1.GetAdminLogsUseCase -> L1.ILogBufferReader: "usa" { style.opacity: 0.35 }
@@ -289,11 +288,6 @@ L1.GetProgressUseCase -> L1.IProgressRepository: "usa" { style.opacity: 0.35 }
 L1.GetWalletUseCase -> L1.ISpendHistory: "usa" { style.opacity: 0.35 }
 L1.GetWalletUseCase -> L1.WalletCalculator: "usa"
 L2.GlobalExceptionFilter -> L1.ILogBufferWriter: "usa" { style.opacity: 0.35 }
-L2.GlobalExceptionFilter -> L0.DomainError: "usa" { style.opacity: 0.35 }
-L2.GlobalExceptionFilter -> L0.ValidationError: "usa" { style.opacity: 0.35 }
-L2.GlobalExceptionFilter -> L0.InvalidLevelError: "usa" { style.opacity: 0.35 }
-L2.GlobalExceptionFilter -> L0.TooManyRequestsError: "usa" { style.opacity: 0.35 }
-L2.GlobalExceptionFilter -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
 L2.HealthController -> L1.CheckHealthUseCase: "usa"
 L3.HealthModule -> L2.HealthController: "usa"
 L3.HealthModule -> L2.PrismaHealthProbe: "usa"
@@ -312,10 +306,9 @@ L1.IProgressRepository -> L0.GameProgress: "usa"
 L1.ISpendHistory -> L0.SpendEntry: "usa" { style.opacity: 0.35 }
 L1.IUserRepository -> L0.User: "usa"
 L2.JwtAuthGuard -> L1.ITokenVerifier: "usa"
-L2.JwtAuthGuard -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
+L2.JwtAuthGuard -> L1.AccessPolicy: "usa" { style.opacity: 0.35 }
 L2.JwtTokenIssuer -> L1.ITokenIssuer: "usa"
 L2.JwtTokenVerifier -> L1.ITokenVerifier: "usa"
-L2.JwtTokenVerifier -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
 L2.LeaderboardController -> L1.GetLeaderboardUseCase: "usa"
 L2.LeaderboardController -> L2.LeaderboardParams: "usa"
 L2.LeaderboardController -> L2.LeaderboardQueryDto: "usa"
@@ -420,12 +413,8 @@ L2.PrismaSpendHistory -> L3.PrismaService: "usa" { style.opacity: 0.35 }
 L2.PrismaSpendHistory -> L0.SpendEntry: "usa" { style.opacity: 0.35 }
 L2.PrismaSpendTransactionRunner -> L1.ISpendTransactionRunner: "usa"
 L2.PrismaSpendTransactionRunner -> L3.PrismaService: "usa" { style.opacity: 0.35 }
-L2.PrismaSpendTransactionRunner -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
-L2.PrismaSpendTransactionRunner -> L0.SpendEntry: "usa" { style.opacity: 0.35 }
 L2.PrismaTransactionRunner -> L1.ITransactionRunner: "usa"
 L2.PrismaTransactionRunner -> L3.PrismaService: "usa" { style.opacity: 0.35 }
-L2.PrismaTransactionRunner -> L0.GameProgress: "usa" { style.opacity: 0.35 }
-L2.PrismaTransactionRunner -> L0.UnauthorizedError: "usa" { style.opacity: 0.35 }
 L2.PrismaUserRepository -> L1.IUserRepository: "usa"
 L2.PrismaUserRepository -> L3.PrismaService: "usa" { style.opacity: 0.35 }
 L2.PrismaUserRepository -> L0.User: "usa" { style.opacity: 0.35 }
@@ -434,7 +423,6 @@ L0.ProgressConsolidator -> L0.ProgressVariantRegistry: "usa" { style.opacity: 0.
 L0.ProgressConsolidator -> L0.GameProgress: "usa" { style.opacity: 0.35 }
 L2.ProgressController -> L1.GetProgressUseCase: "usa"
 L2.ProgressController -> L1.SyncProgressUseCase: "usa"
-L2.ProgressController -> L0.GameProgress: "usa" { style.opacity: 0.35 }
 L2.ProgressController -> L2.SyncProgressParams: "usa"
 L3.ProgressModule -> L3.LevelsModule: "usa" { style.opacity: 0.35 }
 L3.ProgressModule -> L2.ProgressController: "usa"
@@ -476,10 +464,9 @@ L1.RegisterUserUseCase -> L1.IPasswordHasher: "usa" { style.opacity: 0.35 }
 L1.RegisterUserUseCase -> L1.ITokenIssuer: "usa" { style.opacity: 0.35 }
 L1.RegisterUserUseCase -> L0.PasswordPolicy: "usa"
 L1.RegisterUserUseCase -> L0.ValidationError: "usa" { style.opacity: 0.35 }
-L2.RolesGuard -> L0.ForbiddenError: "usa"
+L2.RolesGuard -> L1.AccessPolicy: "usa"
 L1.SearchAdminUsersUseCase -> L1.IAdminUserReader: "usa" { style.opacity: 0.35 }
 L1.SearchAdminUsersUseCase -> L0.Pagination: "usa" { style.opacity: 0.35 }
-L2.SeedConsoleAdapter -> L0.InvalidLevelError: "usa" { style.opacity: 0.35 }
 L3.SeedModule -> L3.ConfigModule: "usa" { style.opacity: 0.35 }
 L3.SeedModule -> L3.AspectsModule: "usa" { style.opacity: 0.35 }
 L3.SeedModule -> L3.PrismaModule: "usa"

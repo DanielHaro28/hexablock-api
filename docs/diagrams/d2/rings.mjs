@@ -21,8 +21,8 @@ const width = 344;
 const height = 44;
 const navy = '#152C47';
 
-export function renderArchitecture(classes, checker, layers) {
-  const links = dependencies(classes, checker);
+export function renderArchitecture(classes, checker, layers, boundaries) {
+  const links = dependencies(classes, checker, { boundaries });
   const byName = new Map(classes.map((c) => [c.name, c]));
   const ref = (name) => 'L' + byName.get(name).layer + '.' + name;
   const ports = classes.filter((c) => c.layer === 1 && c.kind === 'interface').map((c) => c.name);
@@ -105,6 +105,7 @@ export function renderArchitecture(classes, checker, layers) {
       if (n.name === 'AdminPaginationQueryDto') return -10;
       return 0;
     }
+    if (name === 'AccessPolicy') return 500;
     if (name === 'ContractSchemaValidator') return 600;
     if (name === 'AjvProgressSchemaChecker') return -1;
     if (name === 'JwtAuthGuard')
@@ -364,7 +365,8 @@ export function renderArchitecture(classes, checker, layers) {
   connect('PrismaModule', 'PrismaService');
   connect('SeedModule', 'PrismaModule', -22);
   connect('AspectsModule', 'UseCaseAspects');
-  connect('RolesGuard', 'ForbiddenError', 0, 0, 0, [-1560, -318, -310]);
+  connect('RolesGuard', 'AccessPolicy');
+  connect('AccessPolicy', 'ForbiddenError', 0, 0, 0, [-658, -318, -310]);
   connect('AjvProgressSchemaChecker', 'ContractSchemaValidator', 0, -12, 0, [1600]);
   connect('AppModule', 'AspectsModule');
   connect('AppModule', 'PrismaModule', 62, -13);

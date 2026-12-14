@@ -1,3 +1,4 @@
+import { domainAdapters } from '../../../tools/adapter-boundaries.js';
 import { gzipSync } from 'node:zlib';
 import { dependencies } from './dependencies.mjs';
 import { renderArchitecture } from './rings.mjs';
@@ -86,12 +87,26 @@ for (const file of program.getSourceFiles()) {
       name +
       generic(n) +
       (bases.length ? '\n' + bases.join(', ') : '');
-    items.push({ declaration: n, layer, group, name, kind, label, fields, bases });
+    items.push({ path, declaration: n, layer, group, name, kind, label, fields, bases });
   }
   for (const n of file.statements) {
     // The application pipeline is registered by a function, outside AppModule.
     if (path === 'app.setup.ts' && ts.isFunctionDeclaration(n) && n.name.text === 'configureApp')
       add(n, 'function', [n]);
+    // Expose the actual boundary so its consumers do not inherit its dependencies.
+    if (
+      domainAdapters.includes(path) &&
+      ts.isFunctionDeclaration(n) &&
+      flags(n) & F.Export &&
+      n.name.text !== 'readHistory'
+    )
+      add(n, 'function', [n]);
+    if (
+      layer === 1 &&
+      ts.isTypeAliasDeclaration(n) &&
+      ['SyncProgressOutput', 'FieldProblem'].includes(n.name.text)
+    )
+      add(n, 'type', [n]);
     if (ts.isClassDeclaration(n)) add(n, flags(n) & F.Abstract ? 'abstract' : '', n.members);
     if (ts.isInterfaceDeclaration(n)) add(n, 'interface', n.members);
     if (ts.isVariableStatement(n))
@@ -210,6 +225,7 @@ const graph = renderArchitecture(
       x.kind === 'abstract' ||
       (x.layer === 1 && /^I[A-Z]/.test(x.name)) ||
       [
+        'AccessPolicy',
         'Pagination',
         'configureApp',
         'PasswordPolicy',
@@ -220,6 +236,7 @@ const graph = renderArchitecture(
   ),
   checker,
   layers,
+  items,
 );
 console.log(
   items.length,
@@ -229,7 +246,14 @@ console.log(
 );
 
 // Browsers otherwise use the fallback 300 × 150 size for embedded SVGs.
-const detail = readFileSync('classes.svg', 'utf8');
+// Share repeated D2 member styles to keep the standalone SVG below 1 MiB.
+const detail = readFileSync('classes.svg', 'utf8')
+  .replaceAll('style="text-anchor:start;font-size:20px"', 'data-member="left"')
+  .replaceAll('style="text-anchor:end;font-size:20px"', 'data-member="right"')
+  .replace(
+    '</svg>',
+    '<style>text[data-member]{font-size:20px;text-anchor:start}text[data-member="right"]{text-anchor:end}</style></svg>',
+  );
 const [, w, h] = detail.match(/viewBox="0 0 (\d+) (\d+)"/);
 writeFileSync('classes.svg', detail.replace('<svg ', `<svg width="${w}" height="${h}" `));
 const diagrams = ['architecture', 'classes'].map((name) => {
