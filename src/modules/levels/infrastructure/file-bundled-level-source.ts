@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { InvalidLevelError } from '../../../common/domain/domain-error.js';
+import { BundledLevelProblems } from '../application/bundled-level-source.js';
 import type { BundledLevelFile, IBundledLevelSource } from '../application/bundled-level-source.js';
 
 /**
@@ -26,7 +26,7 @@ export class FileBundledLevelSource implements IBundledLevelSource {
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new InvalidLevelError([{ pointer: `${path}#`, code: 'invalid-json' }]);
+      throw BundledLevelProblems.invalidJson(path);
     }
   }
 }

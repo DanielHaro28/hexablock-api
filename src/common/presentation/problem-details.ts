@@ -1,4 +1,4 @@
-import type { FieldError, ProblemCode } from '../domain/domain-error.js';
+import type { FieldProblem as FieldError, ProblemCode } from '../application/request-problems.js';
 
 /**
  * Problem Details (RFC 9457) as the API sends them (D-51, `problem.schema.json`). `title` and `detail` are fixed

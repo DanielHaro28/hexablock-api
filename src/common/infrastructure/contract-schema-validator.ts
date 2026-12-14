@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import type { ErrorObject, ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
-import type { FieldError } from '../domain/domain-error.js';
+import type { FieldProblem as FieldError } from '../application/request-problems.js';
 import { jsonPointer } from '../application/json-pointer.js';
 import { CONTRACT_DIR } from '../openapi/openapi-document.js';
 

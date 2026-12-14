@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { UseCase } from '../../../common/application/use-case.js';
-import { InvalidLevelError } from '../../../common/domain/domain-error.js';
+import { BundledLevelProblems } from '../application/bundled-level-source.js';
 import type { PublishSummary } from '../application/publish-bundled-levels.use-case.js';
 
 /** Console output sink for `SeedConsoleAdapter`. */
@@ -27,8 +27,8 @@ export class SeedConsoleAdapter {
       );
     } catch (error: unknown) {
       // The pointers name the file and the field of each problem; they carry no data of users or secrets.
-      if (error instanceof InvalidLevelError) {
-        for (const { pointer, code } of error.errors) this.output.error(`${code} at ${pointer}`);
+      for (const { pointer, code } of BundledLevelProblems.issues(error)) {
+        this.output.error(`${code} at ${pointer}`);
       }
       this.output.error(error instanceof Error ? error.message : 'Seed failed');
       throw error;

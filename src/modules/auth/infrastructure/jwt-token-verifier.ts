@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UnauthorizedError } from '../../../common/domain/domain-error.js';
-import type { Role } from '../../users/domain/user.js';
-import type { AuthenticatedUser, ITokenVerifier } from '../application/token-verifier.js';
+import { RequestProblems } from '../../../common/application/request-problems.js';
+import type { AuthenticatedUser, ITokenVerifier, Role } from '../application/token-verifier.js';
 
 const ROLES: readonly string[] = ['USER', 'ADMIN'] satisfies Role[];
 
@@ -22,7 +21,7 @@ export class JwtTokenVerifier implements ITokenVerifier {
         algorithms: ['HS256'],
       });
     } catch {
-      throw new UnauthorizedError(true);
+      throw RequestProblems.unauthorized(true);
     }
 
     const { sub, role } = payload;
@@ -32,7 +31,7 @@ export class JwtTokenVerifier implements ITokenVerifier {
       typeof role !== 'string' ||
       !ROLES.includes(role)
     ) {
-      throw new UnauthorizedError(true);
+      throw RequestProblems.unauthorized(true);
     }
     return { userId: sub, role: role as Role };
   }

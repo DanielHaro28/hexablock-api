@@ -93,10 +93,10 @@ describe('ARQ-01-API §8 · ESLint Clean Architecture boundaries (negative tests
     );
 
     // Assert
-    expect(errors.some((error) => error.includes('no-restricted-imports'))).toBe(true);
+    expect(errors.some((error) => error.includes('Only reviewed mappers'))).toBe(true);
   });
 
-  it('should_allow_shared_domain_errors_when_imported_in_presentation', async () => {
+  it('should_reject_shared_domain_errors_when_imported_in_presentation', async () => {
     // Arrange
     const code =
       "import { ForbiddenError } from '../../../common/domain/domain-error.js';\nexport const err = new ForbiddenError();\n";
@@ -108,7 +108,26 @@ describe('ARQ-01-API §8 · ESLint Clean Architecture boundaries (negative tests
     );
 
     // Assert
-    expect(errors.some((error) => error.includes('no-restricted-imports'))).toBe(false);
+    expect(errors.some((error) => error.includes('Only reviewed mappers'))).toBe(true);
+  });
+
+  it.each([
+    ['src/common/presentation/app-throttler-guard.ts', true],
+    ['src/common/infrastructure/contract-schema-validator.ts', true],
+    ['src/modules/auth/infrastructure/jwt-token-verifier.ts', true],
+    ['src/modules/progress/infrastructure/prisma-transaction-runner.ts', true],
+    ['src/common/presentation/exception-mapper.ts', false],
+    ['src/modules/users/infrastructure/prisma-user-repository.ts', false],
+  ] as const)('should_enforce_adapter_boundary_for_%s', async (file, blocked) => {
+    // Arrange
+    const path = file.startsWith('src/common/') ? '../domain' : '../../../common/domain';
+    const code = `import type { FieldError } from '${path}/domain-error.js'; export type Issue = FieldError;`;
+
+    // Act
+    const errors = await lintErrorsFor(file, code);
+
+    // Assert
+    expect(errors.some((error) => error.includes('Only reviewed mappers'))).toBe(blocked);
   });
 
   it('should_reject_repository_port_and_token_when_injected_in_presentation', async () => {

@@ -1,6 +1,9 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { ValidationError as ClassValidatorError } from 'class-validator';
-import { type FieldError, ValidationError } from '../domain/domain-error.js';
+import {
+  type FieldProblem as FieldError,
+  RequestProblems,
+} from '../application/request-problems.js';
 import { escapeJsonPointerToken } from '../application/json-pointer.js';
 import { MAX_FIELD_ERRORS } from './problem-details.js';
 
@@ -54,6 +57,6 @@ export function createValidationPipe(): ValidationPipe {
     transform: true,
     // The error objects do not keep the target or the submitted value.
     validationError: { target: false, value: false },
-    exceptionFactory: (errors) => new ValidationError(toFieldErrors(errors)),
+    exceptionFactory: (errors) => RequestProblems.invalidFields(toFieldErrors(errors)),
   });
 }

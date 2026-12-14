@@ -1,5 +1,6 @@
 // Resolve local declarations, including type-only imports. A controller's
 // UseCase<I,O> constructor type alone cannot identify the bound use case.
+import { domainAdapters } from '../../../tools/adapter-boundaries.js';
 import ts from 'typescript';
 
 // TypeScript has no ownership modifier. Restrict diamonds to reviewed
@@ -19,7 +20,12 @@ const ownership = new Map([
   ['AjvSpendSchemaChecker>ContractSchemaValidator', 'composición'],
 ]);
 
-export function dependencies(items, checker, { complete = false } = {}) {
+export function dependencies(items, checker, { complete = false, boundaries = [] } = {}) {
+  const stops = new Set(
+    boundaries
+      .filter((item) => item.kind === 'type' || item.kind === 'function' || item.kind === 'object')
+      .map((item) => item.declaration),
+  );
   const byDeclaration = new Map(items.map((item) => [item.declaration, item]));
   function resolve(id) {
     let symbol = checker.getSymbolAtLocation(id);
@@ -72,7 +78,7 @@ export function dependencies(items, checker, { complete = false } = {}) {
       seen.add(decl);
       const dest = byDeclaration.get(decl);
       if (dest) out.set(dest, id === node ? null : node.text);
-      else if (!programExternal(decl)) {
+      else if (!stops.has(decl) && !programExternal(decl)) {
         if (ts.isTypeAliasDeclaration(decl)) walk(decl.type, visit);
         if (ts.isFunctionDeclaration(decl) && ts.isSourceFile(decl.parent)) walk(decl, visit);
         if (
@@ -100,6 +106,8 @@ export function dependencies(items, checker, { complete = false } = {}) {
   }
   function add(a, b, rel) {
     if (a === b) return;
+    if (a.layer === 2 && b.layer === 0 && !domainAdapters.includes(a.path))
+      throw Error('Invalid adapter → domain dependency: ' + a.name + ' → ' + b.name);
     const key = a.name + '>' + b.name;
     const kind = complete ? (ownership.get(key) ?? (rel === 'usa' ? 'asociación' : rel)) : rel;
     result.set(key, [a.name, b.name, kind]);
