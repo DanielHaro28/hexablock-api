@@ -137,4 +137,31 @@ describe('ARQ-01-API §8 · ESLint Clean Architecture boundaries (negative tests
       errors.filter((error) => error.includes('no-restricted-imports')).length,
     ).toBeGreaterThanOrEqual(2);
   });
+
+  it('should_reject_level_catalog_port_and_token_when_injected_in_presentation', async () => {
+    // Arrange
+    const code = [
+      "import { Inject } from '@nestjs/common';",
+      "import { LEVEL_CATALOG } from '../levels.tokens.js';",
+      "import type { ILevelCatalog } from '../application/level-catalog.js';",
+      'export class SyntheticController {',
+      '  constructor(@Inject(LEVEL_CATALOG) private readonly catalog: ILevelCatalog) {}',
+      '  read(id: string) {',
+      '    return this.catalog.findByIds([id]);',
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+
+    // Act
+    const errors = await lintErrorsFor(
+      'src/modules/levels/presentation/levels.controller.ts',
+      code,
+    );
+
+    // Assert
+    expect(
+      errors.filter((error) => error.includes('no-restricted-imports')).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -132,16 +132,20 @@ const presentationRule = restrict([
   {
     group: [
       '**/*-repository*',
+      '**/level-catalog*',
       '**/best-attempt-reader*',
       '**/spend-history*',
       '**/*transaction-runner*',
+      '**/health-probe*',
+      '**/economy-source*',
     ],
     message:
       'presentation/ cannot import repository or persistence ports: go through a use case (ARQ-01-API §2).',
   },
   {
     group: ['**/*.tokens.js', '**/*.tokens'],
-    importNamePattern: '(REPOSITORY|BEST_ATTEMPT_READER|SPEND_HISTORY|TRANSACTION_RUNNER)$',
+    importNamePattern:
+      '(REPOSITORY|LEVEL_CATALOG|BEST_ATTEMPT_READER|SPEND_HISTORY|TRANSACTION_RUNNER|HEALTH_PROBE|ECONOMY_SOURCE)$',
     message:
       'presentation/ cannot inject repository or persistence tokens: go through a use case (ARQ-01-API §2).',
   },
