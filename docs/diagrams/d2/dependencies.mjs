@@ -59,10 +59,11 @@ export function dependencies(items, checker, { complete = false } = {}) {
     });
   }
   // A type alias can stand for a union of several local declarations.
-  // Follow aliases without following arbitrary function bodies or imports.
+  // Traverse module-level helpers and constants referenced by the caller.
+  // Stop at the next modeled declaration and skip library and generated code.
   const result = new Map();
   function referenced(node) {
-    const out = new Set(),
+    const out = new Map(),
       seen = new Set();
     function visit(id) {
       if (!ts.isIdentifier(id)) return;
@@ -70,9 +71,18 @@ export function dependencies(items, checker, { complete = false } = {}) {
       if (!decl || seen.has(decl)) return;
       seen.add(decl);
       const dest = byDeclaration.get(decl);
-      if (dest) out.add(dest);
-      else if (complete && ts.isTypeAliasDeclaration(decl) && !programExternal(decl))
-        walk(decl.type, visit);
+      if (dest) out.set(dest, id === node ? null : node.text);
+      else if (!programExternal(decl)) {
+        if (ts.isTypeAliasDeclaration(decl)) walk(decl.type, visit);
+        if (ts.isFunctionDeclaration(decl) && ts.isSourceFile(decl.parent)) walk(decl, visit);
+        if (
+          ts.isVariableDeclaration(decl) &&
+          ts.isVariableDeclarationList(decl.parent) &&
+          ts.isVariableStatement(decl.parent.parent) &&
+          ts.isSourceFile(decl.parent.parent.parent)
+        )
+          walk(decl, visit);
+      }
     }
     visit(node);
     return out;
@@ -107,15 +117,11 @@ export function dependencies(items, checker, { complete = false } = {}) {
         if (useCase) refs.set(useCase, 'inyecta ' + token.getText());
       }
       if (!ts.isIdentifier(n)) return;
-      for (const dest of referenced(n)) {
-        if (item === dest || refs.has(dest)) continue;
-        if (
-          complete ||
-          (item.layer === 3 && dest.layer === 2) ||
-          (item.layer === 2 && (dest.layer === 1 || dest.name === 'PrismaService')) ||
-          (item.layer === 1 && dest.layer <= 1)
-        )
-          refs.set(dest, relation(item, dest));
+      for (const [dest, via] of referenced(n)) {
+        if (item === dest) continue;
+        // A direct reference takes priority if a helper also mentions this type.
+        if (refs.has(dest) && (via || !refs.get(dest).startsWith('vía '))) continue;
+        refs.set(dest, complete && via ? 'vía ' + via : relation(item, dest));
       }
     });
     for (const [target, relation] of refs) add(item, target, relation);

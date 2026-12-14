@@ -146,7 +146,9 @@ The extractor checks the ownership annotations in `dependencies.mjs` against act
 
 A **gray box** points to a definition in another layer or module. It shows the target name, layer and module. In the viewer, select a class to highlight all of its connections. Click a gray box to inspect the full declaration and use **Volver** to return. For example, start at `ProgressController`, follow `SyncProgressUseCase` and then open `ProgressConsolidator`.
 
-The diagram follows local type aliases to the declarations they reference. Standalone functions, aliases themselves and generated Prisma client types have no separate boxes. The diagram describes static references, so repeated uses of one target from the same source share a single arrow.
+When a declaration has only incoming references from other blocks, its block also shows the callers in gray. Both views preserve the direction of the same relationship. The sidebar counts each source and target pair once.
+
+The extractor follows local type aliases, helper functions and constants to the next modeled declaration. The class sidebar labels indirect references with `vía`. The `configureApp` function has its own box because it registers global middleware, filters and interceptors outside the NestJS modules. Generated Prisma types are excluded. Regeneration checks for declarations without a visible connection in either diagram.
 
 After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. Update external connections in `rings.mjs` when deployment changes.
 

@@ -200,7 +200,8 @@
       const id = atob(path.parentElement.getAttribute('class'));
       const pair = id.match(/\((\w+) (?:&lt;)?-&gt; (\w+)\)/);
       if (!pair) continue;
-      const [, from, idTo] = pair;
+      const [, idFrom, idTo] = pair;
+      const from = idFrom.startsWith('ref_') ? idFrom.slice(4, -idTo.length - 1) : idFrom;
       const to = idTo.replace('ref_' + from + '_', '');
       paths.push({ from, to, path });
     }

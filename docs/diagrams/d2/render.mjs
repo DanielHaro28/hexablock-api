@@ -88,6 +88,9 @@ for (const file of program.getSourceFiles()) {
     items.push({ declaration: n, layer, group, name, kind, label, fields, bases });
   }
   for (const n of file.statements) {
+    // The application pipeline is registered by a function, outside AppModule.
+    if (path === 'app.setup.ts' && ts.isFunctionDeclaration(n) && n.name.text === 'configureApp')
+      add(n, 'function', [n]);
     if (ts.isClassDeclaration(n)) add(n, flags(n) & F.Abstract ? 'abstract' : '', n.members);
     if (ts.isInterfaceDeclaration(n)) add(n, 'interface', n.members);
     if (ts.isVariableStatement(n))
@@ -103,6 +106,16 @@ const classGraph = dependencies(items, checker, { complete: true });
 const byName = new Map(items.map((item) => [item.name, item]));
 if (byName.size !== items.length) throw Error('Duplicate type names need qualified diagram IDs');
 const header = '# Generado con render.mjs\nvars: { d2-config: { layout-engine: elk; pad: 24 } }\n';
+// A remote-only consumer would otherwise leave its target's definition
+// looking disconnected. Show the incoming reference at both ends.
+const connected = new Set();
+for (const [from, to] of classGraph) {
+  connected.add(from);
+  const a = byName.get(from),
+    b = byName.get(to);
+  if (a.layer === b.layer && a.group === b.group) connected.add(to);
+}
+const incoming = new Set();
 function layerBox(i, selected) {
   const groups = [...new Set(selected.map((x) => x.group))].sort();
   const [title, color, fill] = layers[i];
@@ -136,16 +149,20 @@ function layerBox(i, selected) {
         '    }',
       );
       for (const [from, to, kind] of classGraph) {
-        if (from !== x.name) continue;
-        const dest = byName.get(to);
+        const mirror = x.name === to && !connected.has(to);
+        if (!mirror && from !== x.name) continue;
+        if (mirror) incoming.add(to);
+        const dest = byName.get(mirror ? from : to);
         const local = dest.layer === i && dest.group === group;
         // A local copy of each remote endpoint avoids routes across module borders.
-        const endpoint = local ? to : 'ref_' + from + '_' + to;
+        const proxy = 'ref_' + from + '_' + to;
+        const start = mirror ? proxy : from;
+        const endpoint = local || mirror ? to : proxy;
         if (!local) {
-          const label = to + '\n' + layers[dest.layer][0] + ' · ' + dest.group;
+          const label = dest.name + '\n' + layers[dest.layer][0] + ' · ' + dest.group;
           lines.push(
             '    ' +
-              endpoint +
+              proxy +
               ': ' +
               q(label) +
               ' { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }',
@@ -154,7 +171,7 @@ function layerBox(i, selected) {
         if (kind === 'agregación' || kind === 'composición') {
           const filled = kind === 'composición';
           edges.push(
-            `    ${from} <-> ${endpoint} { source-arrowhead: { shape: diamond; style.filled: ${filled} }; target-arrowhead.shape: none }`,
+            `    ${start} <-> ${endpoint} { source-arrowhead: { shape: diamond; style.filled: ${filled} }; target-arrowhead.shape: none }`,
           );
           continue;
         }
@@ -165,7 +182,7 @@ function layerBox(i, selected) {
             : 'target-arrowhead.shape: arrow; style.stroke: "' +
               (kind.startsWith('inyecta') ? '#02796E' : local ? '#365776' : '#758396') +
               '"';
-        edges.push('    ' + from + ' -> ' + endpoint + ' { ' + style + ' }');
+        edges.push('    ' + start + ' -> ' + endpoint + ' { ' + style + ' }');
       }
     }
     lines.push(...edges, '  }');
@@ -179,6 +196,10 @@ for (const i of layers.keys())
     i,
     items.filter((x) => x.layer === i),
   );
+for (const { name } of items) {
+  if (!connected.has(name) && !incoming.has(name))
+    throw Error('Review unconnected declaration: ' + name);
+}
 writeFileSync('classes.d2', source);
 execFileSync('d2', ['classes.d2', 'classes.svg'], { stdio: 'inherit' });
 const graph = renderArchitecture(
@@ -187,7 +208,7 @@ const graph = renderArchitecture(
       !x.kind ||
       x.kind === 'abstract' ||
       (x.layer === 1 && /^I[A-Z]/.test(x.name)) ||
-      ['PasswordPolicy', 'User', 'GameProgress', 'SpendEntry'].includes(x.name),
+      ['configureApp', 'PasswordPolicy', 'User', 'GameProgress', 'SpendEntry'].includes(x.name),
   ),
   checker,
   layers,

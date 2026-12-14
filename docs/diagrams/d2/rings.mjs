@@ -44,7 +44,7 @@ export function renderArchitecture(classes, checker, layers) {
     source.push(`L${i}: "${name}" {\n  style: { fill: "${fill}"; stroke: "${color}" }`);
     for (const item of classes.filter((x) => x.layer === i)) {
       source.push(
-        `  ${item.name}: {width: ${width}; height: ${height}; style: {fill: "${ports.includes(item.name) ? '#C9F2E7' : '#FFFFFF'}"; stroke: "${color}"; border-radius: 8; font-size: 18; font-color: "${color}"}}`,
+        `  ${item.name}: ${item.kind === 'function' ? '"' + item.name + '()" ' : ''}{width: ${width}; height: ${height}; style: {fill: "${ports.includes(item.name) ? '#C9F2E7' : '#FFFFFF'}"; stroke: "${color}"; border-radius: 8; font-size: 18; font-color: "${color}"}}`,
       );
     }
     source.push('}');
@@ -52,11 +52,13 @@ export function renderArchitecture(classes, checker, layers) {
   // Align adapters and ports in the same order. Vertical stacks have
   // mirrored ports so their paths can nest without crossing.
   const order = [
+    'ListLevelsQuery',
     'LevelsController',
     'ListLevelsUseCase',
     'UpsertLevelUseCase',
     'LevelValidator',
     'LevelVariantRegistry',
+    'SyncProgressParams',
     'ProgressController',
     'GetProgressUseCase',
     'SyncProgressUseCase',
@@ -64,18 +66,23 @@ export function renderArchitecture(classes, checker, layers) {
     'PlausibilityPolicy',
     'ProgressVariantRegistry',
     'GameProgress',
+    'LoginDto',
     'AuthController',
+    'RegisterDto',
     'LoginUseCase',
     'RegisterUserUseCase',
     'HealthController',
     'CheckHealthUseCase',
+    'LeaderboardParams',
     'LeaderboardController',
+    'LeaderboardQueryDto',
     'GetLeaderboardUseCase',
     'RankingPolicyRegistry',
     'WalletCalculator',
     'GetWalletUseCase',
     'RecordSpendsUseCase',
     'WalletController',
+    'UseCaseAspects',
     'AspectsModule',
     'LoggerMetrics',
     'NestLogger',
@@ -84,6 +91,10 @@ export function renderArchitecture(classes, checker, layers) {
   const rank = (n) => {
     const impl = links.find(([a, b, r]) => b === n.name && r === 'implementa');
     const name = impl ? impl[0] : n.name;
+    if (name === 'ContractSchemaValidator') return 600;
+    if (name === 'AjvProgressSchemaChecker') return -1;
+    if (name === 'JwtAuthGuard')
+      return order.length + classes.findIndex((c) => c.name === 'JwtTokenVerifier') - 0.5;
     if (name === 'FileBundledLevelSource') return 500;
     if (name === 'SeedConsoleAdapter' || name === 'PublishBundledLevelsUseCase') return 490;
     let index = order.indexOf(name);
@@ -135,7 +146,7 @@ export function renderArchitecture(classes, checker, layers) {
   }
   const boxByName = new Map(boxes.map((b) => [b.node.name, b]));
   const visible = new Set();
-  function connect(a, b, side = 0, outlet = 0) {
+  function connect(a, b, side = 0, outlet = 0, inlet = -9, detour) {
     const edge = links.find(([u, v]) => a === u && b === v);
     if (!edge) throw Error('No source dependency: ' + a + ' -> ' + b);
     visible.add(edge);
@@ -146,7 +157,15 @@ export function renderArchitecture(classes, checker, layers) {
     const left = start.x + (direction * width) / 2;
     const right = end.x - ((dx || -direction) * width) / 2;
     let path;
-    if (!dx && !side && Math.abs(start.cy - end.cy) === 58) {
+    if (detour) {
+      const [lane, via, exit] = detour;
+      const edgeX = start.x + (Math.sign(lane - start.x) * width) / 2;
+      const exitX = end.x + (Math.sign((exit ?? lane) - end.x) * width) / 2;
+      path =
+        `M${edgeX} ${start.cy + outlet} H${lane}` +
+        (exit ? ` V${via} H${exit}` : '') +
+        ` V${end.cy} H${exitX}`;
+    } else if (!dx && !side && Math.abs(start.cy - end.cy) === 58) {
       const sign = Math.sign(end.cy - start.cy);
       path = `M${start.x} ${start.cy + (sign * height) / 2} V${end.cy - (sign * height) / 2}`;
     } else if (dx) {
@@ -163,7 +182,16 @@ export function renderArchitecture(classes, checker, layers) {
       const slot = siblings.indexOf(end) - (siblings.length - 1) / 2;
       const y = start.cy + slot * Math.min(14, 34 / siblings.length);
       const target =
-        end.cy + (b === 'LevelVariantRegistry' ? (a === 'LevelValidator' ? 11 : -11) : 0);
+        end.cy +
+        (b === 'LevelVariantRegistry'
+          ? a === 'LevelValidator'
+            ? 11
+            : -11
+          : b === 'ITokenVerifier'
+            ? a === 'JwtAuthGuard'
+              ? -11
+              : 11
+            : 0);
       const bend = dx * Math.min(38, Math.abs(right - left) / 4);
       path = `M${left} ${y} L${left + bend} ${y} L${right - bend} ${target} L${right} ${target}`;
     } else {
@@ -178,7 +206,7 @@ export function renderArchitecture(classes, checker, layers) {
         start.cy +
         outlet +
         (a === 'WalletController' ? (b === 'GetWalletUseCase' ? 0 : -13) : (offset[a] ?? 0));
-      const target = end.cy + (b === 'WalletController' ? 14 : -9);
+      const target = end.cy + (b === 'WalletController' ? 14 : inlet);
       path = `M${left} ${y} H${lane} V${target} H${right}`;
     }
 
@@ -190,7 +218,7 @@ export function renderArchitecture(classes, checker, layers) {
     const from = byName.get(a),
       to = byName.get(b);
     if (['wallet', 'leaderboard'].includes(to.group)) continue;
-    if (rel === 'implementa' || rel.startsWith('inyecta')) connect(a, b);
+    if ((rel === 'implementa' && from.layer === 2) || rel.startsWith('inyecta')) connect(a, b);
     if (
       rel === 'registra' &&
       (from.group === to.group || a === 'AspectsModule') &&
@@ -230,6 +258,84 @@ export function renderArchitecture(classes, checker, layers) {
     connect('WalletModule', a, -150 + 25 * j, 10 - 7 * j);
     connect(a, b, 40 + 25 * j);
   });
+  // Fan out from a shared port, base class or registry on distinct lanes.
+  function fan(hub, children, side, incoming = false) {
+    const center = boxByName.get(hub).cy;
+    const sorted = children.toSorted(
+      (a, b) => Math.abs(boxByName.get(a).cy - center) - Math.abs(boxByName.get(b).cy - center),
+    );
+    sorted.forEach((name, i) => {
+      const lane = side * (28 + 21 * i);
+      const slot =
+        -Math.sign(boxByName.get(name).cy - center) *
+        (i - (children.length - 1) / 2) *
+        Math.min(12, 34 / children.length);
+      if (incoming) connect(name, hub, lane, 0, slot);
+      else connect(hub, name, lane, slot, 0);
+    });
+  }
+  connect('ConflictError', 'DomainError');
+  connect('ForbiddenError', 'DomainError');
+  fan(
+    'DomainError',
+    [
+      'ImplausibleResultError',
+      'InvalidCredentialsError',
+      'InvalidLevelError',
+      'NotFoundError',
+      'TooManyRequestsError',
+      'UnauthorizedError',
+      'ValidationError',
+    ],
+    1,
+    true,
+  );
+  fan(
+    'CriteriaRanking',
+    ['EndlessRanking', 'FitLevelRanking', 'LevelsGlobalRanking', 'SortLevelRanking'],
+    1,
+    true,
+  );
+  connect('RankingPolicyRegistry', 'LevelRankingNotAllowedError', -36, 8);
+  fan('LevelVariantRegistry', ['FitLevelVariantStrategy', 'SortLevelVariantStrategy'], 1);
+  fan(
+    'ProgressVariantRegistry',
+    ['FitVariantStrategy', 'HighScoreVariantStrategy', 'SortVariantStrategy'],
+    -1,
+  );
+  fan('Wallet', ['ShopCatalog', 'SpendEntry'], 1);
+  connect('LoadEconomyUseCase', 'MalformedFileError', 122, 11);
+  connect('InMemoryEconomySource', 'IEconomySource', -22);
+  connect('LoadEconomyUseCase', 'InMemoryEconomySource', 22, -9);
+  connect('CacheAspect', 'IClock');
+  connect('MetricsAspect', 'IMetrics', -50);
+  connect('LoggingAspect', 'Redactor', 32);
+  connect('LoggingAspect', 'ILogger', -26);
+  connect('LevelsController', 'ListLevelsQuery');
+  connect('ProgressController', 'SyncProgressParams');
+  connect('AuthController', 'LoginDto');
+  connect('AuthController', 'RegisterDto');
+  connect('LeaderboardController', 'LeaderboardParams');
+  connect('LeaderboardController', 'LeaderboardQueryDto');
+  connect('JwtAuthGuard', 'ITokenVerifier');
+  connect('AppModule', 'AppThrottlerGuard');
+  connect('configureApp', 'GlobalExceptionFilter');
+  connect('configureApp', 'RequestContextInterceptor');
+  connect('ConfigModule', 'ConfigError');
+  connect('AppModule', 'ConfigModule', 32);
+  connect('PrismaModule', 'PrismaService');
+  connect('SeedModule', 'PrismaModule', -22);
+  connect('AspectsModule', 'UseCaseAspects');
+  connect('RolesGuard', 'ForbiddenError', 0, 0, 0, [-1560, -318, -310]);
+  connect('AjvProgressSchemaChecker', 'ContractSchemaValidator', 0, -12, 0, [1600]);
+  connect('AppModule', 'AspectsModule');
+  connect('AppModule', 'PrismaModule', 62, -13);
+  connect('RankingPolicyRegistry', 'EndlessRanking', -17, 16);
+  connect('RecordSpendsUseCase', 'IEconomySource', -32, 12, 11);
+  connect('PublishBundledLevelsUseCase', 'LevelValidator', 26, 0, 12);
+  const linked = new Set([...visible].flatMap(([a, b]) => [a, b]));
+  for (const { name } of classes)
+    if (!linked.has(name)) throw Error('No visible architecture edge for ' + name);
   for (const edge of links) {
     const [a, b, rel] = edge;
     source.push(
@@ -298,7 +404,7 @@ export function renderArchitecture(classes, checker, layers) {
   const styles = raw.match(/<style[^>]*>[\s\S]*?<\/style>/g).join('');
   writeFileSync(
     'architecture.svg',
-    `<svg xmlns="http://www.w3.org/2500/svg" class="${theme}" width="5800" height="5800" viewBox="-2900 -2900 5800 5800">
+    `<svg xmlns="http://www.w3.org/2000/svg" class="${theme}" width="5800" height="5800" viewBox="-2900 -2900 5800 5800">
 ${styles}<defs><marker id="tip" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#526986"/></marker></defs>
 <rect x="-2900" y="-2900" width="5800" height="5800" fill="white"/>
 ${svg.join('\n')}
