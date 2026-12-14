@@ -12,7 +12,11 @@ import type {
 } from '../../src/modules/levels/domain/level-topologies.js';
 
 /** A change of the download with the variant and the topology the query filters by. */
-export type StoredLevelChange = LevelChange & { gameId: string; topology: string };
+export type StoredLevelChange = Omit<LevelChange, 'changeXid'> & {
+  readonly changeXid?: bigint;
+  readonly gameId: string;
+  readonly topology: string;
+};
 
 /**
  * Hand-written fake of `ILevelRepository` (D-56): it keeps the changes of the download in memory, records the
@@ -51,15 +55,22 @@ export class InMemoryLevelRepository implements ILevelRepository {
     this.queries.push(query);
     return Promise.resolve(
       this.changes
-        .filter(
-          (change) =>
-            change.gameId === query.gameId &&
-            (query.topologies as readonly string[]).includes(change.topology) &&
-            change.changeSeq > query.afterSeq,
-        )
-        .sort((a, b) => (a.changeSeq < b.changeSeq ? -1 : 1))
+        .map((change) => ({ ...change, changeXid: change.changeXid ?? 0n }))
+        .filter((change) => {
+          if (change.gameId !== query.gameId) return false;
+          if (!(query.topologies as readonly string[]).includes(change.topology)) return false;
+          if (query.after.xid === null) return change.changeSeq > query.after.seq;
+          return (
+            change.changeXid > query.after.xid ||
+            (change.changeXid === query.after.xid && change.changeSeq > query.after.seq)
+          );
+        })
+        .sort((a, b) => {
+          if (a.changeXid !== b.changeXid) return a.changeXid < b.changeXid ? -1 : 1;
+          return a.changeSeq < b.changeSeq ? -1 : 1;
+        })
         .slice(0, query.limit)
-        .map(({ changeSeq, level }) => ({ changeSeq, level })),
+        .map(({ changeXid, changeSeq, level }) => ({ changeXid, changeSeq, level })),
     );
   }
 

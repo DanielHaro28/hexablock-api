@@ -13,6 +13,7 @@ export class InMemoryTransactionRunner implements ITransactionRunner {
   readonly progress = new Map<string, GameProgress>();
   readonly bestAttempts: { userId: string; attempt: BestAttemptRecord }[] = [];
   readonly locked: { userId: string; gameId: GameId }[] = [];
+  readonly lockedLevels: string[][] = [];
   runs = 0;
 
   async run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>): Promise<T> {
@@ -21,6 +22,10 @@ export class InMemoryTransactionRunner implements ITransactionRunner {
     const bestAttempts = structuredClone(this.bestAttempts);
 
     const unit: ProgressUnitOfWork = {
+      lockLevels: (levelIds) => {
+        this.lockedLevels.push([...levelIds]);
+        return Promise.resolve();
+      },
       lockProgress: (userId, gameId) => {
         this.locked.push({ userId, gameId });
         return Promise.resolve(structuredClone(progress.get(`${userId}|${gameId}`)));
