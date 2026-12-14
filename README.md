@@ -1,46 +1,253 @@
-# hexablock-api
-HexaBlock Suite – NestJS REST API: auth, progress sync, leaderboards and levels
+# HexaBlock Suite · NestJS API
 
-## Versions
+[![CI](https://github.com/DanielHaro28/hexablock-api/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielHaro28/hexablock-api/actions/workflows/ci.yml)
+[![Deploy](https://github.com/DanielHaro28/hexablock-api/actions/workflows/deploy.yml/badge.svg)](https://github.com/DanielHaro28/hexablock-api/actions/workflows/deploy.yml)
+[![Health](https://github.com/DanielHaro28/hexablock-api/actions/workflows/health-check.yml/badge.svg)](https://github.com/DanielHaro28/hexablock-api/actions/workflows/health-check.yml)
+![Node.js](https://img.shields.io/badge/Node.js-26.13.1-339933?logo=nodedotjs)
+![NestJS](https://img.shields.io/badge/NestJS-12.6.3-E0234E?logo=nestjs)
+![Prisma](https://img.shields.io/badge/Prisma-7.10.1-2D3748?logo=prisma)
+[![Tests](https://img.shields.io/badge/tests-unit%20%C2%B7%20integration%20%C2%B7%20e2e-116267)](#running-tests)
+[![License](https://img.shields.io/badge/license-MIT-58419A)](LICENSE)
 
-Exact versions used by the team, by CI and in production (R-01). Upgrading any of them is a PR that changes this table and the files where it is pinned.
+NestJS REST API for [hexablock-app](https://github.com/DanielHaro28/hexablock-app) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. Deployed with Docker, PostgreSQL and Caddy on AWS EC2.
 
-| Tool | Version | Notes |
-|---|---|---|
-| Node.js | 26 LTS (26.13.1 when this was written) | Active LTS until 27-10-2027 (ADR-001 §2.2). T-04 pins it in `.nvmrc`, `engines` in `package.json`, the Docker image (`node:26-alpine`) and CI |
-| NestJS | 12.5.0 | `@nestjs/*` packages, pinned by `package-lock.json` (T-04) |
-| Prisma ORM | 7.10.1 (`prisma` and `@prisma/client`) | Prisma ORM 7, not 8 (D-89) |
-| PostgreSQL | 18.7 | `postgres:18.7-alpine` in `docker-compose.yml`, the CI service container and EC2 |
-| Caddy | 2.11.9 | `caddy:2.11.9-alpine` in `ops/docker-compose.yml` (HTTPS reverse proxy, ADR-001 §2.3) |
+[API overview](#api-overview) · [Getting started](#getting-started) · [Architecture](#architecture) · [Design patterns](#design-patterns) · [SOLID principles](#solid-principles) · [AOP](#aop) · [Tests](#running-tests)
 
-The app versions (Flutter, Dart) are in the README of [hexablock-app](https://github.com/DanielHaro28/hexablock-app#versions).
+## Description
+
+The server never executes game rules. Instead, it enforces plausibility bounds, runs deterministic progress consolidation that matches the Flutter app (shared examples E-COM-2 and E-COM-3), and validates level definitions structurally before publishing them. Every endpoint and error payload is governed by the single-source OpenAPI 3.1 contract ([`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml)) and Problem Details (RFC 9457).
+
+## API overview
+
+| Method | Path | Auth | Summary |
+|---|---|---|---|
+| `GET` | `/health` | Public | API and PostgreSQL availability (used by Docker and hourly monitoring) |
+| `POST` | `/v1/auth/register` | Public (5 req/min/IP) | Create an account and start a 24 h JWT session |
+| `POST` | `/v1/auth/login` | Public (5 req/min/IP) | Authenticate with constant-time 401 for unknown email or wrong password |
+| `GET` | `/v1/me/progress` | Bearer JWT | Progress across all four variants and topologies for the authenticated user |
+| `PUT` | `/v1/me/progress/{gameId}` | Bearer JWT | Consolidate device results with server state and update ranked best attempts |
+| `GET` | `/v1/me/wallet` | Bearer JWT | Calculated honey earned, spends, balance, inventory and spend history |
+| `POST` | `/v1/me/wallet/spends` | Bearer JWT | Idempotently record a batch of up to 100 spend entries and return the wallet |
+| `GET` | `/v1/leaderboard/{gameId}` | Optional JWT | Paginated ranking by variant, topology and optional level, plus caller rank |
+| `GET` | `/v1/levels` | Public | Incremental cursor-paginated feed of published levels (`limit` up to 100) |
+| `POST` | `/v1/levels` | Admin JWT (`ADMIN`) | Publish a new level after schema and variant structural validation |
+| `PUT` | `/v1/levels/{id}` | Admin JWT (`ADMIN`) | Update a published level (requires a strictly higher `version`; levels are never deleted) |
+
+Interactive Swagger UI is served at `/docs` directly from [`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml). A global JWT guard denies access by default—only health, auth and level-feed routes are `@Public()`, while the leaderboard uses `@PublicWithOptionalUser()`. Passwords (15–128 characters, checked against a common-password list) are hashed with `argon2id`, and every error returns `application/problem+json` with a stable `code` and a correlation-id `instance`.
+
+## Tech stack
+
+| Responsibility | Technology |
+|---|---|
+| Runtime and framework | Node.js 26 LTS, TypeScript 6, NestJS 12 |
+| Persistence | PostgreSQL 18.7, Prisma ORM 7 (`@prisma/adapter-pg`) |
+| Security and validation | `argon2`, `@nestjs/jwt`, `helmet`, `@nestjs/throttler`, `class-validator`, Ajv |
+| API contract | OpenAPI 3.1 + JSON Schema (`docs/contracts/`) served via `@nestjs/swagger` |
+| Deployment | Multi-stage Docker image, Caddy 2.11.9 reverse proxy (HTTPS) on AWS EC2 |
 
 ## Getting started
 
-Requirements: Node.js (see `.nvmrc`), npm and Docker.
+### Versions
 
-```bash
-cp .env.example .env                                       # then fill in the values; .env is never committed
-npm ci                                                     # also installs the commit-msg hook (D-123)
-npx prisma generate                                        # creates the Prisma Client in src/prisma/generated
-docker compose -f docker-compose.dev.yml up -d postgres    # PostgreSQL on localhost:5433
-npx prisma migrate deploy                                  # applies the migrations
-npm run start:dev                                          # API on http://localhost:3000
+Exact versions used by the team, CI and production (R-01). Upgrading any of them requires a pull request updating this table and the pinned files.
+
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | 26 LTS (`26.13.1`) | Active LTS until 27-10-2027 (ADR-001 §2.2); pinned in [`.nvmrc`](.nvmrc), `engines` in [`package.json`](package.json), [`Dockerfile`](Dockerfile) and CI |
+| TypeScript | `6.0.3` | Pinned in [`package.json`](package.json) |
+| NestJS | `12.6.3` | `@nestjs/*` core packages pinned in `package-lock.json` |
+| Prisma ORM | `7.10.1` | `prisma`, `@prisma/client` and `@prisma/adapter-pg` (Prisma 7, D-89) |
+| PostgreSQL | `18.7` | `postgres:18.7-alpine` in [`docker-compose.dev.yml`](docker-compose.dev.yml), CI and [`ops/docker-compose.yml`](ops/docker-compose.yml) |
+| Caddy | `2.11.9` | `caddy:2.11.9-alpine` in [`ops/docker-compose.yml`](ops/docker-compose.yml) |
+
+The Flutter and Dart versions for the client are listed in [hexablock-app](https://github.com/DanielHaro28/hexablock-app#versions).
+
+### Run locally
+
+Requirements: Node.js (see [`.nvmrc`](.nvmrc)), npm and Docker.
+
+1. Copy the example environment file and install dependencies (this also installs the `commit-msg` hook via `lefthook`).
+
+   ```bash
+   cp .env.example .env    # fill in JWT_SECRET and other values; .env is never committed
+   npm ci
+   npx prisma generate     # generates the Prisma Client into src/prisma/generated
+   ```
+
+2. Start PostgreSQL on `localhost:5433`, apply migrations and run the API in watch mode.
+
+   ```bash
+   docker compose -f docker-compose.dev.yml up -d postgres
+   npx prisma migrate deploy
+   npm run start:dev       # API on http://localhost:3000
+   ```
+
+3. Alternatively, build and run both PostgreSQL and the containerized API together:
+
+   ```bash
+   docker compose -f docker-compose.dev.yml up --build
+   ```
+
+Once running, verify `GET http://localhost:3000/health` and open `http://localhost:3000/docs` for Swagger UI.
+
+### Configuration and CORS
+
+Environment variables are documented in [`.env.example`](.env.example). The API validates configuration at startup and refuses to start without a `JWT_SECRET` (at least 32 random bytes) or `DATABASE_URL`.
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (`localhost:5433` in local dev compose) |
+| `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | HS256 signing secret and access-token lifetime (default `86400` s) |
+| `PROBLEM_BASE_URI` | Public base URI for RFC 9457 `type` fields (`<PROBLEM_BASE_URI><code>`) |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated browser origins (e.g. `http://localhost:8080` for Flutter Web; empty disables CORS) |
+| `TRUST_PROXY_HOPS` | Set to `1` behind Caddy in production so rate limiting uses the client IP; `0` locally |
+| `METRICS_BUDGET_MS` | Threshold in milliseconds for `MetricsAspect` slow-execution warnings (default `500`) |
+
+## Architecture
+
+[![HexaBlock API Clean Architecture layers](docs/diagrams/capas.png)](docs/diagrams/capas.png)
+
+[Open the Clean Architecture diagram](docs/diagrams/capas.png) · [Mermaid source](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain & use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
+
+Each business module under `src/modules/<module>/` is organized into four Clean Architecture layers:
+
+1. **`domain/` (Layer 1 · Entities):** Pure TypeScript domain entities, policies, consolidators and variant registries with zero imports from NestJS, Prisma or infrastructure libraries.
+2. **`application/` (Layer 2 · Use cases):** One class per use case implementing `UseCase<I, O>`, plus outbound port interfaces (`IUserRepository`, `IProgressRepository`, `ILevelCatalog`, etc.).
+3. **`presentation/` and `infrastructure/` (Layer 3 · Adapters):** Inbound HTTP controllers, DTOs and guards in `presentation/`; outbound Prisma repositories, Ajv schema checkers, `argon2` hasher and JWT adapters in `infrastructure/`.
+4. **Composition & frameworks (Layer 4):** `src/main.ts`, `src/app.setup.ts`, `src/prisma/prisma.service.ts` and each `*.module.ts` binding ports to adapters.
+
+The business modules are `auth`, `users`, `progress`, `leaderboard`, `levels`, `wallet` and `health`, supported by `common` and `prisma`. [`eslint.config.js`](eslint.config.js) enforces inward dependency direction and prevents any module from importing another module's `infrastructure/`.
+
+A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (production) and passes through `correlationIdMiddleware`, access logging, `helmet`, optional CORS, a 100 KB JSON body limit, `@nestjs/throttler`, the global JWT guard and `ValidationPipe` before reaching `ProgressController`. The controller delegates to `SyncProgressUseCase` (wrapped in AOP aspects), which validates the payload against the JSON Schema, checks plausibility via `PlausibilityPolicy` and `ILevelCatalog`, consolidates device and server progress in `ProgressConsolidator`, and commits progress and ranked best attempts inside a `PrismaTransactionRunner` transaction.
+
+### Data model
+
+[![HexaBlock API entity-relationship diagram](docs/diagrams/datos.png)](docs/diagrams/datos.png)
+
+[Open the ER diagram](docs/diagrams/datos.png) · [Mermaid source](docs/diagrams/datos.mmd) · [Data architecture details](docs/architecture/ARQ-04-API-DATOS.md)
+
+PostgreSQL stores five tables managed through Prisma migrations (`prisma/schema.prisma`): `users` (case-insensitive `email` and `display_name`, `argon2id` hash, `role`), `progress` (JSONB sections per `user_id` and `game_id`), `best_attempts` (indexed per-level and global ranking rows, including power-free `ranked_*` columns), `levels` (validated JSONB level documents with monotonic `change_seq` for cursor sync) and `spend_entries` (client-generated UUID primary key for idempotent wallet spends).
+
+## Design patterns
+
+The excerpts below are taken from the linked TypeScript files.
+
+| Creational pattern | Code | Why it fits |
+|---|---|---|
+| [Registry](src/modules/progress/domain/progress-variant-registry.ts) | `export type ProgressVariantStrategies = Readonly<Record<GameId, IProgressVariantStrategy>>;` | Maps every `GameId` to its strategy at compile time; adding a variant fails type-checking until registered. |
+| [Singleton scope](src/prisma/prisma.service.ts) | `export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy` | NestJS shares a single database connection pool across repositories and manages connect/disconnect lifecycle hooks. |
+
+| Structural pattern | Code | Why it fits |
+|---|---|---|
+| [Decorator](src/common/application/aspects/logging.aspect.ts) | `export class LoggingAspect<I, O> implements UseCase<I, O>` | Adds redacted logging around any use case without modifying application logic. |
+| [Proxy](src/common/application/aspects/cache.aspect.ts) | `if (cached !== undefined && cached.expiresAt > now) return cached.answer;` | Caches public `GetLeaderboardPage` responses for 30 s with bounded capacity and in-flight deduplication. |
+| [Adapter](src/modules/auth/infrastructure/argon2-password-hasher.ts) | `export class Argon2PasswordHasher implements IPasswordHasher` | Adapts the `argon2` library to the application's `IPasswordHasher` port with OWASP-recommended parameters. |
+
+| Behavioral pattern | Code | Why it fits |
+|---|---|---|
+| [Strategy](src/modules/leaderboard/domain/ranking-policy-registry.ts) | `export interface IRankingVariantStrategy` | Separates ranking rules per variant and scope (`global` vs `level`) so leaderboard use cases never branch on `gameId`. |
+| [Template Method](src/modules/levels/application/level-validator.ts) | `const errors = [...this.checkId(level), ...this.checkStructure(level)];` | Fixes the validation sequence (JSON Schema, level ID format, then variant-specific structural rules). |
+| [Chain of Responsibility](src/app.setup.ts) | `app.useGlobalFilters(new GlobalExceptionFilter(config.problemBaseUri));` | NestJS chains middleware, throttler, guards, pipes and the global exception filter before and after handlers. |
+
+## SOLID principles
+
+| Principle | Example from the API | Design decision |
+|---|---|---|
+| Single responsibility | [`SyncProgressUseCase`](src/modules/progress/application/sync-progress.use-case.ts) orchestrates the sync flow while `ProgressConsolidator` merges results and `PrismaProgressRepository` persists them. | Consolidation rules can evolve alongside the Flutter app without touching Prisma persistence. |
+| Open/closed | [`rankingVariantStrategies`](src/modules/leaderboard/domain/ranking-policy-registry.ts) maps each `GameId` to an `IRankingVariantStrategy` (`satisfies` / `Record<GameId, ...>`). | A new game variant registers its own strategy without modifying `GetLeaderboardUseCase` or `GetLeaderboardPageUseCase`. |
+| Liskov substitution | [`IRankingPolicy`](src/modules/leaderboard/domain/ranking-policies.ts) is implemented by `EndlessRanking`, `FitLevelRanking`, `SortLevelRanking` and `LevelsGlobalRanking`. | Leaderboard queries sort and format rows uniformly through any `IRankingPolicy` implementation. |
+| Interface segregation | [`IBestAttemptReader`](src/modules/leaderboard/application/best-attempt-reader.ts) exposes read-only ranking queries, separate from `IBestAttemptRepository` in `progress`. | The `leaderboard` module reads best attempts without any ability to mutate progress data. |
+| Dependency inversion | [`RegisterUserUseCase`](src/modules/auth/application/register-user.use-case.ts) depends on `IUserRepository`, `IPasswordHasher` and `ITokenIssuer`. | Application logic stays independent of Prisma, `argon2` and JWT libraries; ESLint enforces the boundary. |
+
+## AOP
+
+[`UseCaseAspects`](src/common/config/use-case-aspects.ts) wraps [`UseCase<I, O>`](src/common/application/use-case.ts) implementations in typed decorators at the composition root (`*.module.ts`), keeping controllers unaware of cross-cutting concerns.
+
+```ts
+export interface UseCase<I, O> {
+  execute(input: I): Promise<O>;
+}
 ```
 
-Once it runs: `GET /health` (API and database) and the Swagger UI in `/docs`, generated from [`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml). Every error is Problem Details (RFC 9457) with a `code`.
+From the outside in, aspects execute in this order:
 
-Accounts: `POST /v1/auth/register` creates an account and starts the session (JWT of 24 hours). Passwords are 15 to 128 characters, hashed with argon2id, and checked against a list of common passwords (D-52); the e-mail and the display name are unique ignoring case. `POST /v1/auth/login` answers the same 401 for an unknown e-mail and a wrong password. Registration and login are limited to 5 attempts per minute per IP. `GET /v1/levels` is public: it delivers the levels of a variant and topology that changed after a cursor (pages of up to 100; the `nextCursor` of one answer is the `cursor` of the next). `POST /v1/levels` and `PUT /v1/levels/{id}` publish and update a level and are only for the `ADMIN` role: the level goes through `level.schema.json` and the structural rules of its variant, a new id must be free and an update needs a higher version (levels are never deleted). `GET /v1/me/progress` gives the progress of every variant and topology of the caller; the user is always the one of the token. Every other route needs `Authorization: Bearer <token>`: a global guard denies by default, and only register, login and health are marked `@Public()`.
+1. **Cache** (`CacheAspect`) wraps `GetLeaderboardPage` with a 30 s TTL and a 1,000-entry cap; caller rank is computed separately by `GetLeaderboard`.
+2. **Metrics** (`MetricsAspect`) wraps `SyncProgress`, `GetLeaderboard` and `RecordSpends`, logging a warning when execution exceeds `METRICS_BUDGET_MS` (500 ms by default).
+3. **Logging** (`LoggingAspect`) wraps every use case, logging `started` (debug), `finished` (info) and `failed` (warn, error name only). `Redactor` sanitizes sensitive keys and tokens in debug logs, is skipped when debug logging is disabled in production, and is turned off completely (`logInput: false`) for `/v1/auth/*`.
+
+`correlationIdMiddleware` and `RequestContextInterceptor` store the request correlation ID in Node's `AsyncLocalStorage`, so HTTP access logs, use-case logs (`instance=<id>`) and RFC 9457 `instance` fields share the same trace identifier.
+
+## Running tests
+
+Run the full verification suite from the repository root (integration, database-backed e2e and coverage runs require `DATABASE_URL` pointing to a migrated PostgreSQL test database):
+
+```bash
+npx prisma validate
+npx prisma generate
+npm run format:check
+npm run lint -- --max-warnings 0
+npm run check:traceability
+python3 -I docs/contracts/check_contracts.py
+
+npm test
+npm run test:integration
+npm run test:e2e
+npm run test:cov
+npm run build
+```
 
 | Command | What it does |
 |---|---|
-| `npm run lint` · `npm run format:check` | ESLint (includes the Clean Architecture import rules) and Prettier |
-| `npm test` | Unit tests (no database) |
-| `npm run test:e2e` | HTTP tests of the whole application with the real global pipeline; responses are checked against `openapi.yaml`. They use fakes for the database when they can; the ones that store data (`register.spec.ts`) need `DATABASE_URL` like the integration tests |
-| `npm run test:integration` | Tests against a real PostgreSQL (`DATABASE_URL` must point to a test database that has the migrations) |
-| `npm run test:cov` | All tests with the coverage thresholds of D-58 |
-| `npm run build` | Compiles to `dist/` |
+| `npm run lint` · `npm run format:check` | ESLint (including Clean Architecture layer import rules and raw-SQL bans) and Prettier |
+| `npm run check:traceability` | Verifies that shared rule examples and `SEC-*` controls have matching test `describe` blocks |
+| `npm test` | Unit tests for domain rules, use cases and aspects (no database required) |
+| `npm run test:integration` | Repository and transaction tests against a real PostgreSQL database (`DATABASE_URL`) |
+| `npm run test:e2e` | Full HTTP pipeline tests with Supertest; responses are validated against `openapi.yaml` |
+| `npm run test:cov` | Runs unit, integration and e2e tests together with coverage thresholds |
+| `npm run build` | Compiles TypeScript to `dist/` |
 
-Commit messages follow Conventional Commits in English: `npm ci` installs a `commit-msg` hook (`lefthook.yml`) that runs `commitlint` (`commitlint.config.js`), and the `pr-title` job of `.github/workflows/ci.yml` checks the PR title with the same rules, because squash merges use it as the commit on `main`.
+## Documentation
 
-Source layout and layers: [`docs/architecture/ARQ-01-API-GENERAL.md`](docs/architecture/ARQ-01-API-GENERAL.md).
+- [General API architecture](docs/architecture/ARQ-01-API-GENERAL.md) and [detailed backend design](docs/architecture/ARQ-03-API-DETALLE.md)
+- [Data model and Prisma queries](docs/architecture/ARQ-04-API-DATOS.md)
+- [OpenAPI 3.1 contract](docs/contracts/openapi.yaml) and [contracts guide](docs/contracts/README.md)
+- [Engineering decisions](docs/DECISIONES.md) and [security baseline](docs/security/SECURITY-BASELINE.md)
+- [EC2 deployment checklist](docs/ops/DEPLOY.md) and [testing strategy](docs/testing/ESTRATEGIA-PRUEBAS.md)
+- [Documentation index](docs/README.md) and [Flutter app repository](https://github.com/DanielHaro28/hexablock-app)
+
+## AI usage documentation
+
+The team uses Claude and Claude Code for planning, implementation and review, restricted to the tools listed in [`docs/ai/APPROVED-TOOLS.md`](docs/ai/APPROVED-TOOLS.md). [`AI_USAGE.md`](AI_USAGE.md) records tasks, prompts, results, review status and limitations; significant AI assistance is documented in the same pull request as the work.
+
+## Contributing
+
+1. Create a focused branch from an up-to-date `main`, for example `feat/wallet-spends` or `docs/readme-update`.
+2. Keep Clean Architecture boundaries intact, validate changes against [`docs/contracts/openapi.yaml`](docs/contracts/openapi.yaml) (use `/paired-change` for shared documents or contract changes) and add tests following [`docs/testing/ESTRATEGIA-PRUEBAS.md`](docs/testing/ESTRATEGIA-PRUEBAS.md).
+3. Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in English for commit messages and PR titles, for example `feat(auth): register a user`. `npm ci` installs a `commit-msg` hook ([`lefthook.yml`](lefthook.yml)) running `commitlint` ([`commitlint.config.js`](commitlint.config.js)), and CI enforces the same rule on PR titles.
+4. Run the checks above and open a pull request against `main` using the [PR template](.github/pull_request_template.md).
+
+## Continuous integration and deployment
+
+- [CI](.github/workflows/ci.yml) validates PR titles, Prisma schema generation, Prettier formatting, ESLint architecture rules, unsafe raw-SQL checks, `npm audit`, traceability, unit/integration/e2e coverage against PostgreSQL and the Docker build.
+- [Documentation checks](.github/workflows/docs-check.yml) validate IDs, tables, shared documents, binary size limits and OpenAPI/JSON Schema contracts against `hexablock-app`.
+- [Deploy](.github/workflows/deploy.yml) builds and pushes the Docker image tagged `sha-<commit>` to GHCR on `main` and triggers [`ops/deploy.sh`](ops/deploy.sh) on EC2 (also supporting manual SHA rollback via `workflow_dispatch`).
+- [Health check](.github/workflows/health-check.yml) probes `GET /health` over HTTPS every hour.
+
+<details>
+<summary>Deployment configuration for maintainers</summary>
+
+Production runs on AWS EC2 (`t3.small`, Ubuntu 24.04 LTS) with Caddy terminating TLS and forwarding to the API container on an internal Docker network. Deployments run exclusively through GitHub Actions using the `production` environment (restricted to `main`) with these credentials:
+
+| Variable / Secret | Content |
+|---|---|
+| `EC2_HOST` (secret) | Public hostname of the EC2 instance |
+| `EC2_SSH_KEY` (secret) | Restricted ED25519 key for the `deploy` user |
+| `EC2_KNOWN_HOSTS` (variable) | Out-of-band pinned SSH host key |
+
+See [`docs/ops/DEPLOY.md`](docs/ops/DEPLOY.md) for the full hardening and verification checklist.
+
+</details>
+
+## License
+
+Released under the [MIT License](LICENSE).
