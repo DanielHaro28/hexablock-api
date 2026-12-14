@@ -4,7 +4,7 @@ import { dependencies } from './dependencies.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const radii = [865, 1490, 2190, 2850];
+const radii = [865, 1520, 2190, 2850];
 const sectors = [
   'leaderboard',
   'common',
@@ -15,7 +15,7 @@ const sectors = [
   'levels',
   'auth',
 ];
-const step = 58;
+
 const width = 344;
 const height = 44;
 const navy = '#152C47';
@@ -85,6 +85,7 @@ export function renderArchitecture(classes, checker, layers) {
     const impl = links.find(([a, b, r]) => b === n.name && r === 'implementa');
     const name = impl ? impl[0] : n.name;
     if (name === 'FileBundledLevelSource') return 500;
+    if (name === 'SeedConsoleAdapter' || name === 'PublishBundledLevelsUseCase') return 490;
     let index = order.indexOf(name);
     if (index < 0) index = order.length + classes.findIndex((c) => c.name === name);
     if (impl && ['wallet', 'leaderboard'].includes(n.group)) return 1000 - index;
@@ -111,6 +112,8 @@ export function renderArchitecture(classes, checker, layers) {
       }
       if (i === 0 && group === 'leaderboard') y = -565;
       if (i === 0 && group === 'wallet') y = 565;
+      if (i === 1 && group === 'wallet') y = 1180;
+      const step = i === 1 && group === 'wallet' ? 50 : 58;
       const half = (nodes.length * step + 38) / 2;
       const top = y - half;
       const color = layers[i][1];
@@ -143,7 +146,7 @@ export function renderArchitecture(classes, checker, layers) {
     const left = start.x + (direction * width) / 2;
     const right = end.x - ((dx || -direction) * width) / 2;
     let path;
-    if (!dx && !side && Math.abs(start.cy - end.cy) === step) {
+    if (!dx && !side && Math.abs(start.cy - end.cy) === 58) {
       const sign = Math.sign(end.cy - start.cy);
       path = `M${start.x} ${start.cy + (sign * height) / 2} V${end.cy - (sign * height) / 2}`;
     } else if (dx) {
@@ -178,9 +181,9 @@ export function renderArchitecture(classes, checker, layers) {
       const target = end.cy + (b === 'WalletController' ? 14 : -9);
       path = `M${left} ${y} H${lane} V${target} H${right}`;
     }
-    const dash = edge[2] === 'implementa' ? 'stroke-dasharray="9 5"' : '';
+
     svg.push(
-      `<path data-from="${a}" data-to="${b}" d="${path}" stroke="#526986" stroke-width="3" ${dash} stroke-linejoin="round" fill="none" marker-end="url(#tip)"><title>${a} · ${edge[2]} · ${b}</title></path>`,
+      `<path data-from="${a}" data-to="${b}" d="${path}" stroke="#526986" stroke-width="3" stroke-linejoin="round" fill="none" marker-end="url(#tip)"><title>${a} usa ${b}</title></path>`,
     );
   }
   for (const [a, b, rel] of links) {
@@ -191,7 +194,7 @@ export function renderArchitecture(classes, checker, layers) {
     if (
       rel === 'registra' &&
       (from.group === to.group || a === 'AspectsModule') &&
-      !(a === 'LevelsSeedModule' && b !== 'FileBundledLevelSource')
+      !(a === 'LevelsSeedModule' && !['SeedConsoleAdapter', 'FileBundledLevelSource'].includes(b))
     )
       connect(a, b);
   }
@@ -218,7 +221,10 @@ export function renderArchitecture(classes, checker, layers) {
   connect('GetWalletUseCase', 'WalletCalculator', 42);
   connect('WalletCalculator', 'Wallet', -50);
   const walletPorts = links
-    .filter(([a, b, r]) => r === 'implementa' && byName.get(a).group === 'wallet')
+    .filter(
+      ([a, b, r]) =>
+        r === 'implementa' && byName.get(a).layer === 2 && byName.get(a).group === 'wallet',
+    )
     .sort(([a], [b]) => boxByName.get(a).cy - boxByName.get(b).cy);
   walletPorts.forEach(([a, b], j) => {
     connect('WalletModule', a, -150 + 25 * j, 10 - 7 * j);
@@ -227,7 +233,7 @@ export function renderArchitecture(classes, checker, layers) {
   for (const edge of links) {
     const [a, b, rel] = edge;
     source.push(
-      `${ref(a)} -> ${ref(b)}: "${rel}"${visible.has(edge) ? '' : ' { style.opacity: 0.35 }'}`,
+      `${ref(a)} -> ${ref(b)}: "usa"${visible.has(edge) ? '' : ' { style.opacity: 0.35 }'}`,
     );
   }
   source.push(
@@ -236,11 +242,11 @@ export function renderArchitecture(classes, checker, layers) {
     'db: PostgreSQL',
     'contracts: "OpenAPI · JSON Schema"',
     'data: "Niveles · economía · catálogo"',
-    'client -> proxy: HTTPS',
-    'proxy -> L2: HTTP',
-    'L3.PrismaService -> db: Prisma',
-    'L2 -> contracts',
-    'L2 -> data',
+    'client -> proxy: usa',
+    'proxy -> L2: usa',
+    'L3.PrismaService -> db: usa',
+    'L2 -> contracts: usa',
+    'L2 -> data: usa',
   );
   writeFileSync('architecture.d2', source.join('\n') + '\n');
   execFileSync('d2', ['architecture.d2', 'architecture.svg'], { stdio: 'inherit' });
@@ -286,8 +292,8 @@ export function renderArchitecture(classes, checker, layers) {
     text(sign * 1760, 445, sign < 0 ? 'Contratos' : 'Archivos JSON', 27, navy);
     route(sign * 1910, 445, sign * 2520, 445, sign * 2520, 2378);
   }
-  text(2210, 2580, '→ Dependencia directa', 31, navy);
-  text(2210, 2640, '⇢ Implementación de puerto', 31, navy);
+
+  text(2210, 2640, '→ Usa', 31, navy);
   text(2210, 2700, 'Verde claro · Puerto', 31, navy);
   const styles = raw.match(/<style[^>]*>[\s\S]*?<\/style>/g).join('');
   writeFileSync(
@@ -298,5 +304,5 @@ ${styles}<defs><marker id="tip" markerWidth="5" markerHeight="5" refX="5" refY="
 ${svg.join('\n')}
 </svg>`,
   );
-  return links;
+  return links.map(([from, to]) => [from, to, 'usa']);
 }

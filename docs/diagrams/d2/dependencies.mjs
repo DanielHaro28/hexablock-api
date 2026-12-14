@@ -2,7 +2,7 @@
 // UseCase<I,O> constructor type alone cannot identify the bound use case.
 import ts from 'typescript';
 
-export function dependencies(items, checker) {
+export function dependencies(items, checker, { complete = false } = {}) {
   const byDeclaration = new Map(items.map((item) => [item.declaration, item]));
   function resolve(id) {
     let symbol = checker.getSymbolAtLocation(id);
@@ -28,8 +28,9 @@ export function dependencies(items, checker) {
       walk(factory, (c) => {
         if (!ts.isNewExpression(c)) return;
         const target = byDeclaration.get(resolve(c.expression));
-        if (!target?.name.endsWith('UseCase')) return;
-        providers.set(resolve(token), target);
+        if (!target) return;
+        if (target.name.endsWith('UseCase') && !ts.isPropertyAccessExpression(c.parent))
+          providers.set(resolve(token), target);
         // Match constructor arguments to factory parameters and the inject array.
         for (const arg of c.arguments ?? []) {
           if (!ts.isIdentifier(arg)) continue;
@@ -40,7 +41,39 @@ export function dependencies(items, checker) {
       });
     });
   }
-  const edges = [];
+  // A type alias can stand for a union of several local declarations.
+  // Follow aliases without following arbitrary function bodies or imports.
+  const result = new Map();
+  function referenced(node) {
+    const out = new Set(),
+      seen = new Set();
+    function visit(id) {
+      if (!ts.isIdentifier(id)) return;
+      const decl = resolve(id);
+      if (!decl || seen.has(decl)) return;
+      seen.add(decl);
+      const dest = byDeclaration.get(decl);
+      if (dest) out.add(dest);
+      else if (complete && ts.isTypeAliasDeclaration(decl) && !programExternal(decl))
+        walk(decl.type, visit);
+    }
+    visit(node);
+    return out;
+  }
+  function programExternal(decl) {
+    return /\/(node_modules|prisma\/generated)\//.test(decl.getSourceFile().fileName);
+  }
+  function relation(item, dest) {
+    for (const clause of item.declaration.heritageClauses ?? []) {
+      if (clause.types.some((t) => byDeclaration.get(resolve(t.expression)) === dest))
+        return clause.token === ts.SyntaxKind.ImplementsKeyword ? 'implementa' : 'extiende';
+    }
+    if (item.layer === 3 && dest.layer === 2) return 'registra';
+    return 'usa';
+  }
+  function add(a, b, rel) {
+    if (a !== b) result.set(a.name + '>' + b.name, [a.name, b.name, rel]);
+  }
   for (const item of items) {
     const refs = new Map();
     walk(item.declaration, (n) => {
@@ -54,19 +87,22 @@ export function dependencies(items, checker) {
         if (useCase) refs.set(useCase, 'inyecta ' + token.getText());
       }
       if (!ts.isIdentifier(n)) return;
-      const dest = byDeclaration.get(resolve(n));
-      if (!dest || item === dest || refs.has(dest)) return;
-      if (item.layer === 3 && dest.layer === 2) refs.set(dest, 'registra');
-      if (item.layer === 2 && dest.layer === 1)
-        refs.set(dest, item.bases.includes(dest.name) ? 'implementa' : 'usa');
-      if (item.layer === 1 && dest.layer <= 1) refs.set(dest, 'usa');
-      if (item.layer === 2 && dest.name === 'PrismaService') refs.set(dest, 'usa');
+      for (const dest of referenced(n)) {
+        if (item === dest || refs.has(dest)) continue;
+        if (
+          complete ||
+          (item.layer === 3 && dest.layer === 2) ||
+          (item.layer === 2 && (dest.layer === 1 || dest.name === 'PrismaService')) ||
+          (item.layer === 1 && dest.layer <= 1)
+        )
+          refs.set(dest, relation(item, dest));
+      }
     });
-    for (const [target, relation] of refs) edges.push([item.name, target.name, relation]);
+    for (const [target, relation] of refs) add(item, target, relation);
   }
   for (const [source, input] of factoryInputs) {
     const target = providers.get(resolve(input));
-    if (target) edges.push([source.name, target.name, 'inyecta ' + input.getText()]);
+    if (target) add(source, target, 'inyecta ' + input.getText());
   }
-  return edges;
+  return [...result.values()];
 }

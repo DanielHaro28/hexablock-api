@@ -1,3 +1,4 @@
+import { dependencies } from './dependencies.mjs';
 import { renderArchitecture } from './rings.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -98,6 +99,9 @@ for (const file of program.getSourceFiles()) {
   }
 }
 items.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+const classGraph = dependencies(items, checker, { complete: true });
+const byName = new Map(items.map((item) => [item.name, item]));
+if (byName.size !== items.length) throw Error('Duplicate type names need qualified diagram IDs');
 const header = '# Generado con render.mjs\nvars: { d2-config: { layout-engine: elk; pad: 24 } }\n';
 function layerBox(i, selected) {
   const groups = [...new Set(selected.map((x) => x.group))].sort();
@@ -123,25 +127,7 @@ function layerBox(i, selected) {
         color +
         '"; stroke-dash: 4; font-size: 22; bold: true }',
     );
-    // A single parent per node keeps paths separate. Prefer declared base types.
     const edges = [];
-    const parents = new Map();
-    for (const x of nodes) {
-      const base = nodes.find((y) => x.bases.some((b) => b.split('<')[0] === y.name));
-      if (base) parents.set(x, base);
-    }
-    for (const x of nodes) {
-      if (parents.has(x)) continue;
-      for (const y of nodes) {
-        if (x === y || !x.fields.some((s) => new RegExp('\\b' + y.name + '\\b').test(s))) continue;
-        let root = y;
-        while (parents.has(root)) root = parents.get(root);
-        if (root !== x) {
-          parents.set(x, y);
-          break;
-        }
-      }
-    }
     for (const x of nodes) {
       lines.push(
         '    ' + x.name + ': ' + q(x.label) + ' {',
@@ -149,17 +135,30 @@ function layerBox(i, selected) {
         ...x.fields.map((s) => '      ' + s),
         '    }',
       );
-      const y = parents.get(x);
-      if (y) {
-        const link = '    ' + x.name + ' -> ' + y.name;
-        if (x.bases.some((b) => b.split('<')[0] === y.name))
-          edges.push(
-            link +
-              ' { target-arrowhead: { shape: triangle; style.filled: false }' +
-              (y.kind === 'interface' ? '; style.stroke-dash: 4' : '') +
-              ' }',
+      for (const [from, to, kind] of classGraph) {
+        if (from !== x.name) continue;
+        const dest = byName.get(to);
+        const local = dest.layer === i && dest.group === group;
+        // A local copy of each remote endpoint avoids routes across module borders.
+        const endpoint = local ? to : 'ref_' + from + '_' + to;
+        if (!local) {
+          const label = to + '\n' + layers[dest.layer][0] + ' · ' + dest.group;
+          lines.push(
+            '    ' +
+              endpoint +
+              ': ' +
+              q(label) +
+              ' { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }',
           );
-        else edges.push(link + ' { style.stroke: "#73859A" }');
+        }
+        const style =
+          kind === 'extiende' || kind === 'implementa'
+            ? 'target-arrowhead: { shape: triangle; style.filled: false }' +
+              (kind === 'implementa' ? '; style.stroke-dash: 4' : '')
+            : 'style.stroke: "' +
+              (kind.startsWith('inyecta') ? '#02796E' : local ? '#365776' : '#758396') +
+              '"';
+        edges.push('    ' + from + ' -> ' + endpoint + ' { ' + style + ' }');
       }
     }
     lines.push(...edges, '  }');
@@ -204,6 +203,7 @@ const diagrams = ['architecture', 'classes'].map((name) => {
 writeFileSync(
   'index.html',
   readFileSync('viewer.template.html', 'utf8')
+    .replace('/* classGraph */ []', () => JSON.stringify(classGraph))
     .replace('/* graph */ []', () => JSON.stringify(graph))
     .replace('<!-- diagrams -->', () => diagrams.join('\n')),
 );

@@ -105,7 +105,7 @@ Environment variables are documented in [`.env.example`](.env.example). The API 
 
 ## Architecture
 
-Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Solid arrows show registration, injection or use. Dashed arrows point from implementations to the application ports in green.
+Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Every architecture arrow is solid and means “uses” (`usa`). Light green boxes identify application ports.
 
 Click either diagram to open the full-size SVG. The [offline viewer](docs/diagrams/d2/index.html?raw=true) also shows dependencies omitted from the overview to keep lines separate, including references across modules.
 
@@ -132,7 +132,11 @@ A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (productio
 
 [Class SVG](docs/diagrams/d2/classes.svg?raw=true) · [D2 source](docs/diagrams/d2/classes.d2)
 
-Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. Within each module and layer, each box has at most one outgoing arrow to keep paths separate. Hollow triangles point to base types or interfaces. Other arrows show a selected signature reference. All referenced types remain visible in the signatures. Standalone functions, type aliases and the generated Prisma client are outside the diagram.
+Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. Each pair of related types in the same block has a direct arrow. A hollow triangle marks inheritance or, with a dashed line, interface implementation. Other arrows show use, including references in signatures and method bodies. Teal arrows identify use cases resolved through NestJS injection tokens.
+
+A **gray box** points to a definition in another layer or module. It shows the target name, layer and module. In the viewer, select a class to highlight all of its connections. Click a gray box to inspect the full declaration and use **Volver** to return. For example, start at `ProgressController`, follow `SyncProgressUseCase` and then open `ProgressConsolidator`.
+
+The diagram follows local type aliases to the declarations they reference. Standalone functions, aliases themselves and generated Prisma client types have no separate boxes. The diagram describes static references, so repeated uses of one target from the same source share a single arrow.
 
 After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. Update external connections in `rings.mjs` when deployment changes.
 

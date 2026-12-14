@@ -29,6 +29,11 @@ L0: "1 · Dominio" {
       "+abstract readonly code": "ProblemCode"
       "#constructor(message: string)"
     }
+    DomainIssue: "«interface» DomainIssue" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly path": "readonly DomainPathSegment[]"
+      "+readonly code": "string"
+    }
     FieldError: "«interface» FieldError" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly pointer": "string"
@@ -88,11 +93,13 @@ L0: "1 · Dominio" {
     ImplausibleResultError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     InvalidCredentialsError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     InvalidLevelError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    InvalidLevelError -> FieldError { style.stroke: "#365776" }
     NotFoundError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     ServiceUnavailableError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     TooManyRequestsError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     UnauthorizedError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
     ValidationError -> DomainError { target-arrowhead: { shape: triangle; style.filled: false } }
+    ValidationError -> FieldError { style.stroke: "#365776" }
   }
   leaderboard: {
     direction: right
@@ -103,7 +110,6 @@ L0: "1 · Dominio" {
       "+abstract readonly criteria": "readonly RankingCriterion[]"
       "+get fields()": "readonly RankedField[]"
       "+compare(a: RankedResult, b: RankedResult)": "number"
-      "+toEntry(rank: number, displayName: string, result: RankedResult)": "LeaderboardEntry"
     }
     EndlessRanking: "EndlessRanking\nCriteriaRanking" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -121,13 +127,16 @@ L0: "1 · Dominio" {
       "+readonly criteria": "readonly RankingCriterion[]"
       "+readonly fields": "readonly RankedField[]"
       "+compare(a: RankedResult, b: RankedResult)": "number"
-      "+toEntry(rank: number, displayName: string, result: RankedResult)": "LeaderboardEntry"
     }
     IRankingVariantStrategy: "«interface» IRankingVariantStrategy" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly global": "IRankingPolicy"
       "+readonly level?": "IRankingPolicy"
       "+readonly acceptsAnyTopology": "boolean"
+    }
+    LevelRankingNotAllowedError: "LevelRankingNotAllowedError\nError" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+constructor(gameId: GameId)"
     }
     LevelsGlobalRanking: "LevelsGlobalRanking\nCriteriaRanking" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -159,18 +168,29 @@ L0: "1 · Dominio" {
       "+for(gameId: GameId)": "IRankingVariantStrategy"
       "+policyFor(gameId: GameId, levelId: string | null)": "IRankingPolicy"
     }
+    RankingTieBreaker: "«interface» RankingTieBreaker" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly field": "TieBreakerField"
+      "+readonly direction": "'asc' | 'desc'"
+    }
     SortLevelRanking: "SortLevelRanking\nCriteriaRanking" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly kind": "\"sortLevel\""
       "+readonly criteria": "readonly [{ readonly field: \"moves\"; readonly direction: \"asc\"; }, { readonly field: \"score\"; readonly direction: \"desc\"; }]"
     }
     CriteriaRanking -> IRankingPolicy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    CriteriaRanking -> RankingCriterion { style.stroke: "#365776" }
+    CriteriaRanking -> RankedResult { style.stroke: "#365776" }
     EndlessRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
     FitLevelRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
-    IRankingPolicy -> RankedResult { style.stroke: "#73859A" }
-    IRankingVariantStrategy -> IRankingPolicy { style.stroke: "#73859A" }
+    IRankingPolicy -> RankingCriterion { style.stroke: "#365776" }
+    IRankingPolicy -> RankedResult { style.stroke: "#365776" }
+    IRankingVariantStrategy -> IRankingPolicy { style.stroke: "#365776" }
     LevelsGlobalRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
-    RankingPolicyRegistry -> IRankingPolicy { style.stroke: "#73859A" }
+    LevelsGlobalRanking -> RankingCriterion { style.stroke: "#365776" }
+    RankingPolicyRegistry -> IRankingVariantStrategy { style.stroke: "#365776" }
+    RankingPolicyRegistry -> IRankingPolicy { style.stroke: "#365776" }
+    RankingPolicyRegistry -> LevelRankingNotAllowedError { style.stroke: "#365776" }
     SortLevelRanking -> CriteriaRanking { target-arrowhead: { shape: triangle; style.filled: false } }
   }
   levels: {
@@ -179,8 +199,9 @@ L0: "1 · Dominio" {
     FitLevelVariantStrategy: "FitLevelVariantStrategy\nILevelVariantStrategy" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly acceptsAnyTopology": "false"
-      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "DomainIssue[]"
     }
+    ref_FitLevelVariantStrategy_DomainIssue: "DomainIssue\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     FitPiece: "«interface» FitPiece" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+id": "string"
@@ -200,14 +221,9 @@ L0: "1 · Dominio" {
     ILevelVariantStrategy: "«interface» ILevelVariantStrategy" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly acceptsAnyTopology": "boolean"
-      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "DomainIssue[]"
     }
-    LevelCursor: "«object» LevelCursor" {
-      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
-      "+START": "LevelCursorPosition"
-      "+encode(position: LevelCursorPosition)": "string"
-      "+decode(cursor: string)": "LevelCursorPosition | undefined"
-    }
+    ref_ILevelVariantStrategy_DomainIssue: "DomainIssue\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelCursorPosition: "«interface» LevelCursorPosition" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly xid": "bigint | null"
@@ -224,7 +240,7 @@ L0: "1 · Dominio" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+kind": "'wasp' | 'honey' | 'covered'"
       "+cell": "Cell"
-      "+at": "string"
+      "+path": "readonly DomainPathSegment[]"
     }
     SortCountdownCell: "«interface» SortCountdownCell" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -234,8 +250,9 @@ L0: "1 · Dominio" {
     SortLevelVariantStrategy: "SortLevelVariantStrategy\nILevelVariantStrategy" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly acceptsAnyTopology": "true"
-      "+checkStructure(topology: LevelTopology, variant: unknown)": "FieldError[]"
+      "+checkStructure(topology: LevelTopology, variant: unknown)": "DomainIssue[]"
     }
+    ref_SortLevelVariantStrategy_DomainIssue: "DomainIssue\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SortStack: "«interface» SortStack" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+cell": "Cell"
@@ -254,22 +271,20 @@ L0: "1 · Dominio" {
       "+covered?": "SortCountdownCell[]"
     }
     FitLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    FitVariant -> FitPiece { style.stroke: "#73859A" }
-    LevelCursor -> LevelCursorPosition { style.stroke: "#73859A" }
-    LevelVariantRegistry -> ILevelVariantStrategy { style.stroke: "#73859A" }
+    FitLevelVariantStrategy -> ref_FitLevelVariantStrategy_DomainIssue { style.stroke: "#758396" }
+    FitLevelVariantStrategy -> FitVariant { style.stroke: "#365776" }
+    FitVariant -> FitPiece { style.stroke: "#365776" }
+    ILevelVariantStrategy -> ref_ILevelVariantStrategy_DomainIssue { style.stroke: "#758396" }
+    LevelVariantRegistry -> ILevelVariantStrategy { style.stroke: "#365776" }
     SortLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    SortVariant -> SortCountdownCell { style.stroke: "#73859A" }
+    SortLevelVariantStrategy -> ref_SortLevelVariantStrategy_DomainIssue { style.stroke: "#758396" }
+    SortLevelVariantStrategy -> SortVariant { style.stroke: "#365776" }
+    SortVariant -> SortStack { style.stroke: "#365776" }
+    SortVariant -> SortCountdownCell { style.stroke: "#365776" }
   }
   progress: {
     direction: right
     style: { fill: "#FFFFFF"; stroke: "#1E3A5F"; stroke-dash: 4; font-size: 22; bold: true }
-    BestAttemptColumns: "«interface» BestAttemptColumns" {
-      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
-      "+readonly stars?": "number"
-      "+readonly timeMs?": "number"
-      "+readonly moves?": "number"
-      "+readonly score?": "number"
-    }
     FitAttempt: "«interface» FitAttempt" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly stars": "number"
@@ -282,7 +297,7 @@ L0: "1 · Dominio" {
       "+readonly acceptsAnyTopology": "false"
       "+sortKey(result: VariantResult)": "number[]"
       "+isPlausible(result: VariantResult)": "boolean"
-      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+      "+metricsOf(result: VariantResult)": "ResultMetrics"
     }
     GameProgress: "«interface» GameProgress" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -307,14 +322,14 @@ L0: "1 · Dominio" {
       "+constructor(scoreCap: number)"
       "+sortKey(result: VariantResult)": "number[]"
       "+isPlausible(result: VariantResult)": "boolean"
-      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+      "+metricsOf(result: VariantResult)": "ResultMetrics"
     }
     IProgressVariantStrategy: "«interface» IProgressVariantStrategy" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
       "+readonly acceptsAnyTopology": "boolean"
       "+sortKey(result: VariantResult)": "number[]"
       "+isPlausible(result: VariantResult)": "boolean"
-      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+      "+metricsOf(result: VariantResult)": "ResultMetrics"
     }
     LevelsSection: "«interface» LevelsSection" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -355,7 +370,16 @@ L0: "1 · Dominio" {
       "+ofLevels(section: LevelsSection)": "RankedLevels"
       "+canonical<T extends Section>(section: T)": "T"
       "+inconsistentResults(variant: IProgressVariantStrategy, sections: Readonly<Record<string, Section>>)": "FieldError[]"
-      "+levelsNotCompleted(sections: Readonly<Record<string, Section>>)": "FieldError[]"
+      "+levelsNotCompleted(sections: Readonly<Record<string, Section>>)": "DomainIssue[]"
+    }
+    ref_RankedResults_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RankedResults_DomainIssue: "DomainIssue\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ResultMetrics: "«interface» ResultMetrics" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly stars?": "number"
+      "+readonly timeMs?": "number"
+      "+readonly moves?": "number"
+      "+readonly score?": "number"
     }
     SortAttempt: "«interface» SortAttempt" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -370,19 +394,53 @@ L0: "1 · Dominio" {
       "+constructor(scoreCap: number)"
       "+sortKey(result: VariantResult)": "number[]"
       "+isPlausible(result: VariantResult)": "boolean"
-      "+toBestAttemptColumns(result: VariantResult)": "BestAttemptColumns"
+      "+metricsOf(result: VariantResult)": "ResultMetrics"
     }
     FitVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    HighScoreSection -> HighScoreBest { style.stroke: "#73859A" }
+    FitVariantStrategy -> HighScoreBest { style.stroke: "#365776" }
+    FitVariantStrategy -> FitAttempt { style.stroke: "#365776" }
+    FitVariantStrategy -> SortAttempt { style.stroke: "#365776" }
+    FitVariantStrategy -> ResultMetrics { style.stroke: "#365776" }
+    GameProgress -> HighScoreSection { style.stroke: "#365776" }
+    GameProgress -> LevelsSection { style.stroke: "#365776" }
+    HighScoreSection -> HighScoreBest { style.stroke: "#365776" }
+    HighScoreSection -> RankedRecord { style.stroke: "#365776" }
     HighScoreVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    IProgressVariantStrategy -> BestAttemptColumns { style.stroke: "#73859A" }
-    LevelsSection -> RankedLevels { style.stroke: "#73859A" }
-    PlausibilityPolicy -> ProgressVariantRegistry { style.stroke: "#73859A" }
-    ProgressConsolidator -> GameProgress { style.stroke: "#73859A" }
-    ProgressVariantRegistry -> IProgressVariantStrategy { style.stroke: "#73859A" }
-    RankedRecord -> HighScoreBest { style.stroke: "#73859A" }
-    RankedResults -> HighScoreSection { style.stroke: "#73859A" }
+    HighScoreVariantStrategy -> HighScoreBest { style.stroke: "#365776" }
+    HighScoreVariantStrategy -> FitAttempt { style.stroke: "#365776" }
+    HighScoreVariantStrategy -> SortAttempt { style.stroke: "#365776" }
+    HighScoreVariantStrategy -> ResultMetrics { style.stroke: "#365776" }
+    IProgressVariantStrategy -> HighScoreBest { style.stroke: "#365776" }
+    IProgressVariantStrategy -> FitAttempt { style.stroke: "#365776" }
+    IProgressVariantStrategy -> SortAttempt { style.stroke: "#365776" }
+    IProgressVariantStrategy -> ResultMetrics { style.stroke: "#365776" }
+    LevelsSection -> FitAttempt { style.stroke: "#365776" }
+    LevelsSection -> SortAttempt { style.stroke: "#365776" }
+    LevelsSection -> RankedLevels { style.stroke: "#365776" }
+    PlausibilityPolicy -> ProgressVariantRegistry { style.stroke: "#365776" }
+    PlausibilityPolicy -> HighScoreSection { style.stroke: "#365776" }
+    PlausibilityPolicy -> LevelsSection { style.stroke: "#365776" }
+    ProgressConsolidator -> ProgressVariantRegistry { style.stroke: "#365776" }
+    ProgressConsolidator -> GameProgress { style.stroke: "#365776" }
+    ProgressConsolidator -> HighScoreSection { style.stroke: "#365776" }
+    ProgressConsolidator -> LevelsSection { style.stroke: "#365776" }
+    ProgressConsolidator -> RankedResults { style.stroke: "#365776" }
+    ProgressVariantRegistry -> IProgressVariantStrategy { style.stroke: "#365776" }
+    RankedLevels -> FitAttempt { style.stroke: "#365776" }
+    RankedLevels -> SortAttempt { style.stroke: "#365776" }
+    RankedRecord -> HighScoreBest { style.stroke: "#365776" }
+    RankedResults -> HighScoreSection { style.stroke: "#365776" }
+    RankedResults -> RankedRecord { style.stroke: "#365776" }
+    RankedResults -> LevelsSection { style.stroke: "#365776" }
+    RankedResults -> RankedLevels { style.stroke: "#365776" }
+    RankedResults -> IProgressVariantStrategy { style.stroke: "#365776" }
+    RankedResults -> ref_RankedResults_FieldError { style.stroke: "#758396" }
+    RankedResults -> ref_RankedResults_DomainIssue { style.stroke: "#758396" }
     SortVariantStrategy -> IProgressVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    SortVariantStrategy -> HighScoreBest { style.stroke: "#365776" }
+    SortVariantStrategy -> FitAttempt { style.stroke: "#365776" }
+    SortVariantStrategy -> SortAttempt { style.stroke: "#365776" }
+    SortVariantStrategy -> ResultMetrics { style.stroke: "#365776" }
   }
   users: {
     direction: right
@@ -519,9 +577,15 @@ L0: "1 · Dominio" {
       "+units(key: string)": "number"
       "+canUse(key: string)": "boolean"
     }
-    ShopCatalog -> ShopItem { style.stroke: "#73859A" }
-    SpendValidation -> SpendEntry { style.stroke: "#73859A" }
-    Wallet -> Earnings { style.stroke: "#73859A" }
+    EconomyConfig -> LevelReward { style.stroke: "#365776" }
+    EconomyConfig -> RecordReward { style.stroke: "#365776" }
+    EconomyConfig -> LevelAchievement { style.stroke: "#365776" }
+    EconomyConfig -> RecordAchievement { style.stroke: "#365776" }
+    ShopCatalog -> ShopItem { style.stroke: "#365776" }
+    SpendValidation -> SpendEntry { style.stroke: "#365776" }
+    Wallet -> Earnings { style.stroke: "#365776" }
+    Wallet -> SpendEntry { style.stroke: "#365776" }
+    Wallet -> ShopCatalog { style.stroke: "#365776" }
   }
 }
 L1: "2 · Aplicación" {
@@ -551,6 +615,7 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+hash(password: string)": "Promise<string>"
       "+verify(hash: string, password: string)": "Promise<boolean>"
+      "+verifyDummy(password: string)": "Promise<void>"
     }
     IssuedToken: "«interface» IssuedToken" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
@@ -567,14 +632,15 @@ L1: "2 · Aplicación" {
     }
     LoginUseCase: "LoginUseCase\nUseCase<Credentials, AuthResult>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
-      "-dummyHash": "Promise<string> | undefined"
       "-readonly users": "IUserRepository"
       "-readonly hasher": "IPasswordHasher"
       "-readonly tokens": "ITokenIssuer"
       "+constructor(users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer)"
       "+execute(credentials: Credentials)": "Promise<AuthResult>"
-      "-hashOfNobody()": "Promise<string>"
     }
+    ref_LoginUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LoginUseCase_IUserRepository: "IUserRepository\nAplicación · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LoginUseCase_InvalidCredentialsError: "InvalidCredentialsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     RegisterInput: "«interface» RegisterInput" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly email": "string"
@@ -589,10 +655,27 @@ L1: "2 · Aplicación" {
       "+constructor(users: IUserRepository, hasher: IPasswordHasher, tokens: ITokenIssuer)"
       "+execute(input: RegisterInput)": "Promise<AuthResult>"
     }
-    ITokenIssuer -> IssuedToken { style.stroke: "#73859A" }
-    ITokenVerifier -> AuthenticatedUser { style.stroke: "#73859A" }
-    LoginUseCase -> AuthResult { style.stroke: "#73859A" }
-    RegisterUserUseCase -> AuthResult { style.stroke: "#73859A" }
+    ref_RegisterUserUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RegisterUserUseCase_IUserRepository: "IUserRepository\nAplicación · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RegisterUserUseCase_PasswordPolicy: "PasswordPolicy\nDominio · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RegisterUserUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ITokenIssuer -> IssuedToken { style.stroke: "#365776" }
+    ITokenVerifier -> AuthenticatedUser { style.stroke: "#365776" }
+    LoginUseCase -> ref_LoginUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LoginUseCase -> Credentials { style.stroke: "#365776" }
+    LoginUseCase -> AuthResult { style.stroke: "#365776" }
+    LoginUseCase -> ref_LoginUseCase_IUserRepository { style.stroke: "#758396" }
+    LoginUseCase -> IPasswordHasher { style.stroke: "#365776" }
+    LoginUseCase -> ITokenIssuer { style.stroke: "#365776" }
+    LoginUseCase -> ref_LoginUseCase_InvalidCredentialsError { style.stroke: "#758396" }
+    RegisterUserUseCase -> ref_RegisterUserUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    RegisterUserUseCase -> RegisterInput { style.stroke: "#365776" }
+    RegisterUserUseCase -> AuthResult { style.stroke: "#365776" }
+    RegisterUserUseCase -> ref_RegisterUserUseCase_IUserRepository { style.stroke: "#758396" }
+    RegisterUserUseCase -> IPasswordHasher { style.stroke: "#365776" }
+    RegisterUserUseCase -> ITokenIssuer { style.stroke: "#365776" }
+    RegisterUserUseCase -> ref_RegisterUserUseCase_PasswordPolicy { style.stroke: "#758396" }
+    RegisterUserUseCase -> ref_RegisterUserUseCase_ValidationError { style.stroke: "#758396" }
   }
   common: {
     direction: right
@@ -683,8 +766,17 @@ L1: "2 · Aplicación" {
       "+execute(input: I)": "Promise<O>"
     }
     CacheAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    CacheAspect -> Entry { style.stroke: "#365776" }
+    CacheAspect -> IClock { style.stroke: "#365776" }
+    CacheAspect -> CacheOptions { style.stroke: "#365776" }
     LoggingAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LoggingAspect -> Redactor { style.stroke: "#365776" }
+    LoggingAspect -> ILogger { style.stroke: "#365776" }
+    LoggingAspect -> IClock { style.stroke: "#365776" }
+    LoggingAspect -> LoggingOptions { style.stroke: "#365776" }
     MetricsAspect -> UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    MetricsAspect -> IMetrics { style.stroke: "#365776" }
+    MetricsAspect -> IClock { style.stroke: "#365776" }
   }
   health: {
     direction: right
@@ -695,6 +787,8 @@ L1: "2 · Aplicación" {
       "+constructor(probe: IHealthProbe)"
       "+execute()": "Promise<HealthStatus>"
     }
+    ref_CheckHealthUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_CheckHealthUseCase_ServiceUnavailableError: "ServiceUnavailableError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     HealthStatus: "«interface» HealthStatus" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly status": "'ok'"
@@ -703,7 +797,10 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+isDatabaseAvailable()": "Promise<boolean>"
     }
-    CheckHealthUseCase -> HealthStatus { style.stroke: "#73859A" }
+    CheckHealthUseCase -> ref_CheckHealthUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    CheckHealthUseCase -> HealthStatus { style.stroke: "#365776" }
+    CheckHealthUseCase -> IHealthProbe { style.stroke: "#365776" }
+    CheckHealthUseCase -> ref_CheckHealthUseCase_ServiceUnavailableError { style.stroke: "#758396" }
   }
   leaderboard: {
     direction: right
@@ -719,6 +816,8 @@ L1: "2 · Aplicación" {
       "+constructor(reader: IBestAttemptReader, rankings: RankingPolicyRegistry)"
       "+execute(query: LeaderboardQuery)": "Promise<LeaderboardPage>"
     }
+    ref_GetLeaderboardPageUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetLeaderboardPageUseCase_RankingPolicyRegistry: "RankingPolicyRegistry\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     GetLeaderboardUseCase: "GetLeaderboardUseCase\nUseCase<GetLeaderboardInput, Leaderboard>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly page": "UseCase<LeaderboardQuery, LeaderboardPage>"
@@ -729,11 +828,16 @@ L1: "2 · Aplicación" {
       "+execute(input: GetLeaderboardInput)": "Promise<Leaderboard>"
       "-checkLevelExists(input: GetLeaderboardInput)": "Promise<void>"
     }
+    ref_GetLeaderboardUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetLeaderboardUseCase_ILevelCatalog: "ILevelCatalog\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetLeaderboardUseCase_RankingPolicyRegistry: "RankingPolicyRegistry\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_GetLeaderboardUseCase_NotFoundError: "NotFoundError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     IBestAttemptReader: "«interface» IBestAttemptReader" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+page(scope: RankingScope, policy: IRankingPolicy, limit: number, offset: number)": "Promise<{ total: number; rows: RankedRow[] }>"
       "+positionOf(scope: RankingScope, policy: IRankingPolicy, userId: string)": "Promise<RankedRow | null>"
     }
+    ref_IBestAttemptReader_IRankingPolicy: "IRankingPolicy\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     Leaderboard: "«interface» Leaderboard\nLeaderboardPage" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly me": "LeaderboardEntry | null"
@@ -760,19 +864,37 @@ L1: "2 · Aplicación" {
       "+readonly displayName": "string"
       "+readonly result": "RankedResult"
     }
+    ref_RankedRow_RankedResult: "RankedResult\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     RankingScope: "«interface» RankingScope" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly gameId": "GameId"
       "+readonly topology": "Topology"
       "+readonly levelId": "string | null"
     }
-    GetLeaderboardInput -> LeaderboardQuery { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    GetLeaderboardPageUseCase -> IBestAttemptReader { style.stroke: "#73859A" }
-    GetLeaderboardUseCase -> GetLeaderboardInput { style.stroke: "#73859A" }
-    IBestAttemptReader -> RankedRow { style.stroke: "#73859A" }
-    Leaderboard -> LeaderboardPage { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    LeaderboardPage -> RankingScope { style.stroke: "#73859A" }
-    LeaderboardQuery -> RankingScope { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetLeaderboardInput -> LeaderboardQuery { target-arrowhead: { shape: triangle; style.filled: false } }
+    GetLeaderboardPageUseCase -> ref_GetLeaderboardPageUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetLeaderboardPageUseCase -> LeaderboardQuery { style.stroke: "#365776" }
+    GetLeaderboardPageUseCase -> LeaderboardPage { style.stroke: "#365776" }
+    GetLeaderboardPageUseCase -> IBestAttemptReader { style.stroke: "#365776" }
+    GetLeaderboardPageUseCase -> ref_GetLeaderboardPageUseCase_RankingPolicyRegistry { style.stroke: "#758396" }
+    GetLeaderboardPageUseCase -> RankingScope { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> ref_GetLeaderboardUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetLeaderboardUseCase -> GetLeaderboardInput { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> Leaderboard { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> LeaderboardQuery { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> LeaderboardPage { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> IBestAttemptReader { style.stroke: "#365776" }
+    GetLeaderboardUseCase -> ref_GetLeaderboardUseCase_ILevelCatalog { style.stroke: "#758396" }
+    GetLeaderboardUseCase -> ref_GetLeaderboardUseCase_RankingPolicyRegistry { style.stroke: "#758396" }
+    GetLeaderboardUseCase -> ref_GetLeaderboardUseCase_NotFoundError { style.stroke: "#758396" }
+    GetLeaderboardUseCase -> GetLeaderboardPageUseCase { style.stroke: "#02796E" }
+    IBestAttemptReader -> RankingScope { style.stroke: "#365776" }
+    IBestAttemptReader -> ref_IBestAttemptReader_IRankingPolicy { style.stroke: "#758396" }
+    IBestAttemptReader -> RankedRow { style.stroke: "#365776" }
+    Leaderboard -> LeaderboardPage { target-arrowhead: { shape: triangle; style.filled: false } }
+    LeaderboardPage -> RankingScope { style.stroke: "#365776" }
+    LeaderboardQuery -> RankingScope { target-arrowhead: { shape: triangle; style.filled: false } }
+    RankedRow -> ref_RankedRow_RankedResult { style.stroke: "#758396" }
   }
   levels: {
     direction: right
@@ -796,6 +918,12 @@ L1: "2 · Aplicación" {
       "+findByIds(ids: readonly string[])": "Promise<ReadonlyMap<string, CatalogEntry>>"
       "+findDetailsByIds(ids: readonly string[])": "Promise<readonly LevelDetails[]>"
     }
+    ILevelCursorCodec: "«interface» ILevelCursorCodec" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+encode(position: LevelCursorPosition)": "string"
+      "+decode(cursor: string)": "LevelCursorPosition | undefined"
+    }
+    ref_ILevelCursorCodec_LevelCursorPosition: "LevelCursorPosition\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ILevelRepository: "«interface» ILevelRepository" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+listChangedAfter(query: LevelChangesQuery)": "Promise<LevelChange[]>"
@@ -807,6 +935,7 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+check(level: unknown)": "FieldError[]"
     }
+    ref_ILevelSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelChange: "«interface» LevelChange" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly changeXid": "bigint"
@@ -820,6 +949,7 @@ L1: "2 · Aplicación" {
       "+readonly after": "LevelCursorPosition"
       "+readonly limit": "number"
     }
+    ref_LevelChangesQuery_LevelCursorPosition: "LevelCursorPosition\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelDetails: "«interface» LevelDetails" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly id": "string"
@@ -841,6 +971,9 @@ L1: "2 · Aplicación" {
       "-checkId(level: SchemaValidLevel)": "FieldError[]"
       "-checkStructure(level: SchemaValidLevel)": "FieldError[]"
     }
+    ref_LevelValidator_LevelVariantRegistry: "LevelVariantRegistry\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelValidator_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelValidator_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ListLevelsInput: "«interface» ListLevelsInput" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly gameId": "LevelGameId"
@@ -852,9 +985,13 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly levels": "ILevelRepository"
       "-readonly variants": "LevelVariantRegistry"
-      "+constructor(levels: ILevelRepository, variants: LevelVariantRegistry)"
+      "-readonly cursors": "ILevelCursorCodec"
+      "+constructor(levels: ILevelRepository, variants: LevelVariantRegistry, cursors: ILevelCursorCodec)"
       "+execute(input: ListLevelsInput)": "Promise<LevelsPage>"
     }
+    ref_ListLevelsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListLevelsUseCase_LevelVariantRegistry: "LevelVariantRegistry\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ListLevelsUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PublishBundledLevelsUseCase: "PublishBundledLevelsUseCase\nUseCase<void, PublishSummary>" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly source": "IBundledLevelSource"
@@ -864,6 +1001,9 @@ L1: "2 · Aplicación" {
       "+execute()": "Promise<PublishSummary>"
       "-validateAll(files: readonly BundledLevelFile[])": "ValidatedLevel[]"
     }
+    ref_PublishBundledLevelsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PublishBundledLevelsUseCase_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PublishBundledLevelsUseCase_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PublishSummary: "«interface» PublishSummary" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly created": "number"
@@ -891,6 +1031,8 @@ L1: "2 · Aplicación" {
       "+constructor(validator: LevelValidator, levels: ILevelRepository)"
       "+execute(input: UpsertLevelInput)": "Promise<LevelDocument>"
     }
+    ref_UpsertLevelUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UpsertLevelUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ValidatedLevel: "«interface» ValidatedLevel" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly id": "string"
@@ -900,13 +1042,42 @@ L1: "2 · Aplicación" {
       "+readonly version": "number"
       "+readonly document": "LevelDocument"
     }
-    IBundledLevelSource -> BundledLevelFile { style.stroke: "#73859A" }
-    ILevelCatalog -> CatalogEntry { style.stroke: "#73859A" }
-    ILevelRepository -> LevelChange { style.stroke: "#73859A" }
-    LevelValidator -> ILevelSchemaChecker { style.stroke: "#73859A" }
-    ListLevelsUseCase -> ILevelRepository { style.stroke: "#73859A" }
-    PublishBundledLevelsUseCase -> BundledLevelFile { style.stroke: "#73859A" }
-    UpsertLevelUseCase -> ILevelRepository { style.stroke: "#73859A" }
+    IBundledLevelSource -> BundledLevelFile { style.stroke: "#365776" }
+    ILevelCatalog -> CatalogEntry { style.stroke: "#365776" }
+    ILevelCatalog -> LevelDetails { style.stroke: "#365776" }
+    ILevelCursorCodec -> ref_ILevelCursorCodec_LevelCursorPosition { style.stroke: "#758396" }
+    ILevelRepository -> LevelChangesQuery { style.stroke: "#365776" }
+    ILevelRepository -> LevelChange { style.stroke: "#365776" }
+    ILevelRepository -> ValidatedLevel { style.stroke: "#365776" }
+    ILevelSchemaChecker -> ref_ILevelSchemaChecker_FieldError { style.stroke: "#758396" }
+    LevelChangesQuery -> ref_LevelChangesQuery_LevelCursorPosition { style.stroke: "#758396" }
+    LevelValidator -> ILevelSchemaChecker { style.stroke: "#365776" }
+    LevelValidator -> ref_LevelValidator_LevelVariantRegistry { style.stroke: "#758396" }
+    LevelValidator -> ValidatedLevel { style.stroke: "#365776" }
+    LevelValidator -> ref_LevelValidator_InvalidLevelError { style.stroke: "#758396" }
+    LevelValidator -> SchemaValidLevel { style.stroke: "#365776" }
+    LevelValidator -> ref_LevelValidator_FieldError { style.stroke: "#758396" }
+    ListLevelsUseCase -> ref_ListLevelsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    ListLevelsUseCase -> ListLevelsInput { style.stroke: "#365776" }
+    ListLevelsUseCase -> LevelsPage { style.stroke: "#365776" }
+    ListLevelsUseCase -> ILevelRepository { style.stroke: "#365776" }
+    ListLevelsUseCase -> ref_ListLevelsUseCase_LevelVariantRegistry { style.stroke: "#758396" }
+    ListLevelsUseCase -> ILevelCursorCodec { style.stroke: "#365776" }
+    ListLevelsUseCase -> ref_ListLevelsUseCase_ValidationError { style.stroke: "#758396" }
+    PublishBundledLevelsUseCase -> ref_PublishBundledLevelsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PublishBundledLevelsUseCase -> PublishSummary { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> IBundledLevelSource { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> LevelValidator { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> ILevelRepository { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> BundledLevelFile { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> ValidatedLevel { style.stroke: "#365776" }
+    PublishBundledLevelsUseCase -> ref_PublishBundledLevelsUseCase_InvalidLevelError { style.stroke: "#758396" }
+    PublishBundledLevelsUseCase -> ref_PublishBundledLevelsUseCase_FieldError { style.stroke: "#758396" }
+    UpsertLevelUseCase -> ref_UpsertLevelUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    UpsertLevelUseCase -> UpsertLevelInput { style.stroke: "#365776" }
+    UpsertLevelUseCase -> LevelValidator { style.stroke: "#365776" }
+    UpsertLevelUseCase -> ILevelRepository { style.stroke: "#365776" }
+    UpsertLevelUseCase -> ref_UpsertLevelUseCase_ValidationError { style.stroke: "#758396" }
   }
   progress: {
     direction: right
@@ -915,6 +1086,7 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly games": "readonly GameProgress[]"
     }
+    ref_AllProgress_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     BestAttemptRecord: "«interface» BestAttemptRecord\nResultColumns" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly gameId": "GameId"
@@ -932,15 +1104,18 @@ L1: "2 · Aplicación" {
       "+constructor(progress: IProgressRepository)"
       "+execute(input: GetProgressInput)": "Promise<AllProgress>"
     }
+    ref_GetProgressUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     IProgressRepository: "«interface» IProgressRepository" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+findAllOf(userId: string)": "Promise<GameProgress[]>"
     }
+    ref_IProgressRepository_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     IProgressSchemaChecker: "«interface» IProgressSchemaChecker" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+checkUpdate(body: unknown)": "FieldError[]"
       "+checkGameProgress(progress: unknown)": "FieldError[]"
     }
+    ref_IProgressSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ITransactionRunner: "«interface» ITransactionRunner" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>)": "Promise<T>"
@@ -952,10 +1127,12 @@ L1: "2 · Aplicación" {
       "+saveProgress(userId: string, progress: GameProgress)": "Promise<void>"
       "+saveBestAttempts(userId: string, attempts: readonly BestAttemptRecord[])": "Promise<void>"
     }
-    ResultColumns: "«interface» ResultColumns\nBestAttemptColumns" {
+    ref_ProgressUnitOfWork_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ResultColumns: "«interface» ResultColumns\nResultMetrics" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly achievedAt": "string"
     }
+    ref_ResultColumns_ResultMetrics: "ResultMetrics\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SyncProgressInput: "«interface» SyncProgressInput" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly userId": "string"
@@ -976,11 +1153,47 @@ L1: "2 · Aplicación" {
       "-parse(input: SyncProgressInput)": "GameProgress"
       "-checkLevelsExist(gameId: GameId, variant: IProgressVariantStrategy, sections: Sections, ids: readonly string[])": "Promise<void>"
     }
-    BestAttemptRecord -> ResultColumns { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    GetProgressUseCase -> AllProgress { style.stroke: "#73859A" }
-    ITransactionRunner -> ProgressUnitOfWork { style.stroke: "#73859A" }
-    ProgressUnitOfWork -> BestAttemptRecord { style.stroke: "#73859A" }
-    SyncProgressUseCase -> IProgressSchemaChecker { style.stroke: "#73859A" }
+    ref_SyncProgressUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_ProgressVariantRegistry: "ProgressVariantRegistry\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_PlausibilityPolicy: "PlausibilityPolicy\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_ProgressConsolidator: "ProgressConsolidator\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_ILevelCatalog: "ILevelCatalog\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_ImplausibleResultError: "ImplausibleResultError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_RankedResults: "RankedResults\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_HighScoreSection: "HighScoreSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_LevelsSection: "LevelsSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SyncProgressUseCase_IProgressVariantStrategy: "IProgressVariantStrategy\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AllProgress -> ref_AllProgress_GameProgress { style.stroke: "#758396" }
+    BestAttemptRecord -> ResultColumns { target-arrowhead: { shape: triangle; style.filled: false } }
+    GetProgressUseCase -> ref_GetProgressUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetProgressUseCase -> GetProgressInput { style.stroke: "#365776" }
+    GetProgressUseCase -> AllProgress { style.stroke: "#365776" }
+    GetProgressUseCase -> IProgressRepository { style.stroke: "#365776" }
+    IProgressRepository -> ref_IProgressRepository_GameProgress { style.stroke: "#758396" }
+    IProgressSchemaChecker -> ref_IProgressSchemaChecker_FieldError { style.stroke: "#758396" }
+    ITransactionRunner -> ProgressUnitOfWork { style.stroke: "#365776" }
+    ProgressUnitOfWork -> ref_ProgressUnitOfWork_GameProgress { style.stroke: "#758396" }
+    ProgressUnitOfWork -> BestAttemptRecord { style.stroke: "#365776" }
+    ResultColumns -> ref_ResultColumns_ResultMetrics { target-arrowhead: { shape: triangle; style.filled: false } }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    SyncProgressUseCase -> SyncProgressInput { style.stroke: "#365776" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_GameProgress { style.stroke: "#758396" }
+    SyncProgressUseCase -> IProgressSchemaChecker { style.stroke: "#365776" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_ProgressVariantRegistry { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_PlausibilityPolicy { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_ProgressConsolidator { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_ILevelCatalog { style.stroke: "#758396" }
+    SyncProgressUseCase -> ITransactionRunner { style.stroke: "#365776" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_IClock { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_ImplausibleResultError { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_RankedResults { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_ValidationError { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_HighScoreSection { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_LevelsSection { style.stroke: "#758396" }
+    SyncProgressUseCase -> ref_SyncProgressUseCase_IProgressVariantStrategy { style.stroke: "#758396" }
   }
   users: {
     direction: right
@@ -990,6 +1203,12 @@ L1: "2 · Aplicación" {
       "+create(user: NewUser)": "Promise<User>"
       "+findCredentialsByEmail(email: string)": "Promise<UserCredentials | undefined>"
     }
+    ref_IUserRepository_NewUser: "NewUser\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_IUserRepository_User: "User\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_IUserRepository_UserCredentials: "UserCredentials\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    IUserRepository -> ref_IUserRepository_NewUser { style.stroke: "#758396" }
+    IUserRepository -> ref_IUserRepository_User { style.stroke: "#758396" }
+    IUserRepository -> ref_IUserRepository_UserCredentials { style.stroke: "#758396" }
   }
   wallet: {
     direction: right
@@ -1005,11 +1224,28 @@ L1: "2 · Aplicación" {
       "+constructor(history: ISpendHistory, wallets: WalletCalculator)"
       "+execute(input: GetWalletInput)": "Promise<WalletView>"
     }
+    ref_GetWalletUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    IEconomyFileReader: "«interface» IEconomyFileReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+read()": "Promise<MappedEconomyData>"
+    }
     IEconomySource: "«interface» IEconomySource" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+config()": "EconomyConfig"
       "+catalog()": "ShopCatalog"
     }
+    ref_IEconomySource_EconomyConfig: "EconomyConfig\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_IEconomySource_ShopCatalog: "ShopCatalog\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    InMemoryEconomySource: "InMemoryEconomySource\nIEconomySource" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly economy": "EconomyConfig"
+      "-readonly shop": "ShopCatalog"
+      "+constructor(economy: EconomyConfig, shop: ShopCatalog)"
+      "+config()": "EconomyConfig"
+      "+catalog()": "ShopCatalog"
+    }
+    ref_InMemoryEconomySource_EconomyConfig: "EconomyConfig\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_InMemoryEconomySource_ShopCatalog: "ShopCatalog\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     IRewardSnapshotReader: "«interface» IRewardSnapshotReader" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readForUser(userId: string, levelIds: readonly string[])": "Promise<WalletRewardSnapshot>"
@@ -1018,14 +1254,30 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+findAllOf(userId: string)": "Promise<SpendEntry[]>"
     }
+    ref_ISpendHistory_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ISpendSchemaChecker: "«interface» ISpendSchemaChecker" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+checkBatch(body: unknown)": "FieldError[]"
     }
+    ref_ISpendSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ISpendTransactionRunner: "«interface» ISpendTransactionRunner" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+run<T>(work: (unit: SpendUnitOfWork) => Promise<T>)": "Promise<T>"
     }
+    LoadEconomyUseCase: "LoadEconomyUseCase\nUseCase<void, IEconomySource>" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "-readonly reader": "IEconomyFileReader"
+      "+constructor(reader: IEconomyFileReader)"
+      "+execute()": "Promise<IEconomySource>"
+    }
+    ref_LoadEconomyUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    MappedEconomyData: "«interface» MappedEconomyData" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly economy": "EconomyConfig"
+      "+readonly items": "readonly ShopItem[]"
+    }
+    ref_MappedEconomyData_EconomyConfig: "EconomyConfig\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_MappedEconomyData_ShopItem: "ShopItem\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     RecordSpendsInput: "«interface» RecordSpendsInput" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly userId": "string"
@@ -1040,6 +1292,9 @@ L1: "2 · Aplicación" {
       "+constructor(schema: ISpendSchemaChecker, economy: IEconomySource, transactions: ISpendTransactionRunner, wallets: WalletCalculator)"
       "+execute(input: RecordSpendsInput)": "Promise<SpendResult>"
     }
+    ref_RecordSpendsUseCase_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RecordSpendsUseCase_ValidationError: "ValidationError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RecordSpendsUseCase_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SpendResult: "«interface» SpendResult" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly results": "readonly SpendOutcome[]"
@@ -1050,6 +1305,7 @@ L1: "2 · Aplicación" {
       "+lockUser(userId: string)": "Promise<void>"
       "+add(userId: string, entries: readonly SpendEntry[])": "Promise<void>"
     }
+    ref_SpendUnitOfWork_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     WalletCalculator: "WalletCalculator" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly progress": "IProgressRepository"
@@ -1058,11 +1314,16 @@ L1: "2 · Aplicación" {
       "+constructor(progress: IProgressRepository, economy: IEconomySource, rewards: IRewardSnapshotReader)"
       "+walletOf(userId: string, history: readonly SpendEntry[])": "Promise<WalletView>"
     }
+    ref_WalletCalculator_IProgressRepository: "IProgressRepository\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletCalculator_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletCalculator_Wallet: "Wallet\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     WalletRewardSnapshot: "«interface» WalletRewardSnapshot" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly levels": "readonly LevelDetails[]"
       "+readonly entitlements": "readonly LevelEntitlement[]"
     }
+    ref_WalletRewardSnapshot_LevelDetails: "LevelDetails\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletRewardSnapshot_LevelEntitlement: "LevelEntitlement\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     WalletView: "«interface» WalletView" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly earned": "number"
@@ -1071,13 +1332,49 @@ L1: "2 · Aplicación" {
       "+readonly inventory": "Readonly<Record<string, number>>"
       "+readonly history": "readonly SpendEntry[]"
     }
-    GetWalletUseCase -> GetWalletInput { style.stroke: "#73859A" }
-    IRewardSnapshotReader -> WalletRewardSnapshot { style.stroke: "#73859A" }
-    ISpendTransactionRunner -> SpendUnitOfWork { style.stroke: "#73859A" }
-    RecordSpendsUseCase -> IEconomySource { style.stroke: "#73859A" }
-    SpendResult -> WalletView { style.stroke: "#73859A" }
-    SpendUnitOfWork -> ISpendHistory { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
-    WalletCalculator -> IEconomySource { style.stroke: "#73859A" }
+    ref_WalletView_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    GetWalletUseCase -> ref_GetWalletUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    GetWalletUseCase -> GetWalletInput { style.stroke: "#365776" }
+    GetWalletUseCase -> WalletView { style.stroke: "#365776" }
+    GetWalletUseCase -> ISpendHistory { style.stroke: "#365776" }
+    GetWalletUseCase -> WalletCalculator { style.stroke: "#365776" }
+    IEconomyFileReader -> MappedEconomyData { style.stroke: "#365776" }
+    IEconomySource -> ref_IEconomySource_EconomyConfig { style.stroke: "#758396" }
+    IEconomySource -> ref_IEconomySource_ShopCatalog { style.stroke: "#758396" }
+    InMemoryEconomySource -> IEconomySource { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    InMemoryEconomySource -> ref_InMemoryEconomySource_EconomyConfig { style.stroke: "#758396" }
+    InMemoryEconomySource -> ref_InMemoryEconomySource_ShopCatalog { style.stroke: "#758396" }
+    IRewardSnapshotReader -> WalletRewardSnapshot { style.stroke: "#365776" }
+    ISpendHistory -> ref_ISpendHistory_SpendEntry { style.stroke: "#758396" }
+    ISpendSchemaChecker -> ref_ISpendSchemaChecker_FieldError { style.stroke: "#758396" }
+    ISpendTransactionRunner -> SpendUnitOfWork { style.stroke: "#365776" }
+    LoadEconomyUseCase -> ref_LoadEconomyUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LoadEconomyUseCase -> IEconomySource { style.stroke: "#365776" }
+    LoadEconomyUseCase -> IEconomyFileReader { style.stroke: "#365776" }
+    LoadEconomyUseCase -> InMemoryEconomySource { style.stroke: "#365776" }
+    MappedEconomyData -> ref_MappedEconomyData_EconomyConfig { style.stroke: "#758396" }
+    MappedEconomyData -> ref_MappedEconomyData_ShopItem { style.stroke: "#758396" }
+    RecordSpendsUseCase -> ref_RecordSpendsUseCase_UseCase { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    RecordSpendsUseCase -> RecordSpendsInput { style.stroke: "#365776" }
+    RecordSpendsUseCase -> SpendResult { style.stroke: "#365776" }
+    RecordSpendsUseCase -> ISpendSchemaChecker { style.stroke: "#365776" }
+    RecordSpendsUseCase -> IEconomySource { style.stroke: "#365776" }
+    RecordSpendsUseCase -> ISpendTransactionRunner { style.stroke: "#365776" }
+    RecordSpendsUseCase -> WalletCalculator { style.stroke: "#365776" }
+    RecordSpendsUseCase -> ref_RecordSpendsUseCase_ValidationError { style.stroke: "#758396" }
+    RecordSpendsUseCase -> ref_RecordSpendsUseCase_SpendEntry { style.stroke: "#758396" }
+    SpendResult -> WalletView { style.stroke: "#365776" }
+    SpendUnitOfWork -> ISpendHistory { target-arrowhead: { shape: triangle; style.filled: false } }
+    SpendUnitOfWork -> ref_SpendUnitOfWork_SpendEntry { style.stroke: "#758396" }
+    WalletCalculator -> ref_WalletCalculator_IProgressRepository { style.stroke: "#758396" }
+    WalletCalculator -> IEconomySource { style.stroke: "#365776" }
+    WalletCalculator -> IRewardSnapshotReader { style.stroke: "#365776" }
+    WalletCalculator -> ref_WalletCalculator_SpendEntry { style.stroke: "#758396" }
+    WalletCalculator -> WalletView { style.stroke: "#365776" }
+    WalletCalculator -> ref_WalletCalculator_Wallet { style.stroke: "#758396" }
+    WalletRewardSnapshot -> ref_WalletRewardSnapshot_LevelDetails { style.stroke: "#758396" }
+    WalletRewardSnapshot -> ref_WalletRewardSnapshot_LevelEntitlement { style.stroke: "#758396" }
+    WalletView -> ref_WalletView_SpendEntry { style.stroke: "#758396" }
   }
 }
 L2: "3 · Adaptadores" {
@@ -1089,9 +1386,12 @@ L2: "3 · Adaptadores" {
     style: { fill: "#FFFFFF"; stroke: "#754091"; stroke-dash: 4; font-size: 22; bold: true }
     Argon2PasswordHasher: "Argon2PasswordHasher\nIPasswordHasher" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-dummyHash": "Promise<string> | undefined"
       "+hash(password: string)": "Promise<string>"
       "+verify(passwordHash: string, password: string)": "Promise<boolean>"
+      "+verifyDummy(password: string)": "Promise<void>"
     }
+    ref_Argon2PasswordHasher_IPasswordHasher: "IPasswordHasher\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     AuthController: "AuthController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly registerUser": "UseCase<RegisterInput, AuthResult>"
@@ -1100,6 +1400,12 @@ L2: "3 · Adaptadores" {
       "+register(dto: RegisterDto)": "Promise<AuthResponse>"
       "+login(dto: LoginDto)": "Promise<AuthResponse>"
     }
+    ref_AuthController_RegisterUserUseCase: "RegisterUserUseCase\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthController_RegisterInput: "RegisterInput\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthController_AuthResult: "AuthResult\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthController_LoginUseCase: "LoginUseCase\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthController_Credentials: "Credentials\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     AuthResponse: "«interface» AuthResponse" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly accessToken": "string"
@@ -1116,6 +1422,9 @@ L2: "3 · Adaptadores" {
       "-readsOptionalUser(context: ExecutionContext)": "boolean"
       "-authenticateIfPossible(request: AuthenticatedRequest)": "Promise<void>"
     }
+    ref_JwtAuthGuard_ITokenVerifier: "ITokenVerifier\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtAuthGuard_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtAuthGuard_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     JwtTokenIssuer: "JwtTokenIssuer\nITokenIssuer" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly jwt": "JwtService"
@@ -1123,12 +1432,18 @@ L2: "3 · Adaptadores" {
       "+constructor(jwt: JwtService, config: AppConfig)"
       "+issue(subject: { readonly userId: string; readonly role: Role })": "Promise<IssuedToken>"
     }
+    ref_JwtTokenIssuer_ITokenIssuer: "ITokenIssuer\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtTokenIssuer_AppConfig: "AppConfig\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtTokenIssuer_IssuedToken: "IssuedToken\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     JwtTokenVerifier: "JwtTokenVerifier\nITokenVerifier" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly jwt": "JwtService"
       "+constructor(jwt: JwtService)"
       "+verify(token: string)": "Promise<AuthenticatedUser>"
     }
+    ref_JwtTokenVerifier_ITokenVerifier: "ITokenVerifier\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtTokenVerifier_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_JwtTokenVerifier_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LoginDto: "LoginDto" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+email": "string"
@@ -1146,7 +1461,29 @@ L2: "3 · Adaptadores" {
       "+constructor(reflector: Reflector)"
       "+canActivate(context: ExecutionContext)": "boolean"
     }
-    AuthController -> AuthResponse { style.stroke: "#73859A" }
+    ref_RolesGuard_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_RolesGuard_ForbiddenError: "ForbiddenError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    Argon2PasswordHasher -> ref_Argon2PasswordHasher_IPasswordHasher { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    AuthController -> ref_AuthController_RegisterUserUseCase { style.stroke: "#02796E" }
+    AuthController -> ref_AuthController_UseCase { style.stroke: "#758396" }
+    AuthController -> ref_AuthController_RegisterInput { style.stroke: "#758396" }
+    AuthController -> ref_AuthController_AuthResult { style.stroke: "#758396" }
+    AuthController -> ref_AuthController_LoginUseCase { style.stroke: "#02796E" }
+    AuthController -> ref_AuthController_Credentials { style.stroke: "#758396" }
+    AuthController -> RegisterDto { style.stroke: "#365776" }
+    AuthController -> AuthResponse { style.stroke: "#365776" }
+    AuthController -> LoginDto { style.stroke: "#365776" }
+    JwtAuthGuard -> ref_JwtAuthGuard_ITokenVerifier { style.stroke: "#758396" }
+    JwtAuthGuard -> ref_JwtAuthGuard_AuthenticatedUser { style.stroke: "#758396" }
+    JwtAuthGuard -> ref_JwtAuthGuard_UnauthorizedError { style.stroke: "#758396" }
+    JwtTokenIssuer -> ref_JwtTokenIssuer_ITokenIssuer { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    JwtTokenIssuer -> ref_JwtTokenIssuer_AppConfig { style.stroke: "#758396" }
+    JwtTokenIssuer -> ref_JwtTokenIssuer_IssuedToken { style.stroke: "#758396" }
+    JwtTokenVerifier -> ref_JwtTokenVerifier_ITokenVerifier { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    JwtTokenVerifier -> ref_JwtTokenVerifier_AuthenticatedUser { style.stroke: "#758396" }
+    JwtTokenVerifier -> ref_JwtTokenVerifier_UnauthorizedError { style.stroke: "#758396" }
+    RolesGuard -> ref_RolesGuard_AuthenticatedUser { style.stroke: "#758396" }
+    RolesGuard -> ref_RolesGuard_ForbiddenError { style.stroke: "#758396" }
   }
   common: {
     direction: right
@@ -1161,6 +1498,7 @@ L2: "3 · Adaptadores" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "#throwThrottlingException(_context: ExecutionContext, detail: ThrottlerLimitDetail)": "Promise<void>"
     }
+    ref_AppThrottlerGuard_TooManyRequestsError: "TooManyRequestsError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ContractSchemaValidator: "ContractSchemaValidator" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly validate": "ValidateFunction"
@@ -1168,6 +1506,7 @@ L2: "3 · Adaptadores" {
       "+static create(files: readonly string[], reference: string)": "Promise<ContractSchemaValidator>"
       "+check(value: unknown)": "FieldError[]"
     }
+    ref_ContractSchemaValidator_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     GlobalExceptionFilter: "GlobalExceptionFilter\nExceptionFilter" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly logger": "Logger"
@@ -1182,6 +1521,8 @@ L2: "3 · Adaptadores" {
       "+recordDuration(name: string, milliseconds: number)": "void"
       "+reportOverBudget(name: string, milliseconds: number, budgetMilliseconds: number)": "void"
     }
+    ref_LoggerMetrics_IMetrics: "IMetrics\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LoggerMetrics_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     MappedException: "«interface» MappedException" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly code": "ProblemCode"
@@ -1189,6 +1530,7 @@ L2: "3 · Adaptadores" {
       "+readonly headers": "Readonly<Record<string, string>>"
       "+readonly unexpected?": "unknown"
     }
+    ref_MappedException_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     NestLogger: "NestLogger\nILogger" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly sink": "LoggerService"
@@ -1201,6 +1543,7 @@ L2: "3 · Adaptadores" {
       "-line(message: string, data: LogData | undefined)": "string"
       "-static fields(data: LogData | undefined)": "string"
     }
+    ref_NestLogger_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProblemDetails: "«interface» ProblemDetails" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly type": "string"
@@ -1211,6 +1554,7 @@ L2: "3 · Adaptadores" {
       "+readonly code": "ProblemCode"
       "+readonly errors?": "readonly FieldError[]"
     }
+    ref_ProblemDetails_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProblemType: "«interface» ProblemType" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly status": "number"
@@ -1234,6 +1578,17 @@ L2: "3 · Adaptadores" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+now()": "Date"
     }
+    ref_SystemClock_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AppThrottlerGuard -> ref_AppThrottlerGuard_TooManyRequestsError { style.stroke: "#758396" }
+    ContractSchemaValidator -> ref_ContractSchemaValidator_FieldError { style.stroke: "#758396" }
+    LoggerMetrics -> ref_LoggerMetrics_IMetrics { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    LoggerMetrics -> ref_LoggerMetrics_ILogger { style.stroke: "#758396" }
+    MappedException -> ref_MappedException_FieldError { style.stroke: "#758396" }
+    NestLogger -> ref_NestLogger_ILogger { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    NestLogger -> RequestContext { style.stroke: "#365776" }
+    ProblemDetails -> ref_ProblemDetails_FieldError { style.stroke: "#758396" }
+    RequestContextInterceptor -> RequestContext { style.stroke: "#365776" }
+    SystemClock -> ref_SystemClock_IClock { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
   }
   health: {
     direction: right
@@ -1244,6 +1599,9 @@ L2: "3 · Adaptadores" {
       "+constructor(checkHealth: UseCase<void, HealthStatus>)"
       "+check()": "Promise<HealthStatus>"
     }
+    ref_HealthController_CheckHealthUseCase: "CheckHealthUseCase\nAplicación · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthController_HealthStatus: "HealthStatus\nAplicación · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaHealthProbe: "PrismaHealthProbe\nIHealthProbe" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
@@ -1251,6 +1609,13 @@ L2: "3 · Adaptadores" {
       "+constructor(prisma: PrismaService, timeoutMs?: number)"
       "+isDatabaseAvailable()": "Promise<boolean>"
     }
+    ref_PrismaHealthProbe_IHealthProbe: "IHealthProbe\nAplicación · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaHealthProbe_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    HealthController -> ref_HealthController_CheckHealthUseCase { style.stroke: "#02796E" }
+    HealthController -> ref_HealthController_UseCase { style.stroke: "#758396" }
+    HealthController -> ref_HealthController_HealthStatus { style.stroke: "#758396" }
+    PrismaHealthProbe -> ref_PrismaHealthProbe_IHealthProbe { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaHealthProbe -> ref_PrismaHealthProbe_PrismaService { style.stroke: "#758396" }
   }
   leaderboard: {
     direction: right
@@ -1261,6 +1626,11 @@ L2: "3 · Adaptadores" {
       "+constructor(getLeaderboard: UseCase<GetLeaderboardInput, Leaderboard>)"
       "+get(params: LeaderboardParams, query: LeaderboardQueryDto, user: AuthenticatedUser | undefined)": "Promise<Leaderboard>"
     }
+    ref_LeaderboardController_GetLeaderboardUseCase: "GetLeaderboardUseCase\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardController_GetLeaderboardInput: "GetLeaderboardInput\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardController_Leaderboard: "Leaderboard\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardController_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LeaderboardParams: "LeaderboardParams" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+gameId": "GameId"
@@ -1280,6 +1650,11 @@ L2: "3 · Adaptadores" {
       "+positionOf(scope: RankingScope, policy: IRankingPolicy, userId: string)": "Promise<RankedRow | null>"
       "-count(results: Prisma.Sql)": "Promise<number>"
     }
+    ref_PrismaBestAttemptReader_IBestAttemptReader: "IBestAttemptReader\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaBestAttemptReader_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaBestAttemptReader_RankingScope: "RankingScope\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaBestAttemptReader_IRankingPolicy: "IRankingPolicy\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaBestAttemptReader_RankedRow: "RankedRow\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ResultRow: "«interface» ResultRow" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+user_id": "string"
@@ -1293,7 +1668,19 @@ L2: "3 · Adaptadores" {
       "+achieved_at": "Date"
       "+rank": "number"
     }
-    LeaderboardController -> LeaderboardParams { style.stroke: "#73859A" }
+    LeaderboardController -> ref_LeaderboardController_GetLeaderboardUseCase { style.stroke: "#02796E" }
+    LeaderboardController -> ref_LeaderboardController_UseCase { style.stroke: "#758396" }
+    LeaderboardController -> ref_LeaderboardController_GetLeaderboardInput { style.stroke: "#758396" }
+    LeaderboardController -> ref_LeaderboardController_Leaderboard { style.stroke: "#758396" }
+    LeaderboardController -> LeaderboardParams { style.stroke: "#365776" }
+    LeaderboardController -> LeaderboardQueryDto { style.stroke: "#365776" }
+    LeaderboardController -> ref_LeaderboardController_AuthenticatedUser { style.stroke: "#758396" }
+    PrismaBestAttemptReader -> ref_PrismaBestAttemptReader_IBestAttemptReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaBestAttemptReader -> ref_PrismaBestAttemptReader_PrismaService { style.stroke: "#758396" }
+    PrismaBestAttemptReader -> ref_PrismaBestAttemptReader_RankingScope { style.stroke: "#758396" }
+    PrismaBestAttemptReader -> ref_PrismaBestAttemptReader_IRankingPolicy { style.stroke: "#758396" }
+    PrismaBestAttemptReader -> ref_PrismaBestAttemptReader_RankedRow { style.stroke: "#758396" }
+    PrismaBestAttemptReader -> ResultRow { style.stroke: "#365776" }
   }
   levels: {
     direction: right
@@ -1305,6 +1692,16 @@ L2: "3 · Adaptadores" {
       "+static create()": "Promise<AjvLevelSchemaChecker>"
       "+check(level: unknown)": "FieldError[]"
     }
+    ref_AjvLevelSchemaChecker_ILevelSchemaChecker: "ILevelSchemaChecker\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvLevelSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvLevelSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    Base64LevelCursorCodec: "Base64LevelCursorCodec\nILevelCursorCodec" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+encode(position: LevelCursorPosition)": "string"
+      "+decode(cursor: string)": "LevelCursorPosition | undefined"
+    }
+    ref_Base64LevelCursorCodec_ILevelCursorCodec: "ILevelCursorCodec\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_Base64LevelCursorCodec_LevelCursorPosition: "LevelCursorPosition\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     FileBundledLevelSource: "FileBundledLevelSource\nIBundledLevelSource" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly root": "string"
@@ -1312,6 +1709,9 @@ L2: "3 · Adaptadores" {
       "+load()": "Promise<readonly BundledLevelFile[]>"
       "-read(path: string)": "Promise<unknown>"
     }
+    ref_FileBundledLevelSource_IBundledLevelSource: "IBundledLevelSource\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_FileBundledLevelSource_BundledLevelFile: "BundledLevelFile\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_FileBundledLevelSource_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelChangeRow: "«interface» LevelChangeRow" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+readonly changeXid": "string"
@@ -1327,6 +1727,12 @@ L2: "3 · Adaptadores" {
       "+publish(body: unknown, response: Response)": "Promise<LevelDocument>"
       "+update(id: string, body: unknown)": "Promise<LevelDocument>"
     }
+    ref_LevelsController_ListLevelsUseCase: "ListLevelsUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsController_ListLevelsInput: "ListLevelsInput\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsController_LevelsPage: "LevelsPage\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsController_UpsertLevelUseCase: "UpsertLevelUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsController_UpsertLevelInput: "UpsertLevelInput\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ListLevelsQuery: "ListLevelsQuery" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+gameId": "LevelGameId"
@@ -1349,6 +1755,10 @@ L2: "3 · Adaptadores" {
       "+findByIds(ids: readonly string[])": "Promise<ReadonlyMap<string, CatalogEntry>>"
       "+findDetailsByIds(ids: readonly string[])": "Promise<readonly LevelDetails[]>"
     }
+    ref_PrismaLevelCatalog_ILevelCatalog: "ILevelCatalog\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelCatalog_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelCatalog_CatalogEntry: "CatalogEntry\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelCatalog_LevelDetails: "LevelDetails\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaLevelRepository: "PrismaLevelRepository\nILevelRepository" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
@@ -1358,7 +1768,62 @@ L2: "3 · Adaptadores" {
       "+create(level: ValidatedLevel)": "Promise<void>"
       "+update(level: ValidatedLevel)": "Promise<void>"
     }
-    LevelsController -> ListLevelsQuery { style.stroke: "#73859A" }
+    ref_PrismaLevelRepository_ILevelRepository: "ILevelRepository\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_LevelChangesQuery: "LevelChangesQuery\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_LevelChange: "LevelChange\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_ValidatedLevel: "ValidatedLevel\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_ConflictError: "ConflictError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaLevelRepository_NotFoundError: "NotFoundError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    SeedConsoleAdapter: "SeedConsoleAdapter" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly publish": "UseCase<void, PublishSummary>"
+      "-readonly output": "SeedConsoleOutput"
+      "+constructor(publish: UseCase<void, PublishSummary>, output?: SeedConsoleOutput)"
+      "+run()": "Promise<void>"
+    }
+    ref_SeedConsoleAdapter_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SeedConsoleAdapter_PublishSummary: "PublishSummary\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SeedConsoleAdapter_InvalidLevelError: "InvalidLevelError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_SeedConsoleAdapter_PublishBundledLevelsUseCase: "PublishBundledLevelsUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    SeedConsoleOutput: "«interface» SeedConsoleOutput" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+log(message: string)": "void"
+      "+error(message: string)": "void"
+    }
+    AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_ILevelSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_ContractSchemaValidator { style.stroke: "#758396" }
+    AjvLevelSchemaChecker -> ref_AjvLevelSchemaChecker_FieldError { style.stroke: "#758396" }
+    Base64LevelCursorCodec -> ref_Base64LevelCursorCodec_ILevelCursorCodec { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    Base64LevelCursorCodec -> ref_Base64LevelCursorCodec_LevelCursorPosition { style.stroke: "#758396" }
+    FileBundledLevelSource -> ref_FileBundledLevelSource_IBundledLevelSource { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    FileBundledLevelSource -> ref_FileBundledLevelSource_BundledLevelFile { style.stroke: "#758396" }
+    FileBundledLevelSource -> ref_FileBundledLevelSource_InvalidLevelError { style.stroke: "#758396" }
+    LevelsController -> ref_LevelsController_ListLevelsUseCase { style.stroke: "#02796E" }
+    LevelsController -> ref_LevelsController_UseCase { style.stroke: "#758396" }
+    LevelsController -> ref_LevelsController_ListLevelsInput { style.stroke: "#758396" }
+    LevelsController -> ref_LevelsController_LevelsPage { style.stroke: "#758396" }
+    LevelsController -> ref_LevelsController_UpsertLevelUseCase { style.stroke: "#02796E" }
+    LevelsController -> ref_LevelsController_UpsertLevelInput { style.stroke: "#758396" }
+    LevelsController -> ListLevelsQuery { style.stroke: "#365776" }
+    PrismaLevelCatalog -> ref_PrismaLevelCatalog_ILevelCatalog { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaLevelCatalog -> ref_PrismaLevelCatalog_PrismaService { style.stroke: "#758396" }
+    PrismaLevelCatalog -> ref_PrismaLevelCatalog_CatalogEntry { style.stroke: "#758396" }
+    PrismaLevelCatalog -> ref_PrismaLevelCatalog_LevelDetails { style.stroke: "#758396" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_ILevelRepository { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_PrismaService { style.stroke: "#758396" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_LevelChangesQuery { style.stroke: "#758396" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_LevelChange { style.stroke: "#758396" }
+    PrismaLevelRepository -> LevelChangeRow { style.stroke: "#365776" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_ValidatedLevel { style.stroke: "#758396" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_ConflictError { style.stroke: "#758396" }
+    PrismaLevelRepository -> LockedLevelRow { style.stroke: "#365776" }
+    PrismaLevelRepository -> ref_PrismaLevelRepository_NotFoundError { style.stroke: "#758396" }
+    SeedConsoleAdapter -> ref_SeedConsoleAdapter_UseCase { style.stroke: "#758396" }
+    SeedConsoleAdapter -> ref_SeedConsoleAdapter_PublishSummary { style.stroke: "#758396" }
+    SeedConsoleAdapter -> SeedConsoleOutput { style.stroke: "#365776" }
+    SeedConsoleAdapter -> ref_SeedConsoleAdapter_InvalidLevelError { style.stroke: "#758396" }
+    SeedConsoleAdapter -> ref_SeedConsoleAdapter_PublishBundledLevelsUseCase { style.stroke: "#02796E" }
   }
   progress: {
     direction: right
@@ -1372,31 +1837,71 @@ L2: "3 · Adaptadores" {
       "+checkUpdate(body: unknown)": "FieldError[]"
       "+checkGameProgress(progress: unknown)": "FieldError[]"
     }
+    ref_AjvProgressSchemaChecker_IProgressSchemaChecker: "IProgressSchemaChecker\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvProgressSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvProgressSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaProgressRepository: "PrismaProgressRepository\nIProgressRepository" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
       "+constructor(prisma: PrismaService)"
       "+findAllOf(userId: string)": "Promise<GameProgress[]>"
     }
+    ref_PrismaProgressRepository_IProgressRepository: "IProgressRepository\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaProgressRepository_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaProgressRepository_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaProgressRepository_HighScoreSection: "HighScoreSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaProgressRepository_LevelsSection: "LevelsSection\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaTransactionRunner: "PrismaTransactionRunner\nITransactionRunner" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
       "+constructor(prisma: PrismaService)"
       "+run<T>(work: (unit: ProgressUnitOfWork) => Promise<T>)": "Promise<T>"
     }
+    ref_PrismaTransactionRunner_ITransactionRunner: "ITransactionRunner\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaTransactionRunner_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaTransactionRunner_ProgressUnitOfWork: "ProgressUnitOfWork\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaTransactionRunner_UnauthorizedError: "UnauthorizedError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ProgressController: "ProgressController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly getProgress": "UseCase<GetProgressInput, AllProgress>"
-      "-readonly syncProgress": "UseCase<SyncProgressInput, GameProgress>"
-      "+constructor(getProgress: UseCase<GetProgressInput, AllProgress>, syncProgress: UseCase<SyncProgressInput, GameProgress>)"
+      "-readonly syncProgress": "UseCase<SyncProgressInput, SyncProgressOutput>"
+      "+constructor(getProgress: UseCase<GetProgressInput, AllProgress>, syncProgress: UseCase<SyncProgressInput, SyncProgressOutput>)"
       "+list(user: AuthenticatedUser)": "Promise<AllProgress>"
-      "+sync(user: AuthenticatedUser, params: SyncProgressParams, body: unknown)": "Promise<GameProgress>"
+      "+sync(user: AuthenticatedUser, params: SyncProgressParams, body: unknown)": "Promise<SyncProgressOutput>"
     }
+    ref_ProgressController_GetProgressUseCase: "GetProgressUseCase\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_GetProgressInput: "GetProgressInput\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_AllProgress: "AllProgress\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_SyncProgressUseCase: "SyncProgressUseCase\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_SyncProgressInput: "SyncProgressInput\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_GameProgress: "GameProgress\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressController_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     SyncProgressParams: "SyncProgressParams" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "+gameId": "GameId"
     }
-    ProgressController -> SyncProgressParams { style.stroke: "#73859A" }
+    AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_IProgressSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_ContractSchemaValidator { style.stroke: "#758396" }
+    AjvProgressSchemaChecker -> ref_AjvProgressSchemaChecker_FieldError { style.stroke: "#758396" }
+    PrismaProgressRepository -> ref_PrismaProgressRepository_IProgressRepository { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaProgressRepository -> ref_PrismaProgressRepository_PrismaService { style.stroke: "#758396" }
+    PrismaProgressRepository -> ref_PrismaProgressRepository_GameProgress { style.stroke: "#758396" }
+    PrismaProgressRepository -> ref_PrismaProgressRepository_HighScoreSection { style.stroke: "#758396" }
+    PrismaProgressRepository -> ref_PrismaProgressRepository_LevelsSection { style.stroke: "#758396" }
+    PrismaTransactionRunner -> ref_PrismaTransactionRunner_ITransactionRunner { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaTransactionRunner -> ref_PrismaTransactionRunner_PrismaService { style.stroke: "#758396" }
+    PrismaTransactionRunner -> ref_PrismaTransactionRunner_ProgressUnitOfWork { style.stroke: "#758396" }
+    PrismaTransactionRunner -> ref_PrismaTransactionRunner_UnauthorizedError { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_GetProgressUseCase { style.stroke: "#02796E" }
+    ProgressController -> ref_ProgressController_UseCase { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_GetProgressInput { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_AllProgress { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_SyncProgressUseCase { style.stroke: "#02796E" }
+    ProgressController -> ref_ProgressController_SyncProgressInput { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_GameProgress { style.stroke: "#758396" }
+    ProgressController -> ref_ProgressController_AuthenticatedUser { style.stroke: "#758396" }
+    ProgressController -> SyncProgressParams { style.stroke: "#365776" }
   }
   users: {
     direction: right
@@ -1409,6 +1914,18 @@ L2: "3 · Adaptadores" {
       "+findCredentialsByEmail(email: string)": "Promise<UserCredentials | undefined>"
       "-whichIsTaken(email: string)": "Promise<'email-taken' | 'display-name-taken'>"
     }
+    ref_PrismaUserRepository_IUserRepository: "IUserRepository\nAplicación · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaUserRepository_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaUserRepository_NewUser: "NewUser\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaUserRepository_User: "User\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaUserRepository_ConflictError: "ConflictError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaUserRepository_UserCredentials: "UserCredentials\nDominio · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    PrismaUserRepository -> ref_PrismaUserRepository_IUserRepository { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaUserRepository -> ref_PrismaUserRepository_PrismaService { style.stroke: "#758396" }
+    PrismaUserRepository -> ref_PrismaUserRepository_NewUser { style.stroke: "#758396" }
+    PrismaUserRepository -> ref_PrismaUserRepository_User { style.stroke: "#758396" }
+    PrismaUserRepository -> ref_PrismaUserRepository_ConflictError { style.stroke: "#758396" }
+    PrismaUserRepository -> ref_PrismaUserRepository_UserCredentials { style.stroke: "#758396" }
   }
   wallet: {
     direction: right
@@ -1420,33 +1937,44 @@ L2: "3 · Adaptadores" {
       "+static create()": "Promise<AjvSpendSchemaChecker>"
       "+checkBatch(body: unknown)": "FieldError[]"
     }
-    FileEconomySource: "FileEconomySource\nIEconomySource" {
+    ref_AjvSpendSchemaChecker_ISpendSchemaChecker: "ISpendSchemaChecker\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvSpendSchemaChecker_ContractSchemaValidator: "ContractSchemaValidator\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AjvSpendSchemaChecker_FieldError: "FieldError\nDominio · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    FileEconomySource: "FileEconomySource\nIEconomyFileReader" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
-      "-readonly economy": "EconomyConfig"
-      "-readonly shop": "ShopCatalog"
-      "-constructor(economy: EconomyConfig, shop: ShopCatalog)"
-      "+static load(files: { readonly economy: string; readonly catalog: string; })": "Promise<FileEconomySource>"
-      "+config()": "EconomyConfig"
-      "+catalog()": "ShopCatalog"
+      "-readonly files": "{ readonly economy: string; readonly catalog: string; }"
+      "+constructor(files: { readonly economy: string; readonly catalog: string; })"
+      "+read()": "Promise<MappedEconomyData>"
     }
+    ref_FileEconomySource_IEconomyFileReader: "IEconomyFileReader\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_FileEconomySource_MappedEconomyData: "MappedEconomyData\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaRewardSnapshotReader: "PrismaRewardSnapshotReader\nIRewardSnapshotReader" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
       "+constructor(prisma: PrismaService)"
       "+readForUser(userId: string, levelIds: readonly string[], afterEntitlementsRead?: () => Promise<void>)": "Promise<WalletRewardSnapshot>"
     }
+    ref_PrismaRewardSnapshotReader_IRewardSnapshotReader: "IRewardSnapshotReader\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaRewardSnapshotReader_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaRewardSnapshotReader_WalletRewardSnapshot: "WalletRewardSnapshot\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaSpendHistory: "PrismaSpendHistory\nISpendHistory" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
       "+constructor(prisma: PrismaService)"
       "+findAllOf(userId: string)": "Promise<SpendEntry[]>"
     }
+    ref_PrismaSpendHistory_ISpendHistory: "ISpendHistory\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaSpendHistory_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaSpendHistory_SpendEntry: "SpendEntry\nDominio · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     PrismaSpendTransactionRunner: "PrismaSpendTransactionRunner\nISpendTransactionRunner" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly prisma": "PrismaService"
       "+constructor(prisma: PrismaService)"
       "+run<T>(work: (unit: SpendUnitOfWork) => Promise<T>)": "Promise<T>"
     }
+    ref_PrismaSpendTransactionRunner_ISpendTransactionRunner: "ISpendTransactionRunner\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaSpendTransactionRunner_PrismaService: "PrismaService\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_PrismaSpendTransactionRunner_SpendUnitOfWork: "SpendUnitOfWork\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     WalletController: "WalletController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly getWallet": "UseCase<GetWalletInput, WalletView>"
@@ -1455,6 +1983,36 @@ L2: "3 · Adaptadores" {
       "+wallet(user: AuthenticatedUser)": "Promise<WalletView>"
       "+spends(user: AuthenticatedUser, body: unknown)": "Promise<SpendResult>"
     }
+    ref_WalletController_GetWalletUseCase: "GetWalletUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_GetWalletInput: "GetWalletInput\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_WalletView: "WalletView\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_RecordSpendsUseCase: "RecordSpendsUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_RecordSpendsInput: "RecordSpendsInput\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_SpendResult: "SpendResult\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletController_AuthenticatedUser: "AuthenticatedUser\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_ISpendSchemaChecker { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_ContractSchemaValidator { style.stroke: "#758396" }
+    AjvSpendSchemaChecker -> ref_AjvSpendSchemaChecker_FieldError { style.stroke: "#758396" }
+    FileEconomySource -> ref_FileEconomySource_IEconomyFileReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    FileEconomySource -> ref_FileEconomySource_MappedEconomyData { style.stroke: "#758396" }
+    PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_IRewardSnapshotReader { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_PrismaService { style.stroke: "#758396" }
+    PrismaRewardSnapshotReader -> ref_PrismaRewardSnapshotReader_WalletRewardSnapshot { style.stroke: "#758396" }
+    PrismaSpendHistory -> ref_PrismaSpendHistory_ISpendHistory { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaSpendHistory -> ref_PrismaSpendHistory_PrismaService { style.stroke: "#758396" }
+    PrismaSpendHistory -> ref_PrismaSpendHistory_SpendEntry { style.stroke: "#758396" }
+    PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_ISpendTransactionRunner { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
+    PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_PrismaService { style.stroke: "#758396" }
+    PrismaSpendTransactionRunner -> ref_PrismaSpendTransactionRunner_SpendUnitOfWork { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_GetWalletUseCase { style.stroke: "#02796E" }
+    WalletController -> ref_WalletController_UseCase { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_GetWalletInput { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_WalletView { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_RecordSpendsUseCase { style.stroke: "#02796E" }
+    WalletController -> ref_WalletController_RecordSpendsInput { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_SpendResult { style.stroke: "#758396" }
+    WalletController -> ref_WalletController_AuthenticatedUser { style.stroke: "#758396" }
   }
 }
 L3: "4 · Infraestructura" {
@@ -1467,6 +2025,30 @@ L3: "4 · Infraestructura" {
     AuthModule: "AuthModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_AuthModule_UsersModule: "UsersModule\nInfraestructura · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_AppConfig: "AppConfig\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_AuthController: "AuthController\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_Argon2PasswordHasher: "Argon2PasswordHasher\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_JwtTokenIssuer: "JwtTokenIssuer\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_JwtTokenVerifier: "JwtTokenVerifier\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_IUserRepository: "IUserRepository\nAplicación · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_IPasswordHasher: "IPasswordHasher\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_ITokenIssuer: "ITokenIssuer\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_RegisterUserUseCase: "RegisterUserUseCase\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AuthModule_LoginUseCase: "LoginUseCase\nAplicación · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AuthModule -> ref_AuthModule_UsersModule { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_AppConfig { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_AuthController { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_Argon2PasswordHasher { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_JwtTokenIssuer { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_JwtTokenVerifier { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_IUserRepository { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_IPasswordHasher { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_ITokenIssuer { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_UseCaseAspects { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_RegisterUserUseCase { style.stroke: "#758396" }
+    AuthModule -> ref_AuthModule_LoginUseCase { style.stroke: "#758396" }
   }
   core: {
     direction: right
@@ -1489,9 +2071,25 @@ L3: "4 · Infraestructura" {
     AppModule: "AppModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_AppModule_AuthModule: "AuthModule\nInfraestructura · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_UsersModule: "UsersModule\nInfraestructura · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_ProgressModule: "ProgressModule\nInfraestructura · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_LeaderboardModule: "LeaderboardModule\nInfraestructura · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_LevelsModule: "LevelsModule\nInfraestructura · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_WalletModule: "WalletModule\nInfraestructura · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_HealthModule: "HealthModule\nInfraestructura · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_AppThrottlerGuard: "AppThrottlerGuard\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_JwtAuthGuard: "JwtAuthGuard\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AppModule_RolesGuard: "RolesGuard\nAdaptadores · auth" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     AspectsModule: "AspectsModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_AspectsModule_SystemClock: "SystemClock\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_NestLogger: "NestLogger\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_LoggerMetrics: "LoggerMetrics\nAdaptadores · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_IMetrics: "IMetrics\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_AspectsModule_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     ConfigError: "ConfigError\nError" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
       "+readonly problems": "readonly string[]"
@@ -1517,6 +2115,7 @@ L3: "4 · Infraestructura" {
     SeedModule: "SeedModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_SeedModule_LevelsSeedModule: "LevelsSeedModule\nInfraestructura · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     UseCaseAspects: "UseCaseAspects" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
       "-readonly logger": "ILogger"
@@ -1527,7 +2126,49 @@ L3: "4 · Infraestructura" {
       "+logged<I, O>(name: string, useCase: UseCase<I, O>, options?: LoggingOptions)": "UseCase<I, O>"
       "+measured<I, O>(name: string, useCase: UseCase<I, O>)": "UseCase<I, O>"
     }
-    PrismaService -> AppConfig { style.stroke: "#73859A" }
+    ref_UseCaseAspects_ILogger: "ILogger\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_IMetrics: "IMetrics\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_LoggingOptions: "LoggingOptions\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_LoggingAspect: "LoggingAspect\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_UseCaseAspects_MetricsAspect: "MetricsAspect\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    AppModule -> ConfigModule { style.stroke: "#365776" }
+    AppModule -> AspectsModule { style.stroke: "#365776" }
+    AppModule -> PrismaModule { style.stroke: "#365776" }
+    AppModule -> AppConfig { style.stroke: "#365776" }
+    AppModule -> ref_AppModule_AuthModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_UsersModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_ProgressModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_LeaderboardModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_LevelsModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_WalletModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_HealthModule { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_AppThrottlerGuard { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_JwtAuthGuard { style.stroke: "#758396" }
+    AppModule -> ref_AppModule_RolesGuard { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_SystemClock { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_ILogger { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_NestLogger { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_LoggerMetrics { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_IMetrics { style.stroke: "#758396" }
+    AspectsModule -> ref_AspectsModule_IClock { style.stroke: "#758396" }
+    AspectsModule -> AppConfig { style.stroke: "#365776" }
+    AspectsModule -> UseCaseAspects { style.stroke: "#365776" }
+    ConfigModule -> AppConfig { style.stroke: "#365776" }
+    PrismaModule -> PrismaService { style.stroke: "#365776" }
+    PrismaService -> AppConfig { style.stroke: "#365776" }
+    SeedModule -> ConfigModule { style.stroke: "#365776" }
+    SeedModule -> AspectsModule { style.stroke: "#365776" }
+    SeedModule -> PrismaModule { style.stroke: "#365776" }
+    SeedModule -> ref_SeedModule_LevelsSeedModule { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_ILogger { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_IMetrics { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_IClock { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_UseCase { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_LoggingOptions { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_LoggingAspect { style.stroke: "#758396" }
+    UseCaseAspects -> ref_UseCaseAspects_MetricsAspect { style.stroke: "#758396" }
   }
   health: {
     direction: right
@@ -1535,6 +2176,16 @@ L3: "4 · Infraestructura" {
     HealthModule: "HealthModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_HealthModule_HealthController: "HealthController\nAdaptadores · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthModule_PrismaHealthProbe: "PrismaHealthProbe\nAdaptadores · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthModule_IHealthProbe: "IHealthProbe\nAplicación · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_HealthModule_CheckHealthUseCase: "CheckHealthUseCase\nAplicación · health" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    HealthModule -> ref_HealthModule_HealthController { style.stroke: "#758396" }
+    HealthModule -> ref_HealthModule_PrismaHealthProbe { style.stroke: "#758396" }
+    HealthModule -> ref_HealthModule_IHealthProbe { style.stroke: "#758396" }
+    HealthModule -> ref_HealthModule_UseCaseAspects { style.stroke: "#758396" }
+    HealthModule -> ref_HealthModule_CheckHealthUseCase { style.stroke: "#758396" }
   }
   leaderboard: {
     direction: right
@@ -1542,6 +2193,34 @@ L3: "4 · Infraestructura" {
     LeaderboardModule: "LeaderboardModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_LeaderboardModule_LevelsModule: "LevelsModule\nInfraestructura · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_LeaderboardController: "LeaderboardController\nAdaptadores · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_PrismaBestAttemptReader: "PrismaBestAttemptReader\nAdaptadores · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_RankingPolicyRegistry: "RankingPolicyRegistry\nDominio · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_IBestAttemptReader: "IBestAttemptReader\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_CacheAspect: "CacheAspect\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_GetLeaderboardPageUseCase: "GetLeaderboardPageUseCase\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_LeaderboardQuery: "LeaderboardQuery\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_LeaderboardPage: "LeaderboardPage\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_ILevelCatalog: "ILevelCatalog\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LeaderboardModule_GetLeaderboardUseCase: "GetLeaderboardUseCase\nAplicación · leaderboard" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    LeaderboardModule -> ref_LeaderboardModule_LevelsModule { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_LeaderboardController { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_PrismaBestAttemptReader { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_RankingPolicyRegistry { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_IBestAttemptReader { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_IClock { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_UseCaseAspects { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_CacheAspect { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_GetLeaderboardPageUseCase { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_UseCase { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_LeaderboardQuery { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_LeaderboardPage { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_ILevelCatalog { style.stroke: "#758396" }
+    LeaderboardModule -> ref_LeaderboardModule_GetLeaderboardUseCase { style.stroke: "#758396" }
   }
   levels: {
     direction: right
@@ -1549,9 +2228,59 @@ L3: "4 · Infraestructura" {
     LevelsModule: "LevelsModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_LevelsModule_LevelsController: "LevelsController\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_PrismaLevelRepository: "PrismaLevelRepository\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_PrismaLevelCatalog: "PrismaLevelCatalog\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_LevelVariantRegistry: "LevelVariantRegistry\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_Base64LevelCursorCodec: "Base64LevelCursorCodec\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_ILevelRepository: "ILevelRepository\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_ILevelCursorCodec: "ILevelCursorCodec\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_ListLevelsUseCase: "ListLevelsUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_AjvLevelSchemaChecker: "AjvLevelSchemaChecker\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_ILevelSchemaChecker: "ILevelSchemaChecker\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_UpsertLevelUseCase: "UpsertLevelUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsModule_LevelValidator: "LevelValidator\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
     LevelsSeedModule: "LevelsSeedModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_LevelsSeedModule_PrismaLevelRepository: "PrismaLevelRepository\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_LevelVariantRegistry: "LevelVariantRegistry\nDominio · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_ILevelRepository: "ILevelRepository\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_ILevelSchemaChecker: "ILevelSchemaChecker\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_AjvLevelSchemaChecker: "AjvLevelSchemaChecker\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_PublishBundledLevelsUseCase: "PublishBundledLevelsUseCase\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_FileBundledLevelSource: "FileBundledLevelSource\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_LevelValidator: "LevelValidator\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_SeedConsoleAdapter: "SeedConsoleAdapter\nAdaptadores · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_UseCase: "UseCase\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_LevelsSeedModule_PublishSummary: "PublishSummary\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    LevelsModule -> ref_LevelsModule_LevelsController { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_PrismaLevelRepository { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_PrismaLevelCatalog { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_LevelVariantRegistry { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_Base64LevelCursorCodec { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_ILevelRepository { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_ILevelCursorCodec { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_UseCaseAspects { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_ListLevelsUseCase { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_AjvLevelSchemaChecker { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_ILevelSchemaChecker { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_UpsertLevelUseCase { style.stroke: "#758396" }
+    LevelsModule -> ref_LevelsModule_LevelValidator { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_PrismaLevelRepository { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_LevelVariantRegistry { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_ILevelRepository { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_UseCaseAspects { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_ILevelSchemaChecker { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_AjvLevelSchemaChecker { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_PublishBundledLevelsUseCase { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_FileBundledLevelSource { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_LevelValidator { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_SeedConsoleAdapter { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_UseCase { style.stroke: "#758396" }
+    LevelsSeedModule -> ref_LevelsSeedModule_PublishSummary { style.stroke: "#758396" }
   }
   progress: {
     direction: right
@@ -1559,6 +2288,40 @@ L3: "4 · Infraestructura" {
     ProgressModule: "ProgressModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_ProgressModule_LevelsModule: "LevelsModule\nInfraestructura · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_ProgressController: "ProgressController\nAdaptadores · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_PrismaProgressRepository: "PrismaProgressRepository\nAdaptadores · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_IProgressRepository: "IProgressRepository\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_GetProgressUseCase: "GetProgressUseCase\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_AjvProgressSchemaChecker: "AjvProgressSchemaChecker\nAdaptadores · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_PrismaTransactionRunner: "PrismaTransactionRunner\nAdaptadores · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_AppConfig: "AppConfig\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_ProgressVariantRegistry: "ProgressVariantRegistry\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_IProgressSchemaChecker: "IProgressSchemaChecker\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_ILevelCatalog: "ILevelCatalog\nAplicación · levels" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_ITransactionRunner: "ITransactionRunner\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_IClock: "IClock\nAplicación · common" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_SyncProgressUseCase: "SyncProgressUseCase\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_PlausibilityPolicy: "PlausibilityPolicy\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_ProgressModule_ProgressConsolidator: "ProgressConsolidator\nDominio · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ProgressModule -> ref_ProgressModule_LevelsModule { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_ProgressController { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_PrismaProgressRepository { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_IProgressRepository { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_UseCaseAspects { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_GetProgressUseCase { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_AjvProgressSchemaChecker { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_PrismaTransactionRunner { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_AppConfig { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_ProgressVariantRegistry { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_IProgressSchemaChecker { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_ILevelCatalog { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_ITransactionRunner { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_IClock { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_SyncProgressUseCase { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_PlausibilityPolicy { style.stroke: "#758396" }
+    ProgressModule -> ref_ProgressModule_ProgressConsolidator { style.stroke: "#758396" }
   }
   users: {
     direction: right
@@ -1566,6 +2329,8 @@ L3: "4 · Infraestructura" {
     UsersModule: "UsersModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_UsersModule_PrismaUserRepository: "PrismaUserRepository\nAdaptadores · users" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    UsersModule -> ref_UsersModule_PrismaUserRepository { style.stroke: "#758396" }
   }
   wallet: {
     direction: right
@@ -1573,5 +2338,41 @@ L3: "4 · Infraestructura" {
     WalletModule: "WalletModule" {
       shape: class; style: { fill: "#944813"; stroke: "#FFFFFF" }
     }
+    ref_WalletModule_ProgressModule: "ProgressModule\nInfraestructura · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_WalletController: "WalletController\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_PrismaSpendHistory: "PrismaSpendHistory\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_PrismaSpendTransactionRunner: "PrismaSpendTransactionRunner\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_PrismaRewardSnapshotReader: "PrismaRewardSnapshotReader\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_FileEconomySource: "FileEconomySource\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_LoadEconomyUseCase: "LoadEconomyUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_AjvSpendSchemaChecker: "AjvSpendSchemaChecker\nAdaptadores · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_WalletCalculator: "WalletCalculator\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_IProgressRepository: "IProgressRepository\nAplicación · progress" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_IEconomySource: "IEconomySource\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_IRewardSnapshotReader: "IRewardSnapshotReader\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_ISpendHistory: "ISpendHistory\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_UseCaseAspects: "UseCaseAspects\nInfraestructura · core" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_GetWalletUseCase: "GetWalletUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_ISpendSchemaChecker: "ISpendSchemaChecker\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_ISpendTransactionRunner: "ISpendTransactionRunner\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    ref_WalletModule_RecordSpendsUseCase: "RecordSpendsUseCase\nAplicación · wallet" { style: { fill: "#E7EBF0"; stroke: "#8995A5"; font-color: "#354254"; font-size: 18; border-radius: 6 } }
+    WalletModule -> ref_WalletModule_ProgressModule { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_WalletController { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_PrismaSpendHistory { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_PrismaSpendTransactionRunner { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_PrismaRewardSnapshotReader { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_FileEconomySource { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_LoadEconomyUseCase { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_AjvSpendSchemaChecker { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_WalletCalculator { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_IProgressRepository { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_IEconomySource { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_IRewardSnapshotReader { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_ISpendHistory { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_UseCaseAspects { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_GetWalletUseCase { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_ISpendSchemaChecker { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_ISpendTransactionRunner { style.stroke: "#758396" }
+    WalletModule -> ref_WalletModule_RecordSpendsUseCase { style.stroke: "#758396" }
   }
 }
