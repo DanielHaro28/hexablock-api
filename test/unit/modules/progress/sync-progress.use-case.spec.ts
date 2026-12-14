@@ -282,6 +282,201 @@ describe('API-03 · SyncProgressUseCase', () => {
     });
   });
 
+  describe('RN-COM-83, 100, 108, 116 · coherence of ranked vs general results', () => {
+    it.each([
+      [
+        'hexa-lines with higher ranked score',
+        ProgressMother.recordWithPowers({
+          gameId: 'hexa-lines',
+          score: 100,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: { score: 5000, achievedAt: '2026-11-10T14:12:00Z' },
+        }),
+        '/sections/hex/ranked/best',
+      ],
+      [
+        'hexa-lines with tied score and earlier ranked achievedAt',
+        ProgressMother.recordWithPowers({
+          gameId: 'hexa-lines',
+          score: 500,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: { score: 500, achievedAt: '2026-11-10T14:11:00Z' },
+        }),
+        '/sections/hex/ranked/best',
+      ],
+      [
+        'hexa-merge with higher ranked score',
+        ProgressMother.recordWithPowers({
+          gameId: 'hexa-merge',
+          score: 100,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: { score: 5000, achievedAt: '2026-11-10T14:12:00Z' },
+        }),
+        '/sections/hex/ranked/best',
+      ],
+      [
+        'hexa-merge with tied score and earlier ranked achievedAt',
+        ProgressMother.recordWithPowers({
+          gameId: 'hexa-merge',
+          score: 500,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: { score: 500, achievedAt: '2026-11-10T14:11:00Z' },
+        }),
+        '/sections/hex/ranked/best',
+      ],
+      [
+        'hexa-fit with more ranked stars',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { stars: 2, timeMs: 20000, moves: 3 } },
+          { 'fit-hex-001': { stars: 3, timeMs: 30000, moves: 5 } },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001',
+      ],
+      [
+        'hexa-fit with tied stars and faster ranked timeMs',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { stars: 3, timeMs: 30000, moves: 3 } },
+          { 'fit-hex-001': { stars: 3, timeMs: 25000, moves: 5 } },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001',
+      ],
+      [
+        'hexa-fit with tied stars and timeMs and fewer ranked moves',
+        ProgressMother.fitWithPowers(
+          { 'fit-hex-001': { stars: 3, timeMs: 25000, moves: 4 } },
+          { 'fit-hex-001': { stars: 3, timeMs: 25000, moves: 3 } },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001',
+      ],
+      [
+        'hexa-fit with tied stars, timeMs, moves and earlier ranked achievedAt',
+        ProgressMother.fitWithPowers(
+          {
+            'fit-hex-001': {
+              stars: 3,
+              timeMs: 25000,
+              moves: 3,
+              achievedAt: '2026-11-10T14:12:00Z',
+            },
+          },
+          {
+            'fit-hex-001': {
+              stars: 3,
+              timeMs: 25000,
+              moves: 3,
+              achievedAt: '2026-11-10T14:11:00Z',
+            },
+          },
+        ),
+        '/sections/hex/ranked/levels/fit-hex-001',
+      ],
+      [
+        'hexa-sort with fewer ranked moves',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: 8, score: 500 } },
+          { 'sort-hex-001': { moves: 6, score: 100 } },
+        ),
+        '/sections/hex/ranked/levels/sort-hex-001',
+      ],
+      [
+        'hexa-sort with tied moves and higher ranked score',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: 6, score: 100 } },
+          { 'sort-hex-001': { moves: 6, score: 200 } },
+        ),
+        '/sections/hex/ranked/levels/sort-hex-001',
+      ],
+      [
+        'hexa-sort with tied moves and score and earlier ranked achievedAt',
+        ProgressMother.sortWithPowers(
+          { 'sort-hex-001': { moves: 6, score: 200, achievedAt: '2026-11-10T14:12:00Z' } },
+          { 'sort-hex-001': { moves: 6, score: 200, achievedAt: '2026-11-10T14:11:00Z' } },
+        ),
+        '/sections/hex/ranked/levels/sort-hex-001',
+      ],
+    ])(
+      'should_reject_with_validation_error_and_save_nothing_when_ranked_is_strictly_better_in_%s',
+      async (_label, candidate, pointer) => {
+        // Arrange
+        const progress = new ProgressTestApi();
+
+        // Act
+        await progress.whenTheUserSyncs('user-1', candidate);
+
+        // Assert
+        progress.thenItIsRejectedWith(ValidationError);
+        progress.thenAnErrorPointsTo(pointer);
+        progress.thenTheSyncNeverStarted();
+        progress.thenThereIsNoStoredProgress();
+      },
+    );
+
+    it('should_accept_and_distinguish_empty_ranked_from_omitted_ranked_in_high_score', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+      const emptyRanked = ProgressMother.recordWithPowers({ score: 9000, ranked: null });
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', emptyRanked);
+
+      // Assert: empty ranked means no record without powers (null in best_attempts)
+      progress.thenTheAnswerIs(emptyRanked);
+      progress.thenABestAttemptIs(
+        BestAttemptMother.savedRecord({
+          score: 9000,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: null,
+        }),
+      );
+    });
+
+    it('should_accept_and_distinguish_empty_ranked_levels_from_omitted_ranked_in_levels', async () => {
+      // Arrange
+      const progress = new ProgressTestApi();
+      const emptyRanked = ProgressMother.fitWithPowers({ 'fit-hex-001': {} }, {});
+
+      // Act
+      await progress.whenTheUserSyncs('user-1', emptyRanked);
+
+      // Assert: empty ranked.levels means completed only with powers (null in best_attempts)
+      progress.thenTheAnswerIs(emptyRanked);
+      progress.thenTheBestAttemptOf(
+        'fit-hex-001',
+        BestAttemptMother.saved({
+          levelId: 'fit-hex-001',
+          stars: 3,
+          timeMs: 1,
+          moves: 1,
+          achievedAt: '2026-11-10T14:12:00Z',
+          ranked: null,
+        }),
+      );
+    });
+
+    it.each([
+      ['Z vs .000Z', '2026-11-12T18:30:00Z', '2026-11-12T18:30:00.000Z'],
+      ['.000Z vs Z', '2026-11-12T18:30:00.000Z', '2026-11-12T18:30:00Z'],
+    ])(
+      'should_accept_when_best_and_ranked_tie_with_different_iso_timestamp_formats (%s)',
+      async (_label, bestAt, rankedAt) => {
+        // Arrange
+        const progress = new ProgressTestApi();
+        const tied = ProgressMother.recordWithPowers({
+          gameId: 'hexa-lines',
+          score: 100,
+          achievedAt: bestAt,
+          ranked: { score: 100, achievedAt: rankedAt },
+        });
+
+        // Act
+        await progress.whenTheUserSyncs('user-1', tied);
+
+        // Assert
+        progress.thenTheAnswerIs(tied);
+      },
+    );
+  });
+
   describe('SEC-API-01 · the user is the one it was given', () => {
     it('should_lock_and_store_only_the_progress_of_the_user_it_was_given_when_two_users_sync', async () => {
       // Arrange

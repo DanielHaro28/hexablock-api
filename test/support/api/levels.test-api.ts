@@ -77,7 +77,7 @@ export class LevelsTestApi {
 
   /** A later download: the cursor answered for the level at that position. */
   async whenTheAppDownloadsAfter(changeSeq: bigint): Promise<void> {
-    await this.download({}, this.cursors.encode(changeSeq));
+    await this.download({}, this.cursors.encode({ xid: 0n, seq: changeSeq }));
   }
 
   async whenTheAppDownloadsWithTheCursor(cursor: string): Promise<void> {
@@ -122,7 +122,7 @@ export class LevelsTestApi {
 
   /** The cursor answered points to the level at that position. */
   thenTheNextCursorIsAt(changeSeq: bigint): void {
-    expect(this.lastPage().nextCursor).toBe(this.cursors.encode(changeSeq));
+    expect(this.lastPage().nextCursor).toBe(this.cursors.encode({ xid: 0n, seq: changeSeq }));
   }
 
   thenTheNextCursorIsTheOneItSent(): void {
@@ -130,7 +130,7 @@ export class LevelsTestApi {
   }
 
   thenTheStoreWasAskedFromTheStart(): void {
-    expect(this.repository.queries[0]?.afterSeq).toBe(LevelCursor.START);
+    expect(this.repository.queries[0]?.after).toEqual(LevelCursor.START);
   }
 
   thenTheStoreWasAskedForTheTopologies(...topologies: readonly string[]): void {

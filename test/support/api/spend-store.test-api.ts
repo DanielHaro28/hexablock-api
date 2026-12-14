@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { UnauthorizedError } from '../../../src/common/domain/domain-error.js';
 import type { SpendEntry } from '../../../src/modules/wallet/domain/wallet.js';
 import { PrismaSpendHistory } from '../../../src/modules/wallet/infrastructure/prisma-spend-history.js';
 import { PrismaSpendTransactionRunner } from '../../../src/modules/wallet/infrastructure/prisma-spend-transaction-runner.js';
@@ -119,6 +120,15 @@ export class SpendStoreTestApi {
     await this.prisma.user.delete({ where: { id: this.idOf(ANA) } });
   }
 
+  async whenAnUnknownUserIsLocked(userId = '00000000-0000-4000-8000-000000000000'): Promise<void> {
+    await this.arrange();
+    try {
+      await this.runner.run((unit) => unit.lockUser(userId));
+    } catch (error) {
+      this.error = error;
+    }
+  }
+
   /** What `PrismaSpendHistory` reads back for the player (AnaP by default), in its order. */
   async thenTheHistoryIs(entries: readonly SpendEntry[], name = ANA): Promise<void> {
     expect(await this.history.findAllOf(this.idOf(name))).toEqual(entries);
@@ -141,6 +151,11 @@ export class SpendStoreTestApi {
   thenItFailedWith(message: string): void {
     expect(this.error).toBeInstanceOf(Error);
     expect((this.error as Error).message).toContain(message);
+  }
+
+  thenItFailedWithInvalidToken(): void {
+    expect(this.error).toBeInstanceOf(UnauthorizedError);
+    expect((this.error as UnauthorizedError).invalidToken).toBe(true);
   }
 
   /** Resolves once some connection of this database waits for a lock (`pg_stat_activity`), checked every 10 ms. */

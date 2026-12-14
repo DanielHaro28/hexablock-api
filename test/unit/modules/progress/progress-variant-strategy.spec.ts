@@ -102,6 +102,19 @@ describe('RN-COM-102 · FitVariantStrategy (Hexa Fit)', () => {
     // Act + Assert
     expect(strategy.acceptsAnyTopology).toBe(false);
   });
+
+  it('should_accept_timeMs_and_moves_at_2147483647_when_within_int32', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(fit(3, 2_147_483_647, 2_147_483_647))).toBe(true);
+  });
+
+  it.each([
+    ['timeMs', fit(3, 2_147_483_648, 3)],
+    ['moves', fit(3, 38000, 2_147_483_648)],
+  ])('should_reject_the_attempt_when_%s_is_2147483648', (_label, attempt) => {
+    // Act + Assert
+    expect(strategy.isPlausible(attempt)).toBe(false);
+  });
 });
 
 describe('RN-COM-103 · SortVariantStrategy (Hexa Sort, D-04)', () => {
@@ -136,5 +149,15 @@ describe('RN-COM-103 · SortVariantStrategy (Hexa Sort, D-04)', () => {
   it('should_accept_the_topology_any_when_the_variant_is_hexa_sort (RN-COM-75, D-260)', () => {
     // Act + Assert
     expect(strategy.acceptsAnyTopology).toBe(true);
+  });
+
+  it('should_accept_moves_at_2147483647_when_within_int32', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(sort(2_147_483_647, 100))).toBe(true);
+  });
+
+  it('should_reject_the_attempt_when_moves_is_2147483648', () => {
+    // Act + Assert
+    expect(strategy.isPlausible(sort(2_147_483_648, 100))).toBe(false);
   });
 });

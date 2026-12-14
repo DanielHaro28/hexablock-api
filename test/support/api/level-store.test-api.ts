@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import type { AppConfig } from '../../../src/common/config/app-config.js';
 import type {
   CatalogEntry,
   LevelDetails,
@@ -10,8 +11,9 @@ import type {
 } from '../../../src/modules/levels/application/level-repository.js';
 import { PrismaLevelCatalog } from '../../../src/modules/levels/infrastructure/prisma-level-catalog.js';
 import { PrismaLevelRepository } from '../../../src/modules/levels/infrastructure/prisma-level-repository.js';
-import type { Level } from '../../../src/prisma/generated/client.js';
-import type { PrismaService } from '../../../src/prisma/prisma.service.js';
+import type { Level, Prisma } from '../../../src/prisma/generated/client.js';
+import { PrismaService } from '../../../src/prisma/prisma.service.js';
+import { LevelCursor } from '../../../src/modules/levels/domain/level-cursor.js';
 import type { LevelJson } from '../mothers/level.mother.js';
 import { IntegrationDatabase, storeLevel } from './integration-database.js';
 
@@ -90,7 +92,12 @@ export class LevelStoreTestApi {
     for (const { gameId, topologies, after, limit = 100 } of downloads) {
       const afterSeq = after === undefined ? 0n : (this.storedSeqs.get(after) ?? 0n);
       this.downloads.push(
-        await this.repository.listChangedAfter({ gameId, topologies, afterSeq, limit }),
+        await this.repository.listChangedAfter({
+          gameId,
+          topologies,
+          after: { xid: null, seq: afterSeq },
+          limit,
+        }),
       );
     }
   }
@@ -121,6 +128,70 @@ export class LevelStoreTestApi {
       this.repository.update(level),
       this.repository.update(level),
     ]);
+  }
+
+  /**
+   * Opens transaction A and inserts `levelA`, opens transaction B and inserts `levelB`, commits B,
+   * reads with `listChangedAfter`, then commits A and reads again from the intermediate position (RN-COM-77).
+   */
+  async whenConcurrentInsertsCommitInReverseOrderWithIntermediateRead(
+    levelA: ValidatedLevel,
+    levelB: ValidatedLevel,
+  ): Promise<void> {
+    await this.arrange();
+    const createIn = (tx: Prisma.TransactionClient, level: ValidatedLevel) =>
+      tx.level.create({
+        data: {
+          id: level.id,
+          gameId: level.gameId,
+          topology: level.topology,
+          order: level.order,
+          version: level.version,
+          data: level.document as Prisma.InputJsonObject,
+        },
+      });
+    await this.runReverseCommitWithIntermediateRead(
+      {
+        gameId: levelA.gameId,
+        topologies: [levelA.topology, levelB.topology],
+        after: LevelCursor.START,
+      },
+      (tx) => createIn(tx, levelA),
+      (tx) => createIn(tx, levelB),
+    );
+  }
+
+  /**
+   * Opens transaction A and updates `levelA`, opens transaction B and updates `levelB`, commits B,
+   * reads with `listChangedAfter` starting after `levelB`'s initial position, then commits A and reads again
+   * from the intermediate position (RN-COM-77).
+   */
+  async whenConcurrentUpdatesCommitInReverseOrderWithIntermediateRead(
+    levelA: ValidatedLevel,
+    levelB: ValidatedLevel,
+  ): Promise<void> {
+    await this.arrange();
+    const afterInitial = this.storedSeqs.get(levelB.id) ?? 0n;
+    const updateIn = (tx: Prisma.TransactionClient, level: ValidatedLevel) =>
+      tx.level.update({
+        where: { id: level.id },
+        data: {
+          gameId: level.gameId,
+          topology: level.topology,
+          order: level.order,
+          version: level.version,
+          data: level.document as Prisma.InputJsonObject,
+        },
+      });
+    await this.runReverseCommitWithIntermediateRead(
+      {
+        gameId: levelA.gameId,
+        topologies: [levelA.topology, levelB.topology],
+        after: { xid: null, seq: afterInitial },
+      },
+      (tx) => updateIn(tx, levelA),
+      (tx) => updateIn(tx, levelB),
+    );
   }
 
   /** The stored version of each level, in order. */
@@ -209,7 +280,7 @@ export class LevelStoreTestApi {
     const changes = await this.repository.listChangedAfter({
       gameId: download.gameId,
       topologies: download.topologies,
-      afterSeq: 0n,
+      after: LevelCursor.START,
       limit: download.limit ?? 100,
     });
     expect(changes.map((change) => change.level['id'])).toEqual(ids);
@@ -255,6 +326,69 @@ export class LevelStoreTestApi {
     ...details: readonly (Omit<LevelDetails, 'variant'> & { readonly variant: object })[]
   ): void {
     expect([...this.details].sort((a, b) => a.id.localeCompare(b.id))).toEqual(details);
+  }
+
+  /** Both concurrent writes were delivered across the intermediate and final downloads without losing A. */
+  thenBothLevelsWereDelivered(
+    ...expected: readonly { readonly id: string; readonly version: number }[]
+  ): void {
+    const delivered = this.downloads
+      .flat()
+      .map((change) => ({ id: change.level['id'], version: change.level['version'] }));
+    expect(delivered).toHaveLength(expected.length);
+    expect(delivered).toEqual(expect.arrayContaining([...expected]));
+  }
+
+  private async runReverseCommitWithIntermediateRead(
+    query: Omit<LevelChangesQuery, 'limit'>,
+    writeA: (tx: Prisma.TransactionClient) => Promise<unknown>,
+    writeB: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  ): Promise<void> {
+    const config = { databaseUrl: process.env.DATABASE_URL ?? '' } as AppConfig;
+    const clientA = new PrismaService(config);
+    const clientB = new PrismaService(config);
+    await Promise.all([clientA.$connect(), clientB.$connect()]);
+    try {
+      const aWritten = Promise.withResolvers<void>();
+      const allowACommit = Promise.withResolvers<void>();
+      let aError: unknown;
+
+      const txA = clientA
+        .$transaction(async (tx) => {
+          await writeA(tx);
+          aWritten.resolve();
+          await allowACommit.promise;
+        })
+        .catch((error: unknown) => {
+          aError = error;
+          aWritten.resolve();
+        });
+
+      await aWritten.promise;
+      if (aError !== undefined) throw aError;
+
+      await clientB.$transaction(async (tx) => {
+        await writeB(tx);
+      });
+
+      const firstPage = await this.repository.listChangedAfter({ ...query, limit: 100 });
+      const last = firstPage.at(-1);
+      const nextAfter =
+        last === undefined ? query.after : { xid: last.changeXid, seq: last.changeSeq };
+
+      allowACommit.resolve();
+      await txA;
+      if (aError !== undefined) throw aError;
+
+      const secondPage = await this.repository.listChangedAfter({
+        ...query,
+        after: nextAfter,
+        limit: 100,
+      });
+      this.downloads = [firstPage, secondPage];
+    } finally {
+      await Promise.all([clientA.$disconnect(), clientB.$disconnect()]);
+    }
   }
 
   private idsOf(download: number): unknown[] {

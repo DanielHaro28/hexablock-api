@@ -23,9 +23,10 @@ model User {
   displayName  String        @unique @map("display_name") @db.Citext
   role         Role          @default(USER)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  progress     Progress[]
-  bestAttempts BestAttempt[]
-  spendEntries SpendEntry[]
+  progress          Progress[]
+  bestAttempts      BestAttempt[]
+  spendEntries      SpendEntry[]
+  levelEntitlements UserLevelEntitlement[]
 
   @@map("users")
 }
@@ -76,11 +77,13 @@ model Level {
   // Cursor of the level download (D-48). The column default is `nextval('levels_change_seq')` (an INSERT) and a
   // trigger renews it on UPDATE: both are in the migration SQL because Prisma cannot assign a sequence value on
   // UPDATE. `autoincrement()` is how Prisma reads that sequence default; never set this field from the app.
-  changeSeq   BigInt   @unique @default(autoincrement()) @map("change_seq")
-  publishedAt DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  changeSeq   BigInt               @unique @default(autoincrement()) @map("change_seq")
+  changeXid   Unsupported("xid8")  @default(dbgenerated("pg_current_xact_id()")) @map("change_xid")
+  publishedAt DateTime             @default(now()) @map("published_at") @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([gameId, topology, changeSeq])
+  @@index([gameId, topology, changeXid, changeSeq])
   @@map("levels")
 }
 
@@ -98,4 +101,20 @@ model SpendEntry {
 
   @@id([userId, id])
   @@map("spend_entries")
+}
+
+// Preserved level reward entitlements (RN-COM-74, RN-ECO-12, RN-ECO-14): monotonic floor when a published
+// level reduces its economic fields or changes its order after a player already completed it.
+model UserLevelEntitlement {
+  userId    String   @map("user_id") @db.Uuid
+  gameId    String   @map("game_id")
+  topology  String
+  levelId   String   @map("level_id")
+  variant   Json
+  orders    Int[]
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gameId, topology, levelId])
+  @@map("user_level_entitlements")
 }

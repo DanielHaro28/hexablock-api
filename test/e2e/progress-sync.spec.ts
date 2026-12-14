@@ -373,6 +373,83 @@ describe('API-03 · PUT /v1/me/progress/{gameId} (PostgreSQL)', () => {
       api.thenTheAnswerIs(400);
       api.thenTheProblemCodeIs('validation-failed');
     });
+
+    it('should_answer_400_and_store_nothing_when_ranked_score_is_better_than_general_score (RN-COM-83, 100, 108, 116)', async () => {
+      // Arrange
+      const incoherent = ProgressMother.recordWithPowers({
+        gameId: 'hexa-lines',
+        score: 100,
+        achievedAt: '2026-11-12T18:30:00Z',
+        ranked: { score: 5000, achievedAt: '2026-11-12T18:30:00Z' },
+      });
+
+      // Act
+      await api.whenTheUserSyncs(ANA, incoherent);
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+      api.thenAnErrorPointsTo('/sections/hex/ranked/best');
+      await api.thenNoProgressIsStored();
+      await api.thenNoBestAttemptIsStored();
+    });
+  });
+
+  describe('int32 bounds on progress attempts (2147483647 vs 2147483648)', () => {
+    it('should_answer_400_and_store_nothing_when_fit_timeMs_is_2147483648', async () => {
+      // Arrange: fit-hex-001 is valid, fit-hex-002 overflows int32 -> no partial writes
+      const overflow = ProgressMother.fit({
+        'fit-hex-001': { stars: 3, timeMs: 1000, moves: 2 },
+        'fit-hex-002': { stars: 3, timeMs: 2_147_483_648, moves: 2 },
+      });
+
+      // Act
+      await api.whenTheUserSyncs(ANA, overflow);
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+      await api.thenNoProgressIsStored();
+      await api.thenNoBestAttemptIsStored();
+    });
+
+    it('should_answer_400_and_store_nothing_when_fit_ranked_timeMs_is_2147483648', async () => {
+      // Arrange
+      const overflowRanked = ProgressMother.fitWithPowers(
+        { 'fit-hex-001': { stars: 3, timeMs: 1000, moves: 2 } },
+        { 'fit-hex-001': { stars: 2, timeMs: 2_147_483_648, moves: 2 } },
+      );
+
+      // Act
+      await api.whenTheUserSyncs(ANA, overflowRanked);
+
+      // Assert
+      api.thenTheAnswerIs(400);
+      api.thenTheProblemCodeIs('validation-failed');
+      await api.thenNoProgressIsStored();
+      await api.thenNoBestAttemptIsStored();
+    });
+
+    it('should_answer_200_and_store_the_attempt_when_fit_timeMs_is_2147483647', async () => {
+      // Arrange
+      const maxInt32 = ProgressMother.fit({
+        'fit-hex-001': { stars: 3, timeMs: 2_147_483_647, moves: 2_147_483_647 },
+      });
+
+      // Act
+      await api.whenTheUserSyncs(ANA, maxInt32);
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheAnswerIsTheProgress(maxInt32);
+      await api.thenTheStoredProgressOf(ANA, maxInt32);
+      await api.thenTheBestAttemptsOf(ANA, {
+        levelId: 'fit-hex-001',
+        stars: 3,
+        timeMs: 2_147_483_647,
+        moves: 2_147_483_647,
+      });
+    });
   });
 
   describe('SEC-API-01 · the progress is always the one of the user of the token', () => {

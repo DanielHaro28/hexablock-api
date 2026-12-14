@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { CatalogEntry, ILevelCatalog, LevelDetails } from '../application/level-catalog.js';
 import type { LevelGameId, LevelTopology } from '../domain/level-topologies.js';
+import { variantOf } from '../domain/level-variant-fields.js';
 
 /** Adapter of `ILevelCatalog`: one query for all the ids, whatever their number. */
 @Injectable()
@@ -35,14 +36,4 @@ export class PrismaLevelCatalog implements ILevelCatalog {
       variant: variantOf(row.data),
     }));
   }
-}
-
-/** The `variant` section of a stored level, or an empty one if the JSON has none. */
-function variantOf(data: unknown): Readonly<Record<string, unknown>> {
-  const variant = isObject(data) ? data['variant'] : undefined;
-  return isObject(variant) ? variant : {};
-}
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -126,6 +126,27 @@ export class ProgressMother {
     };
   }
 
+  /**
+   * Hexa Sort levels in one topology, each a valid attempt with the values it names, and the best attempts without
+   * powers in `ranked` (RN-COM-116): a level that is not there was completed only with powers.
+   */
+  static sortWithPowers(
+    levels: Readonly<Record<string, Partial<SortAttempt>>>,
+    ranked: Readonly<Record<string, Partial<SortAttempt>>> = {},
+    topology = 'hex',
+  ): GameProgress {
+    return {
+      gameId: 'hexa-sort',
+      sections: {
+        [topology]: {
+          kind: 'levels',
+          levels: sortLevels(levels),
+          ranked: { levels: sortLevels(ranked) },
+        },
+      },
+    };
+  }
+
   /** A progress of `gameId` without any section. */
   static empty(gameId: GameId = 'hexa-fit'): GameProgress {
     return { gameId, sections: {} };
@@ -167,11 +188,10 @@ export class ProgressMother {
     levels: Readonly<Record<string, Partial<SortAttempt>>> = { 'sort-hex-001': {} },
     topology = 'hex',
   ): GameProgress {
-    const attempts: Record<string, SortAttempt> = {};
-    for (const [levelId, values] of Object.entries(levels)) {
-      attempts[levelId] = { ...SORT_ATTEMPT, ...values };
-    }
-    return { gameId: 'hexa-sort', sections: { [topology]: { kind: 'levels', levels: attempts } } };
+    return {
+      gameId: 'hexa-sort',
+      sections: { [topology]: { kind: 'levels', levels: sortLevels(levels) } },
+    };
   }
 
   /**
@@ -212,6 +232,17 @@ function fitLevels(
   const attempts: Record<string, FitAttempt> = {};
   for (const [levelId, values] of Object.entries(levels)) {
     attempts[levelId] = { ...FIT_ATTEMPT, ...(base[levelId] as FitAttempt | undefined), ...values };
+  }
+  return attempts;
+}
+
+/** Each level as a valid Sort attempt: the default one, with the values it names. */
+function sortLevels(
+  levels: Readonly<Record<string, Partial<SortAttempt>>>,
+): Record<string, SortAttempt> {
+  const attempts: Record<string, SortAttempt> = {};
+  for (const [levelId, values] of Object.entries(levels)) {
+    attempts[levelId] = { ...SORT_ATTEMPT, ...values };
   }
   return attempts;
 }

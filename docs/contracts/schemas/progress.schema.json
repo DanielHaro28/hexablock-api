@@ -8,7 +8,7 @@
     "highScoreBest": {
       "type": "object",
       "properties": {
-        "score": { "type": "integer", "minimum": 0 },
+        "score": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
         "achievedAt": { "$ref": "common.schema.json#/$defs/dateTime" }
       },
       "required": ["score", "achievedAt"],
@@ -34,8 +34,8 @@
       "type": "object",
       "properties": {
         "stars": { "type": "integer", "minimum": 1, "maximum": 3 },
-        "timeMs": { "type": "integer", "minimum": 0 },
-        "moves": { "type": "integer", "minimum": 0 },
+        "timeMs": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "moves": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
         "achievedAt": { "$ref": "common.schema.json#/$defs/dateTime" }
       },
       "required": ["stars", "timeMs", "moves", "achievedAt"],
@@ -45,8 +45,8 @@
       "description": "Best attempt of a Hexa Sort level, compared by moves asc, score desc (RN-HS-71), then earliest achievedAt (RN-COM-105).",
       "type": "object",
       "properties": {
-        "moves": { "type": "integer", "minimum": 1 },
-        "score": { "type": "integer", "minimum": 0 },
+        "moves": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "score": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
         "achievedAt": { "$ref": "common.schema.json#/$defs/dateTime" }
       },
       "required": ["moves", "score", "achievedAt"],
@@ -55,14 +55,12 @@
     "fitLevels": {
       "type": "object",
       "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^fit-" },
-      "additionalProperties": { "$ref": "#/$defs/fitAttempt" },
-      "maxProperties": 1000
+      "additionalProperties": { "$ref": "#/$defs/fitAttempt" }
     },
     "sortLevels": {
       "type": "object",
       "propertyNames": { "$ref": "common.schema.json#/$defs/levelId", "pattern": "^sort-" },
-      "additionalProperties": { "$ref": "#/$defs/sortAttempt" },
-      "maxProperties": 1000
+      "additionalProperties": { "$ref": "#/$defs/sortAttempt" }
     },
     "fitSection": {
       "description": "A level is completed if it appears in 'levels'. In a sync request the map may hold only the levels that changed.",
@@ -99,15 +97,33 @@
       "required": ["levels"],
       "additionalProperties": false
     },
+    "batchLevelsLimit": {
+      "description": "Batch size limit for a single sync request (RN-COM-86): at most 1000 levels per section, while stored history in gameProgress/allProgress may exceed 1000.",
+      "type": "object",
+      "properties": {
+        "levels": { "type": "object", "maxProperties": 1000 },
+        "ranked": {
+          "type": "object",
+          "properties": {
+            "levels": { "type": "object", "maxProperties": 1000 }
+          }
+        }
+      }
+    },
     "sections": {
       "description": "Topology -> section. Used as the body of PUT /v1/me/progress/{gameId}; the server also checks that the shape matches the gameId of the path.",
       "type": "object",
       "propertyNames": { "$ref": "common.schema.json#/$defs/topology" },
       "additionalProperties": {
-        "oneOf": [
-          { "$ref": "#/$defs/highScoreSection" },
-          { "$ref": "#/$defs/fitSection" },
-          { "$ref": "#/$defs/sortSection" }
+        "allOf": [
+          {
+            "oneOf": [
+              { "$ref": "#/$defs/highScoreSection" },
+              { "$ref": "#/$defs/fitSection" },
+              { "$ref": "#/$defs/sortSection" }
+            ]
+          },
+          { "$ref": "#/$defs/batchLevelsLimit" }
         ]
       },
       "minProperties": 1

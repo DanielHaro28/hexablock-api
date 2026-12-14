@@ -43,6 +43,26 @@ describe('RN-COM-90 · GET /v1/me/progress (PostgreSQL)', () => {
     api.thenTheGamesReadAre();
   });
 
+  describe('RN-COM-84, 86, 90 · more than 1000 levels accumulated across sync batches', () => {
+    it('should_answer_200_matching_allProgress_with_1001_levels_when_synced_in_two_batches', async () => {
+      // Arrange
+      const allIds = Array.from(
+        { length: 1001 },
+        (_, index) => `fit-hex-${String(index + 1).padStart(4, '0')}`,
+      );
+      await api.givenThePublishedLevels(...allIds);
+      await api.givenTheUserSynced(ANA, ProgressMother.fitWithLevels(...allIds.slice(0, 500)));
+      await api.givenTheUserSynced(ANA, ProgressMother.fitWithLevels(...allIds.slice(500)));
+
+      // Act
+      await api.whenTheProgressIsReadBy(ANA);
+
+      // Assert
+      api.thenTheAnswerIs(200);
+      api.thenTheGamesReadAre(ProgressMother.fitWithLevels(...allIds));
+    });
+  });
+
   describe('SEC-API-01 · only the progress of the user of the token', () => {
     it('should_not_show_the_progress_of_another_user_when_both_have_progress', async () => {
       // Arrange

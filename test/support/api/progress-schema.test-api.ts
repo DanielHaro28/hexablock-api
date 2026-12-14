@@ -1,10 +1,12 @@
 import { expect } from '@jest/globals';
 import type { FieldError } from '../../../src/common/domain/domain-error.js';
+import { ContractSchemaValidator } from '../../../src/common/infrastructure/contract-schema-validator.js';
 import type { GameProgress } from '../../../src/modules/progress/domain/progress.js';
 import { AjvProgressSchemaChecker } from '../../../src/modules/progress/infrastructure/ajv-progress-schema-checker.js';
 
 /** The schemas are compiled once for every test: compiling them is slow and they never change. */
 let compiled: Promise<AjvProgressSchemaChecker> | undefined;
+let compiledAllProgress: Promise<ContractSchemaValidator> | undefined;
 
 /**
  * The check of the progress against `progress.schema.json`, `AjvProgressSchemaChecker`, as a test sees it
@@ -31,6 +33,12 @@ export class ProgressSchemaTestApi {
     this.reports = progresses.map((progress) => checker.checkGameProgress(progress));
   }
 
+  /** Response of `GET /v1/me/progress` against `allProgress` in `progress.schema.json`. */
+  async whenAllProgressIsChecked(body: unknown): Promise<void> {
+    const validator = await ProgressSchemaTestApi.allProgressValidator();
+    this.reports = [validator.check(body)];
+  }
+
   thenItIsAccepted(): void {
     for (const errors of this.reports) expect(errors).toEqual([]);
   }
@@ -55,5 +63,13 @@ export class ProgressSchemaTestApi {
   private static checker(): Promise<AjvProgressSchemaChecker> {
     compiled ??= AjvProgressSchemaChecker.create();
     return compiled;
+  }
+
+  private static allProgressValidator(): Promise<ContractSchemaValidator> {
+    compiledAllProgress ??= ContractSchemaValidator.create(
+      ['common.schema.json', 'progress.schema.json'],
+      'progress.schema.json#/$defs/allProgress',
+    );
+    return compiledAllProgress;
   }
 }

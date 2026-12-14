@@ -221,6 +221,11 @@ export class ProgressTestApi {
     expect(this.error).toMatchObject({ errors });
   }
 
+  thenAnErrorPointsTo(pointer: string): void {
+    const errors = (this.error as { errors?: readonly FieldError[] } | undefined)?.errors ?? [];
+    expect(errors.some((error) => error.pointer === pointer && error.code.length > 0)).toBe(true);
+  }
+
   /** No transaction started, so nothing was saved. */
   thenTheSyncNeverStarted(): void {
     expect(this.transactions.runs).toBe(0);
