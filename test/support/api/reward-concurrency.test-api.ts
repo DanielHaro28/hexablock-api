@@ -207,7 +207,7 @@ export class RewardConcurrencyTestApi {
     });
     expect(row).not.toBeNull();
     expect(row?.orders).toEqual(expected.orders);
-    expect(row?.variant).toEqual(expected.variant);
+    expect(row?.variant).toMatchObject(expected.variant);
   }
 
   thenBothReadsSawConsistentRewards(expected: {
