@@ -3,7 +3,7 @@
 # environment variables.
 
 # ---- build: all dependencies, Prisma Client and the compiled code ----------------------------------
-FROM node:26.13.1-alpine AS build
+FROM node:26.15.0-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -15,14 +15,14 @@ COPY src ./src
 RUN npx prisma generate && npm run build
 
 # ---- production dependencies only (the Prisma CLI is one: `migrate deploy` runs at startup) --------
-FROM node:26.13.1-alpine AS dependencies
+FROM node:26.15.0-alpine AS dependencies
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 # ---- runtime ---------------------------------------------------------------------------------------
-FROM node:26.13.1-alpine AS runtime
+FROM node:26.15.0-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
