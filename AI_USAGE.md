@@ -1120,6 +1120,16 @@
 | Modificaciones del equipo | @DanielHaro28 solicitó la auditoría contra el enunciado §7.2 y revisa los porcentajes estimados y la reflexión en el PR antes de fusionarlo |
 | Lecciones | Auditar `AI_USAGE.md` contra el enunciado al cierre detectó campos `⚠️` que habían quedado de borradores iniciales (§4.1 congelado en IA-85 y §4.3 vacío) y herramientas incorporadas al final (Codex y modelos de Antigravity) que faltaban en §1 y en el README |
 
+### IA-338 · Actualizar `RN-TND-21` (`D-273`, `D-296`) en `02-RN-TIENDA.md` — compartido
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 14-12-2026 |
+| Herramienta | Antigravity (Gemini 4 Neon Medium) |
+| Prompt | «abrelos en API tambien y los mergeas los 2» |
+| Resultado | Rama pareada `docs/sync-delivery-docs` en `hexablock-app` y `hexablock-api`: actualización idéntica de `docs/requirements/02-RN-TIENDA.md` (`RN-TND-21`) para reflejar el cierre de `D-273` (12-12, avatar local en Ajustes › Cuenta sin cambios al contrato) y `D-296` (13-12, visible en la cabecera de Inicio) |
+| Modificaciones del equipo | Solicitado y aprobado por @DanielHaro28 |
+| Lecciones | Mantener el mismo nombre de rama en ambos repos permite que `docs-check.yml` valide `check_shared.py` contra la rama pareada antes de integrar |
 ## 4. Evaluación crítica
 
 ### 4.1 Porcentaje aproximado de asistencia
