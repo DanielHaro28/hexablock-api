@@ -80,4 +80,61 @@ describe('ARQ-01-API §8 · ESLint Clean Architecture boundaries (negative tests
       errors.filter((error) => error.includes('no-restricted-imports')).length,
     ).toBeGreaterThanOrEqual(2);
   });
+
+  it('should_reject_relative_module_domain_import_when_imported_in_presentation', async () => {
+    // Arrange
+    const code =
+      "import { TOPOLOGIES } from '../domain/level-topologies.js';\nexport const list = TOPOLOGIES;\n";
+
+    // Act
+    const errors = await lintErrorsFor(
+      'src/modules/levels/presentation/levels.controller.ts',
+      code,
+    );
+
+    // Assert
+    expect(errors.some((error) => error.includes('no-restricted-imports'))).toBe(true);
+  });
+
+  it('should_allow_shared_domain_errors_when_imported_in_presentation', async () => {
+    // Arrange
+    const code =
+      "import { ForbiddenError } from '../../../common/domain/domain-error.js';\nexport const err = new ForbiddenError();\n";
+
+    // Act
+    const errors = await lintErrorsFor(
+      'src/modules/levels/presentation/levels.controller.ts',
+      code,
+    );
+
+    // Assert
+    expect(errors.some((error) => error.includes('no-restricted-imports'))).toBe(false);
+  });
+
+  it('should_reject_repository_port_and_token_when_injected_in_presentation', async () => {
+    // Arrange
+    const code = [
+      "import { Inject } from '@nestjs/common';",
+      "import { LEVEL_REPOSITORY } from '../levels.tokens.js';",
+      "import type { ILevelRepository } from '../application/level-repository.js';",
+      'export class SyntheticController {',
+      '  constructor(@Inject(LEVEL_REPOSITORY) private readonly repo: ILevelRepository) {}',
+      '  version(id: string) {',
+      '    return this.repo.findVersion(id);',
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+
+    // Act
+    const errors = await lintErrorsFor(
+      'src/modules/levels/presentation/levels.controller.ts',
+      code,
+    );
+
+    // Assert
+    expect(
+      errors.filter((error) => error.includes('no-restricted-imports')).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
 });

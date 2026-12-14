@@ -120,15 +120,30 @@ const applicationRule = restrict([
 
 const presentationRule = restrict([
   {
+    group: ['@prisma/*', 'prisma', '**/prisma/**', '**/infrastructure/**'],
+    message:
+      'presentation/ talks to use cases and application contracts, never directly to PrismaService or infrastructure/ (ARQ-01-API §2).',
+  },
+  {
+    group: ['**/domain/**', '!**/common/domain/domain-error.js'],
+    message:
+      'presentation/ cannot import module domain/ directly: go through application contracts (ARQ-01-API §2; shared domain errors from common/domain/domain-error.js are allowed per D-22).',
+  },
+  {
     group: [
-      '@prisma/*',
-      'prisma',
-      '**/prisma/**',
-      '**/infrastructure/**',
-      '**/modules/*/domain/**',
+      '**/*-repository*',
+      '**/best-attempt-reader*',
+      '**/spend-history*',
+      '**/*transaction-runner*',
     ],
     message:
-      'presentation/ talks to use cases and application contracts, never directly to PrismaService, repositories or module domain/ (ARQ-01-API §2).',
+      'presentation/ cannot import repository or persistence ports: go through a use case (ARQ-01-API §2).',
+  },
+  {
+    group: ['**/*.tokens.js', '**/*.tokens'],
+    importNamePattern: '(REPOSITORY|BEST_ATTEMPT_READER|SPEND_HISTORY|TRANSACTION_RUNNER)$',
+    message:
+      'presentation/ cannot inject repository or persistence tokens: go through a use case (ARQ-01-API §2).',
   },
 ]);
 

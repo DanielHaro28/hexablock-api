@@ -3,6 +3,8 @@ import { ValidationError } from '../../../common/domain/domain-error.js';
 import type { ILevelRepository, LevelDocument } from './level-repository.js';
 import type { LevelValidator } from './level-validator.js';
 
+export type { LevelDocument } from './level-repository.js';
+
 export interface UpsertLevelInput {
   /** The body as it arrived: it is validated here, not trusted. */
   readonly level: unknown;
