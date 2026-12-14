@@ -261,7 +261,6 @@ export class AdminHttpTestApi extends HttpTestApi<PrismaClient> {
     path: string,
     contractPath: string,
     caller: 'admin' | 'player' | 'anonymous' | 'invalid-token',
-    correlationId?: string,
   ): Promise<void> {
     await this.arranged();
     const token =
@@ -272,9 +271,7 @@ export class AdminHttpTestApi extends HttpTestApi<PrismaClient> {
           : caller === 'invalid-token'
             ? 'invalid.jwt.token'
             : undefined;
-    const req = this.withToken(this.server().get(path), token);
-    if (correlationId !== undefined) req.set('X-Correlation-Id', correlationId);
-    const response = await req;
+    const response = await this.withToken(this.server().get(path), token);
     this.route = ['get', contractPath];
     this.answers = [response];
   }

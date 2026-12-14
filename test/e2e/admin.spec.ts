@@ -279,13 +279,20 @@ describe('Admin panel & read-only API (issue #125)', () => {
     it('should_include_correlation_id_and_redact_secrets_when_reading_logs', async () => {
       // Arrange
       api.givenAnAdminUser().givenAPlayerUser();
+      await api.whenCallingAdminApi(
+        '/v1/admin/users/99999999-9999-4999-8999-999999999999/progress',
+        '/v1/admin/users/{userId}/progress',
+        'admin',
+      );
+      api.thenTheProblemIs(404, 'not-found');
+      const { instance } = api.thenTheBody<{ instance: string }>();
+      const correlationId = instance.replace(/^urn:uuid:/, '');
 
       // Act
       await api.whenCallingAdminApi(
-        '/v1/admin/logs?limit=50',
+        `/v1/admin/logs?correlationId=${encodeURIComponent(correlationId)}&limit=50`,
         '/v1/admin/logs',
         'admin',
-        'admin-trace-123',
       );
 
       // Assert
@@ -293,7 +300,7 @@ describe('Admin panel & read-only API (issue #125)', () => {
       api.thenTheAnswerMeetsTheContract();
       api.thenTheBodyHasNoSecrets();
       const body = api.thenTheBody<{ items: Array<{ correlationId: string | null }> }>();
-      expect(body.items.some((entry) => entry.correlationId === 'admin-trace-123')).toBe(true);
+      expect(body.items.some((entry) => entry.correlationId === correlationId)).toBe(true);
     });
   });
 
