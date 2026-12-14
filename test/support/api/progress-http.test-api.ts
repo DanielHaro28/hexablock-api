@@ -233,6 +233,12 @@ export class ProgressHttpTestApi extends HttpTestApi<PrismaClient> {
     expect(this.last().text).not.toContain(text);
   }
 
+  thenAnErrorPointsTo(pointer: string): void {
+    const errors =
+      (this.last().body as { errors?: readonly { pointer: string; code: string }[] }).errors ?? [];
+    expect(errors.some((error) => error.pointer === pointer)).toBe(true);
+  }
+
   /** What `GET /v1/me/progress` answers to `user`: exactly these games, in order. */
   async thenTheStoredProgressOf(
     user: RegisterInput,
