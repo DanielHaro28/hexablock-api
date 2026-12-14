@@ -200,7 +200,9 @@ export class WalletTestApi {
 
   private calculator(): WalletCalculator {
     this.progress = new InMemoryProgressRepository(this.stored);
-    return new WalletCalculator(this.progress, this.levels, this.economy);
+    return new WalletCalculator(this.progress, this.levels, this.economy, {
+      findAllOf: () => Promise.resolve([]),
+    });
   }
 
   private wallet(): WalletView {

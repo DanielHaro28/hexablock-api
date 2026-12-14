@@ -4,6 +4,7 @@ import type { GameProgress } from '../../progress/domain/progress.js';
 import { rewardOf } from '../domain/reward-policy.js';
 import { Wallet, type SpendEntry } from '../domain/wallet.js';
 import type { IEconomySource } from './economy-source.js';
+import type { ILevelEntitlementReader } from './level-entitlement-reader.js';
 
 /** `wallet` of the contract (`wallet.schema.json#/$defs/wallet`). */
 export interface WalletView {
@@ -21,22 +22,26 @@ export interface WalletView {
 /**
  * The wallet of a user, the same for both use cases of `wallet` (RN-ECO-21, 31): the honey is computed every time
  * with `rewardOf` over the stored progress (already consolidated, RN-COM-80), the published levels the player
- * completed (their place and `variant` section, D-274) and the economy configuration; then `Wallet.of` adds the
- * history with the catalog.
+ * completed (their place and `variant` section, D-274), any preserved entitlements from prior level versions
+ * (RN-COM-74, RN-ECO-12, RN-ECO-14) and the economy configuration; then `Wallet.of` adds the history with the catalog.
  */
 export class WalletCalculator {
   constructor(
     private readonly progress: IProgressRepository,
     private readonly levels: ILevelCatalog,
     private readonly economy: IEconomySource,
+    private readonly entitlements: ILevelEntitlementReader,
   ) {}
 
   /** The wallet of `userId` with `history`, the entries it keeps, oldest first. */
   async walletOf(userId: string, history: readonly SpendEntry[]): Promise<WalletView> {
     const progress = await this.progress.findAllOf(userId);
-    const levels = await this.levels.findDetailsByIds(playedLevelIds(progress));
+    const [levels, entitlements] = await Promise.all([
+      this.levels.findDetailsByIds(playedLevelIds(progress)),
+      this.entitlements.findAllOf(userId),
+    ]);
     const wallet = Wallet.of({
-      earnings: rewardOf(progress, levels, this.economy.config()),
+      earnings: rewardOf(progress, levels, this.economy.config(), entitlements),
       entries: history,
       catalog: this.economy.catalog(),
     });

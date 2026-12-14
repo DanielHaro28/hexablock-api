@@ -10,6 +10,7 @@ import { ProgressModule } from '../progress/progress.module.js';
 import { PROGRESS_REPOSITORY } from '../progress/progress.tokens.js';
 import type { IEconomySource } from './application/economy-source.js';
 import { GetWalletUseCase } from './application/get-wallet.use-case.js';
+import type { ILevelEntitlementReader } from './application/level-entitlement-reader.js';
 import { RecordSpendsUseCase } from './application/record-spends.use-case.js';
 import type { ISpendHistory } from './application/spend-history.js';
 import type { ISpendSchemaChecker } from './application/spend-schema-checker.js';
@@ -17,12 +18,14 @@ import type { ISpendTransactionRunner } from './application/spend-transaction-ru
 import { WalletCalculator } from './application/wallet-calculator.js';
 import { AjvSpendSchemaChecker } from './infrastructure/ajv-spend-schema-checker.js';
 import { FileEconomySource } from './infrastructure/file-economy-source.js';
+import { PrismaLevelEntitlementReader } from './infrastructure/prisma-level-entitlement-reader.js';
 import { PrismaSpendHistory } from './infrastructure/prisma-spend-history.js';
 import { PrismaSpendTransactionRunner } from './infrastructure/prisma-spend-transaction-runner.js';
 import { WalletController } from './presentation/wallet.controller.js';
 import {
   ECONOMY_SOURCE,
   GET_WALLET,
+  LEVEL_ENTITLEMENT_READER,
   RECORD_SPENDS,
   SPEND_HISTORY,
   SPEND_SCHEMA_CHECKER,
@@ -45,6 +48,8 @@ const SEED_DIR = resolve(import.meta.dirname, '../../../prisma/seed');
     { provide: SPEND_HISTORY, useExisting: PrismaSpendHistory },
     PrismaSpendTransactionRunner,
     { provide: SPEND_TRANSACTION_RUNNER, useExisting: PrismaSpendTransactionRunner },
+    PrismaLevelEntitlementReader,
+    { provide: LEVEL_ENTITLEMENT_READER, useExisting: PrismaLevelEntitlementReader },
     // The files and the schema are read and checked once, when the application starts
     {
       provide: ECONOMY_SOURCE,
@@ -57,9 +62,13 @@ const SEED_DIR = resolve(import.meta.dirname, '../../../prisma/seed');
     { provide: SPEND_SCHEMA_CHECKER, useFactory: () => AjvSpendSchemaChecker.create() },
     {
       provide: WalletCalculator,
-      inject: [PROGRESS_REPOSITORY, LEVEL_CATALOG, ECONOMY_SOURCE],
-      useFactory: (progress: IProgressRepository, levels: ILevelCatalog, economy: IEconomySource) =>
-        new WalletCalculator(progress, levels, economy),
+      inject: [PROGRESS_REPOSITORY, LEVEL_CATALOG, ECONOMY_SOURCE, LEVEL_ENTITLEMENT_READER],
+      useFactory: (
+        progress: IProgressRepository,
+        levels: ILevelCatalog,
+        economy: IEconomySource,
+        entitlements: ILevelEntitlementReader,
+      ) => new WalletCalculator(progress, levels, economy, entitlements),
     },
     {
       provide: GET_WALLET,
