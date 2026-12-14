@@ -84,7 +84,7 @@ for (const file of program.getSourceFiles()) {
       name +
       generic(n) +
       (bases.length ? '\n' + bases.join(', ') : '');
-    items.push({ layer, group, name, kind, label, fields, bases });
+    items.push({ declaration: n, layer, group, name, kind, label, fields, bases });
   }
   for (const n of file.statements) {
     if (ts.isClassDeclaration(n)) add(n, flags(n) & F.Abstract ? 'abstract' : '', n.members);
@@ -175,8 +175,15 @@ for (const i of layers.keys())
   );
 writeFileSync('classes.d2', source);
 execFileSync('d2', ['classes.d2', 'classes.svg'], { stdio: 'inherit' });
-renderArchitecture(
-  items.filter((x) => !x.kind || x.kind === 'abstract'),
+const graph = renderArchitecture(
+  items.filter(
+    (x) =>
+      !x.kind ||
+      x.kind === 'abstract' ||
+      (x.layer === 1 && /^I[A-Z]/.test(x.name)) ||
+      ['PasswordPolicy', 'User', 'GameProgress', 'SpendEntry'].includes(x.name),
+  ),
+  checker,
   layers,
 );
 console.log(
@@ -186,13 +193,17 @@ console.log(
   'members',
 );
 
+// Browsers otherwise use the fallback 300 × 150 size for embedded SVGs.
+const detail = readFileSync('classes.svg', 'utf8');
+const [, w, h] = detail.match(/viewBox="0 0 (\d+) (\d+)"/);
+writeFileSync('classes.svg', detail.replace('<svg ', `<svg width="${w}" height="${h}" `));
 const diagrams = ['architecture', 'classes'].map((name) => {
   const svg = readFileSync(name + '.svg', 'utf8');
   return svg.slice(svg.indexOf('<svg'));
 });
 writeFileSync(
   'index.html',
-  readFileSync('viewer.template.html', 'utf8').replace('<!-- diagrams -->', () =>
-    diagrams.join('\n'),
-  ),
+  readFileSync('viewer.template.html', 'utf8')
+    .replace('/* graph */ []', () => JSON.stringify(graph))
+    .replace('<!-- diagrams -->', () => diagrams.join('\n')),
 );

@@ -105,11 +105,13 @@ Environment variables are documented in [`.env.example`](.env.example). The API 
 
 ## Architecture
 
-Read the rings from the domain at the center to infrastructure at the edge. Each box represents one class. Inward arrows connect module groups across layers. External arrows trace HTTP traffic through Caddy, file access and the Prisma connection to PostgreSQL.
+Read inward from infrastructure through adapters and application to the domain. For example, `ProgressModule` registers `ProgressController`, NestJS injects `SyncProgressUseCase` through `SYNC_PROGRESS`, and that use case calls `ProgressConsolidator`. Solid arrows show registration, injection or use. Dashed arrows point from implementations to the application ports in green.
 
-[![API architecture and external dependencies](docs/diagrams/d2/architecture.svg)](docs/diagrams/d2/architecture.svg)
+Click either diagram to open the full-size SVG. The [offline viewer](docs/diagrams/d2/index.html?raw=true) also shows dependencies omitted from the overview to keep lines separate, including references across modules.
 
-[Architecture SVG](docs/diagrams/d2/architecture.svg) · [D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
+[![API architecture and external dependencies](docs/diagrams/d2/architecture.svg)](docs/diagrams/d2/architecture.svg?raw=true)
+
+[Architecture SVG](docs/diagrams/d2/architecture.svg?raw=true) · [D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
 
 Each business module under `src/modules/<module>/` is organized into four Clean Architecture layers:
 
@@ -124,15 +126,15 @@ A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (productio
 
 ### Class search
 
-**[Download the searchable diagram viewer](docs/diagrams/d2/index.html?raw=true)** and open the HTML file in a browser. It works offline. Choose **Arquitectura** or **Clases**, then enter a name such as `SyncProgressUseCase` and press Enter. Click to zoom, drag to pan, or select **Ajustar** to see the full diagram.
+**[Download the searchable diagram viewer](docs/diagrams/d2/index.html?raw=true)** and open it in a browser. Click a box or search by name to zoom in. In **Arquitectura**, follow **Entrantes** or **Salientes** to explore connected types. Select **Ver atributos y métodos** to inspect the declaration. Drag to pan, scroll to zoom and select **Ajustar** to reset the view.
 
-[![Domain, application, adapters and infrastructure with declared members](docs/diagrams/d2/classes.svg)](docs/diagrams/d2/classes.svg)
+[![Domain, application, adapters and infrastructure with declared members](docs/diagrams/d2/classes.svg)](docs/diagrams/d2/classes.svg?raw=true)
 
-[Class SVG](docs/diagrams/d2/classes.svg) · [D2 source](docs/diagrams/d2/classes.d2)
+[Class SVG](docs/diagrams/d2/classes.svg?raw=true) · [D2 source](docs/diagrams/d2/classes.d2)
 
 Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. Within each module and layer, each box has at most one outgoing arrow to keep paths separate. Hollow triangles point to base types or interfaces. Other arrows show a selected signature reference. All referenced types remain visible in the signatures. Standalone functions, type aliases and the generated Prisma client are outside the diagram.
 
-After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The circular layout runs after D2 renders the class boxes. Update external connections in `rings.mjs` when deployment changes.
+After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The [dependency extractor](docs/diagrams/d2/dependencies.mjs) resolves TypeScript references, implemented ports and NestJS factory tokens. The circular layout runs after D2 renders the boxes. Update external connections in `rings.mjs` when deployment changes.
 
 [Earlier layer diagram (Mermaid)](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain and use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
 

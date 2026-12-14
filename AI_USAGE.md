@@ -4,7 +4,7 @@
 >
 > Las tareas de planificación que producen documentos compartidos aparecen **con el mismo ID** en el `AI_USAGE.md` de `hexablock-app`. Faltan IA-04, IA-06, IA-10 e IA-11 porque solo afectan a la app.
 >
-> **Última actualización:** 2026-12-13 (IA-325)
+> **Última actualización:** 2026-12-13 (IA-332)
 
 Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoce esos datos y no se inventaron.
 
@@ -1065,6 +1065,17 @@ Los campos marcados con ⚠️ los tiene que completar el equipo: la IA no conoc
 | Resultado | Issue `hexablock-api#120` asignado, rama `fix/120-progress-ranking-wallet-limits`. Contratos (`docs/contracts/schemas/level.schema.json`, `progress.schema.json`): cotas `int32` (`2147483647`) en `version`, `starThresholds`, `score`, `timeMs` y `moves`, y separación del límite de lote (`batchLevelsLimit`, 1 000 por sección en `progressUpdate`) del histórico (`gameProgress`/`allProgress`). Dominio y aplicación (`src/modules/progress/`): comparador único `src/modules/progress/domain/result-comparison.ts` compartido entre `ProgressConsolidator` y `RankedResults.inconsistentResults`, `MAX_INT32` en `progress-variant-strategy.ts` y validación en `SyncProgressUseCase` antes de la transacción. Cartera (`src/modules/wallet/infrastructure/prisma-spend-transaction-runner.ts`): `lockUser` verifica fila existente y lanza `UnauthorizedError(true)` (401 `invalid_token`). Pruebas TDD en `test/unit/`, `test/integration/wallet/` y `test/e2e/` (`progress-sync`, `progress-read`, `level-admin`, `wallet`). |
 | Modificaciones del equipo | El usuario aprobó el plan (opción A de `batchLevelsLimit` y preparar el cambio de contrato aquí para luego emparejarlo con `hexablock-app`). @DanielHaro28 revisó las pruebas escritas por la IA (D-59). Queda pendiente la ejecución de integración/E2E contra PostgreSQL en CI (no había Docker/PostgreSQL local). |
 | Lecciones | Ejecutar `RankedResults.inconsistentResults` antes de `PlausibilityPolicy` ocultaba `ImplausibleResultError` cuando un resultado `ranked` superaba simultáneamente el tope de la variante y el récord general; se ordenó después de `isPlausible` y antes del catálogo y la transacción. Las revisiones de seguridad y arquitectura señalaron usar `Object.hasOwn` en `RankedResults` y proteger `Date.parse` contra `NaN` en `result-comparison.ts`, ambos aplicados. |
+
+### IA-332 · Dependencias del diagrama de arquitectura y ampliación de los SVG — solo API
+
+| Campo | Contenido |
+|---|---|
+| Fecha | 13-12-2026 |
+| Herramienta | Codex (GPT-6) |
+| Prompt | Mostrar las conexiones reales de infraestructura a adaptadores, casos de uso, puertos y dominio. Ampliar los diagramas al hacer clic desde GitHub. |
+| Resultado | Extracción de referencias de TypeScript y enlaces de inyección de NestJS, puertos diferenciados, visor con navegación entre dependencias y enlaces a los SVG a tamaño completo. |
+| Modificaciones del equipo | Pendiente de revisión. |
+| Lecciones | Las firmas genéricas de los controladores requieren resolver los tokens de las fábricas. El visor permite seguir dependencias entre módulos sin superponer todas las flechas en el SVG. |
 
 ## 4. Evaluación crítica
 

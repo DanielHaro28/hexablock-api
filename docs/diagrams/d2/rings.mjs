@@ -1,9 +1,10 @@
 // D2 supplies each class box and its typography. Arrange them on fixed radii
 // so the same module occupies the same sector through all four layers.
+import { dependencies } from './dependencies.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const radii = [730, 1150, 1740, 2340];
+const radii = [865, 1490, 2190, 2850];
 const sectors = [
   'leaderboard',
   'common',
@@ -14,12 +15,16 @@ const sectors = [
   'levels',
   'auth',
 ];
-const step = 54;
+const step = 58;
 const width = 344;
 const height = 44;
 const navy = '#152C47';
 
-export function renderArchitecture(classes, layers) {
+export function renderArchitecture(classes, checker, layers) {
+  const links = dependencies(classes, checker);
+  const byName = new Map(classes.map((c) => [c.name, c]));
+  const ref = (name) => 'L' + byName.get(name).layer + '.' + name;
+  const ports = classes.filter((c) => c.layer === 1 && c.kind === 'interface').map((c) => c.name);
   const source = ['# Generado por render.mjs. rings.mjs aplica la disposición circular.'];
   const svg = [];
   const boxes = [];
@@ -39,30 +44,73 @@ export function renderArchitecture(classes, layers) {
     source.push(`L${i}: "${name}" {\n  style: { fill: "${fill}"; stroke: "${color}" }`);
     for (const item of classes.filter((x) => x.layer === i)) {
       source.push(
-        `  ${item.name}: {width: ${width}; height: ${height}; style: {fill: "#FFFFFF"; stroke: "${color}"; border-radius: 8; font-size: 18; font-color: "${color}"}}`,
+        `  ${item.name}: {width: ${width}; height: ${height}; style: {fill: "${ports.includes(item.name) ? '#C9F2E7' : '#FFFFFF'}"; stroke: "${color}"; border-radius: 8; font-size: 18; font-color: "${color}"}}`,
       );
     }
     source.push('}');
   }
-  const stacks = new Map();
+  // Align adapters and ports in the same order. Vertical stacks have
+  // mirrored ports so their paths can nest without crossing.
+  const order = [
+    'LevelsController',
+    'ListLevelsUseCase',
+    'UpsertLevelUseCase',
+    'LevelValidator',
+    'LevelVariantRegistry',
+    'ProgressController',
+    'GetProgressUseCase',
+    'SyncProgressUseCase',
+    'ProgressConsolidator',
+    'PlausibilityPolicy',
+    'ProgressVariantRegistry',
+    'GameProgress',
+    'AuthController',
+    'LoginUseCase',
+    'RegisterUserUseCase',
+    'HealthController',
+    'CheckHealthUseCase',
+    'LeaderboardController',
+    'GetLeaderboardUseCase',
+    'RankingPolicyRegistry',
+    'WalletCalculator',
+    'GetWalletUseCase',
+    'RecordSpendsUseCase',
+    'WalletController',
+    'AspectsModule',
+    'LoggerMetrics',
+    'NestLogger',
+    'SystemClock',
+  ];
+  const rank = (n) => {
+    const impl = links.find(([a, b, r]) => b === n.name && r === 'implementa');
+    const name = impl ? impl[0] : n.name;
+    if (name === 'FileBundledLevelSource') return 500;
+    let index = order.indexOf(name);
+    if (index < 0) index = order.length + classes.findIndex((c) => c.name === name);
+    if (impl && ['wallet', 'leaderboard'].includes(n.group)) return 1000 - index;
+    return index;
+  };
+
   for (let i = 0; i < 4; i++) {
     const groups = Map.groupBy(
       classes.filter((x) => x.layer === i),
-      (x) => (x.group === 'core' ? 'common' : x.group),
+      (x) =>
+        x.name === 'ServiceUnavailableError' ? 'health' : x.group === 'core' ? 'common' : x.group,
     );
     for (const [group, nodes] of groups) {
+      nodes.sort((a, b) => rank(a) - rank(b));
       const sector = sectors.indexOf(group);
       if (sector < 0) throw Error('Assign a sector to ' + group);
       const angle = (sector * Math.PI) / 4;
-      const r = [440, 940, 1445, 2040][i];
+      const r = [570, 1190, 1840, 2510][i];
       let x = Math.round(Math.sin(angle) * r),
         y = Math.round(-Math.cos(angle) * r);
       if (i === 0 && group === 'common') {
         x = 0;
         y = 45;
       }
-      if (i === 0 && group === 'leaderboard') y = -465;
-      if (i === 0 && group === 'wallet') y = 485;
+      if (i === 0 && group === 'leaderboard') y = -565;
+      if (i === 0 && group === 'wallet') y = 565;
       const half = (nodes.length * step + 38) / 2;
       const top = y - half;
       const color = layers[i][1];
@@ -80,22 +128,107 @@ export function renderArchitecture(classes, layers) {
           throw Error('Overlap: ' + node.name);
         boxes.push({ node, x, cy });
       }
-      // Connect sector boundaries along their common radius, outside all labels.
-      if (i !== 0 || group !== 'common') {
-        const distance = Math.hypot(x, y);
-        const ux = x / distance,
-          uy = y / distance;
-        const clearance = Math.min(width / 2 / Math.abs(ux), half / Math.abs(uy)) + 15;
-        const inner = stacks.get(group);
-        if (inner) {
-          const from = distance - clearance,
-            to = inner + 8;
-          if (group === 'leaderboard') arrow(0, -from, 0, -radii[i - 1] - 12);
-          else if (from > to + 20) arrow(ux * from, uy * from, ux * to, uy * to);
-        }
-        stacks.set(group, distance + clearance);
-      }
     }
+  }
+  const boxByName = new Map(boxes.map((b) => [b.node.name, b]));
+  const visible = new Set();
+  function connect(a, b, side = 0, outlet = 0) {
+    const edge = links.find(([u, v]) => a === u && b === v);
+    if (!edge) throw Error('No source dependency: ' + a + ' -> ' + b);
+    visible.add(edge);
+    const start = boxByName.get(a),
+      end = boxByName.get(b);
+    const dx = Math.sign(end.x - start.x);
+    const direction = dx || Math.sign(side);
+    const left = start.x + (direction * width) / 2;
+    const right = end.x - ((dx || -direction) * width) / 2;
+    let path;
+    if (!dx && !side && Math.abs(start.cy - end.cy) === step) {
+      const sign = Math.sign(end.cy - start.cy);
+      path = `M${start.x} ${start.cy + (sign * height) / 2} V${end.cy - (sign * height) / 2}`;
+    } else if (dx) {
+      // Slots keep arrows from a shared module or controller distinct.
+      const siblings = links
+        .filter(
+          ([u, v]) =>
+            u === a &&
+            boxByName.get(v).node.layer === end.node.layer &&
+            boxByName.get(v).node.group === end.node.group,
+        )
+        .map(([, v]) => boxByName.get(v))
+        .sort((p, q) => p.cy - q.cy);
+      const slot = siblings.indexOf(end) - (siblings.length - 1) / 2;
+      const y = start.cy + slot * Math.min(14, 34 / siblings.length);
+      const target =
+        end.cy + (b === 'LevelVariantRegistry' ? (a === 'LevelValidator' ? 11 : -11) : 0);
+      const bend = dx * Math.min(38, Math.abs(right - left) / 4);
+      path = `M${left} ${y} L${left + bend} ${y} L${right - bend} ${target} L${right} ${target}`;
+    } else {
+      if (!side) throw Error('Missing lane for ' + a);
+      const lane = left + side;
+      const offset = {
+        LeaderboardController: 10,
+        PrismaBestAttemptReader: 10,
+        GetLeaderboardUseCase: 10,
+      };
+      const y =
+        start.cy +
+        outlet +
+        (a === 'WalletController' ? (b === 'GetWalletUseCase' ? 0 : -13) : (offset[a] ?? 0));
+      const target = end.cy + (b === 'WalletController' ? 14 : -9);
+      path = `M${left} ${y} H${lane} V${target} H${right}`;
+    }
+    const dash = edge[2] === 'implementa' ? 'stroke-dasharray="9 5"' : '';
+    svg.push(
+      `<path data-from="${a}" data-to="${b}" d="${path}" stroke="#526986" stroke-width="3" ${dash} stroke-linejoin="round" fill="none" marker-end="url(#tip)"><title>${a} · ${edge[2]} · ${b}</title></path>`,
+    );
+  }
+  for (const [a, b, rel] of links) {
+    const from = byName.get(a),
+      to = byName.get(b);
+    if (['wallet', 'leaderboard'].includes(to.group)) continue;
+    if (rel === 'implementa' || rel.startsWith('inyecta')) connect(a, b);
+    if (
+      rel === 'registra' &&
+      (from.group === to.group || a === 'AspectsModule') &&
+      !(a === 'LevelsSeedModule' && b !== 'FileBundledLevelSource')
+    )
+      connect(a, b);
+  }
+  connect('RegisterUserUseCase', 'PasswordPolicy');
+  connect('CheckHealthUseCase', 'ServiceUnavailableError');
+  connect('SyncProgressUseCase', 'ProgressConsolidator');
+  connect('SyncProgressUseCase', 'PlausibilityPolicy');
+  connect('SyncProgressUseCase', 'ProgressVariantRegistry');
+  connect('IProgressRepository', 'GameProgress');
+  connect('IUserRepository', 'User');
+  connect('ListLevelsUseCase', 'LevelVariantRegistry');
+  connect('UpsertLevelUseCase', 'LevelValidator');
+  connect('CheckHealthUseCase', 'IHealthProbe');
+  connect('LevelValidator', 'LevelVariantRegistry');
+  connect('LeaderboardModule', 'LeaderboardController', -42);
+  connect('LeaderboardModule', 'PrismaBestAttemptReader', 45);
+  connect('LeaderboardController', 'GetLeaderboardUseCase', -76);
+  connect('GetLeaderboardUseCase', 'RankingPolicyRegistry', -60);
+  connect('GetLeaderboardUseCase', 'GetLeaderboardPageUseCase');
+  connect('PrismaBestAttemptReader', 'IBestAttemptReader', 38);
+  connect('WalletModule', 'WalletController', -180, 17);
+  connect('WalletController', 'GetWalletUseCase', -88);
+  connect('WalletController', 'RecordSpendsUseCase', -42);
+  connect('GetWalletUseCase', 'WalletCalculator', 42);
+  connect('WalletCalculator', 'Wallet', -50);
+  const walletPorts = links
+    .filter(([a, b, r]) => r === 'implementa' && byName.get(a).group === 'wallet')
+    .sort(([a], [b]) => boxByName.get(a).cy - boxByName.get(b).cy);
+  walletPorts.forEach(([a, b], j) => {
+    connect('WalletModule', a, -150 + 25 * j, 10 - 7 * j);
+    connect(a, b, 40 + 25 * j);
+  });
+  for (const edge of links) {
+    const [a, b, rel] = edge;
+    source.push(
+      `${ref(a)} -> ${ref(b)}: "${rel}"${visible.has(edge) ? '' : ' { style.opacity: 0.35 }'}`,
+    );
   }
   source.push(
     'client: "HexaBlock · Flutter"',
@@ -105,12 +238,9 @@ export function renderArchitecture(classes, layers) {
     'data: "Niveles · economía · catálogo"',
     'client -> proxy: HTTPS',
     'proxy -> L2: HTTP',
-    'L3 -> db: Prisma',
+    'L3.PrismaService -> db: Prisma',
     'L2 -> contracts',
     'L2 -> data',
-    'L3 -> L2',
-    'L2 -> L1',
-    'L1 -> L0',
   );
   writeFileSync('architecture.d2', source.join('\n') + '\n');
   execFileSync('d2', ['architecture.d2', 'architecture.svg'], { stdio: 'inherit' });
@@ -133,19 +263,19 @@ export function renderArchitecture(classes, layers) {
     svg.push(`<rect x="${x - 240}" y="${y - 46}" width="480" height="92" fill="${navy}" rx="18"/>`);
     text(x, y, label, 29, 'white');
   }
-  external(-1990, -2240, 'HexaBlock · Flutter');
-  external(-1990, -1940, 'Caddy');
-  arrow(-1990, -2180, -1990, -2000);
-  text(-1905, -2090, 'HTTPS', 27, navy);
-  external(1990, -1940, 'PostgreSQL');
-  external(-1990, 1940, 'OpenAPI · JSON Schema');
-  external(1990, 1940, 'Niveles · economía · catálogo');
-  route(-1990, -1878, -1990, -740, -1350, -740);
-  text(-1220, -740, 'HTTP · NestJS', 27, navy);
+  external(-2480, -2740, 'HexaBlock · Flutter');
+  external(-2480, -2440, 'Caddy');
+  arrow(-2480, -2680, -2480, -2500);
+  text(-2395, -2590, 'HTTPS', 27, navy);
+  external(2480, -2440, 'PostgreSQL');
+  external(-2480, 2440, 'OpenAPI · JSON Schema');
+  external(2480, 2440, 'Niveles · economía · catálogo');
+  route(-2480, -2378, -2480, -845, -1830, -845);
+  text(-1690, -845, 'HTTP · NestJS', 27, navy);
 
   const prisma = boxes.find((b) => b.node.name === 'PrismaService');
-  route(prisma.x + width / 2 + 6, prisma.cy, 1990, prisma.cy, 1990, -1878);
-  text(1910, -1710, 'Prisma', 27, navy);
+  route(prisma.x + width / 2 + 6, prisma.cy, 2480, prisma.cy, 2480, -2378);
+  text(2400, -2150, 'Prisma', 27, navy);
   function route(x, y, mx, my, ex, ey) {
     svg.push(
       `<path d="M${x} ${y} L${mx} ${my} L${ex} ${ey}" stroke="#526986" stroke-width="5" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>`,
@@ -153,16 +283,20 @@ export function renderArchitecture(classes, layers) {
   }
   // Keep file access lanes clear of the diagonal sectors.
   for (const sign of [-1, 1]) {
-    text(sign * 1380, 445, sign < 0 ? 'Contratos' : 'Archivos JSON', 27, navy);
-    route(sign * 1510, 445, sign * 2040, 445, sign * 2040, 1878);
+    text(sign * 1760, 445, sign < 0 ? 'Contratos' : 'Archivos JSON', 27, navy);
+    route(sign * 1910, 445, sign * 2520, 445, sign * 2520, 2378);
   }
+  text(2210, 2580, '→ Dependencia directa', 31, navy);
+  text(2210, 2640, '⇢ Implementación de puerto', 31, navy);
+  text(2210, 2700, 'Verde claro · Puerto', 31, navy);
   const styles = raw.match(/<style[^>]*>[\s\S]*?<\/style>/g).join('');
   writeFileSync(
     'architecture.svg',
-    `<svg xmlns="http://www.w3.org/2000/svg" class="${theme}" viewBox="-2400 -2400 4800 4800">
+    `<svg xmlns="http://www.w3.org/2500/svg" class="${theme}" width="5800" height="5800" viewBox="-2900 -2900 5800 5800">
 ${styles}<defs><marker id="tip" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#526986"/></marker></defs>
-<rect x="-2400" y="-2400" width="4800" height="4800" fill="white"/>
+<rect x="-2900" y="-2900" width="5800" height="5800" fill="white"/>
 ${svg.join('\n')}
 </svg>`,
   );
+  return links;
 }

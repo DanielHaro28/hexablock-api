@@ -204,9 +204,14 @@ L0: "1 · Dominio" {
     }
     LevelCursor: "«object» LevelCursor" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
-      "+START": "0n"
-      "+encode(sequence: bigint)": "string"
-      "+decode(cursor: string)": "bigint | undefined"
+      "+START": "LevelCursorPosition"
+      "+encode(position: LevelCursorPosition)": "string"
+      "+decode(cursor: string)": "LevelCursorPosition | undefined"
+    }
+    LevelCursorPosition: "«interface» LevelCursorPosition" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly xid": "bigint | null"
+      "+readonly seq": "bigint"
     }
     LevelVariantRegistry: "LevelVariantRegistry" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -250,6 +255,7 @@ L0: "1 · Dominio" {
     }
     FitLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     FitVariant -> FitPiece { style.stroke: "#73859A" }
+    LevelCursor -> LevelCursorPosition { style.stroke: "#73859A" }
     LevelVariantRegistry -> ILevelVariantStrategy { style.stroke: "#73859A" }
     SortLevelVariantStrategy -> ILevelVariantStrategy { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     SortVariant -> SortCountdownCell { style.stroke: "#73859A" }
@@ -348,6 +354,7 @@ L0: "1 · Dominio" {
       "+ofRecord(section: HighScoreSection)": "RankedRecord"
       "+ofLevels(section: LevelsSection)": "RankedLevels"
       "+canonical<T extends Section>(section: T)": "T"
+      "+inconsistentResults(variant: IProgressVariantStrategy, sections: Readonly<Record<string, Section>>)": "FieldError[]"
       "+levelsNotCompleted(sections: Readonly<Record<string, Section>>)": "FieldError[]"
     }
     SortAttempt: "«interface» SortAttempt" {
@@ -422,6 +429,14 @@ L0: "1 · Dominio" {
       "+readonly gameId": "string"
       "+readonly order": "number"
       "+readonly item": "string"
+    }
+    LevelEntitlement: "«interface» LevelEntitlement" {
+      shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
+      "+readonly gameId": "string"
+      "+readonly topology": "string"
+      "+readonly levelId": "string"
+      "+readonly orders": "readonly number[]"
+      "+readonly variant": "Readonly<Record<string, unknown>>"
     }
     LevelReward: "«interface» LevelReward" {
       shape: class; style: { fill: "#1E3A5F"; stroke: "#FFFFFF" }
@@ -794,6 +809,7 @@ L1: "2 · Aplicación" {
     }
     LevelChange: "«interface» LevelChange" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly changeXid": "bigint"
       "+readonly changeSeq": "bigint"
       "+readonly level": "LevelDocument"
     }
@@ -801,7 +817,7 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+readonly gameId": "LevelGameId"
       "+readonly topologies": "readonly LevelTopology[]"
-      "+readonly afterSeq": "bigint"
+      "+readonly after": "LevelCursorPosition"
       "+readonly limit": "number"
     }
     LevelDetails: "«interface» LevelDetails" {
@@ -931,6 +947,7 @@ L1: "2 · Aplicación" {
     }
     ProgressUnitOfWork: "«interface» ProgressUnitOfWork" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+lockLevels(levelIds: readonly string[])": "Promise<void>"
       "+lockProgress(userId: string, gameId: GameId)": "Promise<GameProgress | undefined>"
       "+saveProgress(userId: string, progress: GameProgress)": "Promise<void>"
       "+saveBestAttempts(userId: string, attempts: readonly BestAttemptRecord[])": "Promise<void>"
@@ -957,7 +974,7 @@ L1: "2 · Aplicación" {
       "+constructor(schema: IProgressSchemaChecker, variants: ProgressVariantRegistry, plausibility: PlausibilityPolicy, consolidator: ProgressConsolidator, catalog: ILevelCatalog, transactions: ITransactionRunner, clock: IClock)"
       "+execute(input: SyncProgressInput)": "Promise<GameProgress>"
       "-parse(input: SyncProgressInput)": "GameProgress"
-      "-checkLevelsExist(gameId: GameId, variant: IProgressVariantStrategy, sections: Sections)": "Promise<void>"
+      "-checkLevelsExist(gameId: GameId, variant: IProgressVariantStrategy, sections: Sections, ids: readonly string[])": "Promise<void>"
     }
     BestAttemptRecord -> ResultColumns { target-arrowhead: { shape: triangle; style.filled: false }; style.stroke-dash: 4 }
     GetProgressUseCase -> AllProgress { style.stroke: "#73859A" }
@@ -992,6 +1009,10 @@ L1: "2 · Aplicación" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "+config()": "EconomyConfig"
       "+catalog()": "ShopCatalog"
+    }
+    IRewardSnapshotReader: "«interface» IRewardSnapshotReader" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readForUser(userId: string, levelIds: readonly string[])": "Promise<WalletRewardSnapshot>"
     }
     ISpendHistory: "«interface» ISpendHistory" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
@@ -1032,10 +1053,15 @@ L1: "2 · Aplicación" {
     WalletCalculator: "WalletCalculator" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
       "-readonly progress": "IProgressRepository"
-      "-readonly levels": "ILevelCatalog"
       "-readonly economy": "IEconomySource"
-      "+constructor(progress: IProgressRepository, levels: ILevelCatalog, economy: IEconomySource)"
+      "-readonly rewards": "IRewardSnapshotReader"
+      "+constructor(progress: IProgressRepository, economy: IEconomySource, rewards: IRewardSnapshotReader)"
       "+walletOf(userId: string, history: readonly SpendEntry[])": "Promise<WalletView>"
+    }
+    WalletRewardSnapshot: "«interface» WalletRewardSnapshot" {
+      shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
+      "+readonly levels": "readonly LevelDetails[]"
+      "+readonly entitlements": "readonly LevelEntitlement[]"
     }
     WalletView: "«interface» WalletView" {
       shape: class; style: { fill: "#00675F"; stroke: "#FFFFFF" }
@@ -1046,6 +1072,7 @@ L1: "2 · Aplicación" {
       "+readonly history": "readonly SpendEntry[]"
     }
     GetWalletUseCase -> GetWalletInput { style.stroke: "#73859A" }
+    IRewardSnapshotReader -> WalletRewardSnapshot { style.stroke: "#73859A" }
     ISpendTransactionRunner -> SpendUnitOfWork { style.stroke: "#73859A" }
     RecordSpendsUseCase -> IEconomySource { style.stroke: "#73859A" }
     SpendResult -> WalletView { style.stroke: "#73859A" }
@@ -1285,6 +1312,12 @@ L2: "3 · Adaptadores" {
       "+load()": "Promise<readonly BundledLevelFile[]>"
       "-read(path: string)": "Promise<unknown>"
     }
+    LevelChangeRow: "«interface» LevelChangeRow" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly changeXid": "string"
+      "+readonly changeSeq": "string"
+      "+readonly data": "LevelDocument"
+    }
     LevelsController: "LevelsController" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
       "-readonly listLevels": "UseCase<ListLevelsInput, LevelsPage>"
@@ -1300,6 +1333,14 @@ L2: "3 · Adaptadores" {
       "+topology": "Topology"
       "+cursor?": "string"
       "+limit?": "number"
+    }
+    LockedLevelRow: "«interface» LockedLevelRow" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "+readonly id": "string"
+      "+readonly gameId": "string"
+      "+readonly order": "number"
+      "+readonly version": "number"
+      "+readonly data": "unknown"
     }
     PrismaLevelCatalog: "PrismaLevelCatalog\nILevelCatalog" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
@@ -1387,6 +1428,12 @@ L2: "3 · Adaptadores" {
       "+static load(files: { readonly economy: string; readonly catalog: string; })": "Promise<FileEconomySource>"
       "+config()": "EconomyConfig"
       "+catalog()": "ShopCatalog"
+    }
+    PrismaRewardSnapshotReader: "PrismaRewardSnapshotReader\nIRewardSnapshotReader" {
+      shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
+      "-readonly prisma": "PrismaService"
+      "+constructor(prisma: PrismaService)"
+      "+readForUser(userId: string, levelIds: readonly string[], afterEntitlementsRead?: () => Promise<void>)": "Promise<WalletRewardSnapshot>"
     }
     PrismaSpendHistory: "PrismaSpendHistory\nISpendHistory" {
       shape: class; style: { fill: "#754091"; stroke: "#FFFFFF" }
