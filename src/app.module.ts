@@ -6,6 +6,7 @@ import type { AppConfig } from './common/config/app-config.js';
 import { AspectsModule } from './common/config/aspects.module.js';
 import { ConfigModule, APP_CONFIG } from './common/config/config.module.js';
 import { AppThrottlerGuard } from './common/presentation/app-throttler-guard.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/presentation/jwt-auth.guard.js';
 import { RolesGuard } from './modules/auth/presentation/roles.guard.js';
@@ -56,6 +57,7 @@ const ONE_MINUTE_MS = 60_000;
     LevelsModule,
     WalletModule,
     HealthModule,
+    AdminModule,
   ],
   // Order matters: the rate limit runs first, so requests without a valid token are counted too; then the JWT
   // guard denies every route that is not `@Public()` (SEC-API-02, SEC-API-04), and the roles guard checks `@Roles`

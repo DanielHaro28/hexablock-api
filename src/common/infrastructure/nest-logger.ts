@@ -1,4 +1,5 @@
 import { Logger, type LoggerService } from '@nestjs/common';
+import type { ILogBufferWriter } from '../application/log-buffer.js';
 import type { ILogger, LogData } from '../application/logger.js';
 import { RequestContext } from './request-context.js';
 
@@ -11,6 +12,7 @@ export class NestLogger implements ILogger {
   constructor(
     private readonly sink: LoggerService = new Logger('UseCase'),
     private readonly debugEnabled: () => boolean = () => Logger.isLevelEnabled('debug'),
+    private readonly buffer?: ILogBufferWriter,
   ) {}
 
   isDebugEnabled(): boolean {
@@ -18,15 +20,30 @@ export class NestLogger implements ILogger {
   }
 
   debug(message: string, data?: LogData): void {
-    this.sink.debug?.(this.line(message, data));
+    const formatted = this.line(message, data);
+    this.sink.debug?.(formatted);
+    this.record('debug', message, data);
   }
 
   info(message: string, data?: LogData): void {
-    this.sink.log(this.line(message, data));
+    const formatted = this.line(message, data);
+    this.sink.log(formatted);
+    this.record('log', message, data);
   }
 
   warn(message: string, data?: LogData): void {
-    this.sink.warn(this.line(message, data));
+    const formatted = this.line(message, data);
+    this.sink.warn(formatted);
+    this.record('warn', message, data);
+  }
+
+  private record(level: 'debug' | 'log' | 'warn', message: string, data?: LogData): void {
+    this.buffer?.append({
+      level,
+      source: 'UseCase',
+      message: `${message}${NestLogger.fields(data)}`,
+      correlationId: RequestContext.correlationId() ?? null,
+    });
   }
 
   private line(message: string, data: LogData | undefined): string {
