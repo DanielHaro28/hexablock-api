@@ -11,7 +11,7 @@
 
 NestJS REST API for [hexablock-app](https://github.com/DanielHaro28/hexablock-app) covering accounts, progress consolidation, leaderboards, published levels and the honey wallet. Deployed with Docker, PostgreSQL and Caddy on AWS EC2.
 
-[API overview](#api-overview) · [Getting started](#getting-started) · [Architecture](#architecture) · [Design patterns](#design-patterns) · [SOLID principles](#solid-principles) · [AOP](#aop) · [Tests](#running-tests)
+[API overview](#api-overview) · [Getting started](#getting-started) · [Architecture](#architecture) · [Class search](#class-search) · [Design patterns](#design-patterns) · [SOLID principles](#solid-principles) · [AOP](#aop) · [Tests](#running-tests)
 
 ## Description
 
@@ -105,9 +105,11 @@ Environment variables are documented in [`.env.example`](.env.example). The API 
 
 ## Architecture
 
-[![HexaBlock API Clean Architecture layers](docs/diagrams/capas.png)](docs/diagrams/capas.png)
+Read the rings from the domain at the center to infrastructure at the edge. Each box represents one class. Inward arrows connect module groups across layers. External arrows trace HTTP traffic through Caddy, file access and the Prisma connection to PostgreSQL.
 
-[Open the Clean Architecture diagram](docs/diagrams/capas.png) · [Mermaid source](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain & use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
+[![API architecture and external dependencies](docs/diagrams/d2/architecture.svg)](docs/diagrams/d2/architecture.svg)
+
+[Architecture SVG](docs/diagrams/d2/architecture.svg) · [D2 source](docs/diagrams/d2/architecture.d2) · [Circular layout](docs/diagrams/d2/rings.mjs)
 
 Each business module under `src/modules/<module>/` is organized into four Clean Architecture layers:
 
@@ -119,6 +121,20 @@ Each business module under `src/modules/<module>/` is organized into four Clean 
 The business modules are `auth`, `users`, `progress`, `leaderboard`, `levels`, `wallet` and `health`, supported by `common` and `prisma`. [`eslint.config.js`](eslint.config.js) enforces inward dependency direction and prevents any module from importing another module's `infrastructure/`.
 
 A typical `PUT /v1/me/progress/{gameId}` request enters through Caddy (production) and passes through `correlationIdMiddleware`, access logging, `helmet`, optional CORS, a 100 KB JSON body limit, `@nestjs/throttler`, the global JWT guard and `ValidationPipe` before reaching `ProgressController`. The controller delegates to `SyncProgressUseCase` (wrapped in AOP aspects), which validates the payload against the JSON Schema, checks plausibility via `PlausibilityPolicy` and `ILevelCatalog`, consolidates device and server progress in `ProgressConsolidator`, and commits progress and ranked best attempts inside a `PrismaTransactionRunner` transaction.
+
+### Class search
+
+**[Download the searchable diagram viewer](docs/diagrams/d2/index.html?raw=true)** and open the HTML file in a browser. It works offline. Choose **Arquitectura** or **Clases**, then enter a name such as `SyncProgressUseCase` and press Enter. Click to zoom, drag to pan, or select **Ajustar** to see the full diagram.
+
+[![Domain, application, adapters and infrastructure with declared members](docs/diagrams/d2/classes.svg)](docs/diagrams/d2/classes.svg)
+
+[Class SVG](docs/diagrams/d2/classes.svg) · [D2 source](docs/diagrams/d2/classes.d2)
+
+Each box lists members declared by the class, interface or object, including constructor properties. Visibility uses `+` for public, `-` for private and `#` for protected. The second header line lists base types and implemented interfaces. Within each module and layer, each box has at most one outgoing arrow to keep paths separate. Hollow triangles point to base types or interfaces. Other arrows show a selected signature reference. All referenced types remain visible in the signatures. Standalone functions, type aliases and the generated Prisma client are outside the diagram.
+
+After the setup above, install D2 0.11.0 and run `node docs/diagrams/d2/render.mjs` from the repository root. The [generator](docs/diagrams/d2/render.mjs) reads TypeScript declarations and rebuilds both D2 files, SVGs and the offline viewer. The circular layout runs after D2 renders the class boxes. Update external connections in `rings.mjs` when deployment changes.
+
+[Earlier layer diagram (Mermaid)](docs/diagrams/capas.mmd) · [General class diagram (PlantUML)](docs/diagrams/clases.puml) · [Domain and use cases (PlantUML)](docs/diagrams/clases-dominio.puml)
 
 ### Data model
 
